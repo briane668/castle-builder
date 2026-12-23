@@ -1,0 +1,98 @@
+// 人物骨架。繪製和命中共用這一副，純數學、不依賴 Three.js。
+// 局部座標：+z 是正面，+x 是人物的左手邊，單位公尺（之後乘 SCALE）。
+export const SCALE = 1.3;
+export const J = { pel: 0, neck: 1, head: 2, shL: 3, shR: 4, elL: 5, elR: 6, haL: 7, haR: 8, hiL: 9, hiR: 10, knL: 11, knR: 12, foL: 13, foR: 14 };
+export const PARTS = [ // 名稱、骨頭起訖、半徑
+  ['head', 2, 2, .155], ['torso', 0, 1, .2], ['arm', 3, 5, .075], ['arm', 4, 6, .075], ['arm', 5, 7, .065], ['arm', 6, 8, .065],
+  ['leg', 9, 11, .1], ['leg', 10, 12, .1], ['leg', 11, 13, .08], ['leg', 12, 14, .08]];
+export const PART_NAME = { head: '頭部', torso: '身體', arm: '手臂', leg: '腿部', shield: '盾牌' };
+const mix = (a, b, t) => a + (b - a) * t, L = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
+
+function ik(a, b, l, px, py, pz) { // 兩段等長的關節，彎向 (px,py,pz)
+  let dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], d = Math.hypot(dx, dy, dz) || .001;
+  if (d > l * 1.98) { const k = l * 1.98 / d; b[0] = a[0] + dx * k; b[1] = a[1] + dy * k; b[2] = a[2] + dz * k; dx *= k; dy *= k; dz *= k; d = l * 1.98; }
+  const h = Math.sqrt(Math.max(0, l * l - d * d / 4)), t = (px * dx + py * dy + pz * dz) / (d * d);
+  px -= dx * t; py -= dy * t; pz -= dz * t; const n = Math.hypot(px, py, pz) || 1;
+  return [a[0] + dx / 2 + px / n * h, a[1] + dy / 2 + py / n * h, a[2] + dz / 2 + pz / n * h];
+}
+
+/** 依 A 的動作欄位算出世界座標關節，寫入 A.j（45 個數）。 */
+export function pose(A) {
+  const mv = A.mv || 0, ph = A.phase || 0, act = A.act, fall = A.fall || 0, st = A.stag || 0;
+  const c = A.crouch || 0, sit = act === 'sit', climb = act === 'climb';
+  let lean = (A.lean || 0) + mv * .08 - st * .35 * (A.stagDir || 1) + c * .35, tw = 0;
+  const limp = A.limp ? Math.max(0, Math.sin(ph)) * .1 : 0, breath = Math.sin((A.t || 0) * 1.7 + (A.seed || 0) * 9) * .006;
+  if (act === 'push') lean += .4;
+  const aim = act === 'bow' ? A.raise || 0 : 0;
+  if (aim) tw = 1.15 * aim;
+  const pel = [0, sit ? .5 : .93 - c * .36 - limp + Math.abs(Math.cos(ph)) * .025 * mv, 0], sl = Math.sin(lean), cl = Math.cos(lean);
+  const at = (h, z = 0) => [0, pel[1] + h * cl - z * sl, h * sl + z * cl], neck = at(.5 + breath), head = at(.7 + breath, .03);
+  const sc = at(.44 + breath), sx = Math.cos(tw) * .2, sz = Math.sin(tw) * .2, shL = [sx, sc[1], sc[2] + sz], shR = [-sx, sc[1], sc[2] - sz];
+  const s = Math.sin(ph), k = Math.cos(ph), sp = aim * .2;
+  let foL = [.11 + sp * .2, .06 + Math.max(0, k) * .15 * mv, s * .34 * mv + sp], foR = [-.11 - sp * .2, .06 + Math.max(0, -k) * .15 * mv, -s * .34 * mv - sp];
+  if (sit) { foL = [.12, .06, .45]; foR = [-.12, .06, .4]; }
+  if (climb) { foL = [.13, .15 + Math.max(0, s) * .32, .24]; foR = [-.13, .15 + Math.max(0, -s) * .32, .24]; }
+  let haL = [.27, pel[1] + .03, .06 - s * .24 * mv], haR = [-.27, pel[1] + .03, .06 + s * .24 * mv], poleL = [.4, -.3, -1], poleR = [-.4, -.3, -1];
+  if (act === 'bow') {
+    const p = A.pitch || 0, d = [0, Math.sin(p), Math.cos(p)], dr = A.draw || 0, r = A.raise || 0;
+    const up = [shL[0] * .4 + d[0] * .53, shL[1] + .03 + d[1] * .53, shL[2] + d[2] * .53];
+    haL = L([.24, pel[1] + .1, .26], up, r);
+    const b = .17 + .5 * dr, str = [haL[0] - .02, haL[1] - d[1] * b, haL[2] - d[2] * b], q = A.reach || 0;
+    haR = L(str, [-.2, sc[1] + .1, sc[2] - .2], q); if (!r && !q) haR = L(haR, [-.27, pel[1], .06 + s * .2 * mv], 1);
+    poleR = [-.6, .35, -.6]; poleL = [.5, -1, 0];
+  } else if (act === 'xbow') {
+    const r = A.raise || 0, w = A.wind || 0, p = A.pitch || 0;
+    haR = L([-.12, pel[1] + .16, .22], [-.1, shR[1] - .02, sc[2] + .2], r); haL = L([.08, pel[1] + .2, .42], [-.06, shR[1] + .0 + Math.sin(p) * .4, sc[2] + .5], r);
+    if (w) { const pull = .32 + .3 * Math.abs(Math.sin(w * 9)); haR = [-.13, pull, .3]; haL = [.13, pull, .3]; }
+  } else if (act === 'melee') {
+    const w = A.swing || 0, u = w < .4 ? w / .4 : 1 - (w - .4) / .6;
+    if (A.spear) { haR = [-.2, sc[1] - .24, sc[2] + mix(.0, .42, u)]; haL = A.shield ? haL : [.05, sc[1] - .2, sc[2] + mix(.35, .55, u)]; }
+    else haR = w ? L([-.3, sc[1] + .32, -.1], [-.02, sc[1] - .3, .52], Math.min(1, w * 2.2)) : [-.28, sc[1] - .3, .28];
+  } else if (act === 'carry') { haL = [.24, sc[1] + .16, .1]; haR = [-.24, sc[1] + .16, .1]; }
+  else if (act === 'push') { haL = [.17, sc[1] - .12, sc[2] + .42]; haR = [-.17, sc[1] - .12, sc[2] + .42]; }
+  else if (climb) { haL = [.17, sc[1] + .12 + Math.max(0, -s) * .3, .3]; haR = [-.17, sc[1] + .12 + Math.max(0, s) * .3, .3]; }
+  else if (sit) { haL = [.17, .86, .4]; haR = [-.17, .86, .38]; }
+  if (A.shield && !climb && act !== 'carry' && act !== 'push') { const u = A.guard || 0; haL = L([.27, sc[1] - .3, .22], [.12, sc[1] - .06 + (A.pitchUp || 0) * .1, .38], u); }
+  if (fall) { const f = fall; haL = L(haL, [.5, sc[1] + .22, .1], f * .8); haR = L(haR, [-.42, sc[1] - .1, .16], f * .8); foL = L(foL, [.24, .1, .05], f); foR = L(foR, [-.13, .16, .12], f); }
+  const hiL = [.1, pel[1], 0], hiR = [-.1, pel[1], 0], kn = sit ? [0, 1, .3] : [0, .1, 1];
+  const elL = ik(shL, haL, .29, ...poleL), elR = ik(shR, haR, .29, ...poleR), knL = ik(hiL, foL, .46, ...kn), knR = ik(hiR, foR, .46, ...kn);
+  const pts = [pel, neck, head, shL, shR, elL, elR, haL, haR, hiL, hiR, knL, knR, foL, foR], j = A.j || (A.j = new Float32Array(45));
+  const a = fall * Math.PI / 2, fd = A.fallDir || 1, sa = Math.sin(a), ca = Math.cos(a), sy = Math.sin(A.yaw), cy = Math.cos(A.yaw), tb = A.tumble || 0, st2 = Math.sin(tb), ct2 = Math.cos(tb);
+  for (let i = 0; i < 15; i++) {
+    let [x, y, z] = pts[i];
+    if (fall) { const y0 = y; y = y0 * ca + Math.abs(z) * sa * .5 + .1 * fall; z = z * ca + fd * y0 * sa; }
+    if (tb) { const y0 = y - .9; y = .9 + y0 * ct2 - z * st2; z = z * ct2 + y0 * st2; }
+    j[i * 3] = A.x + (x * cy + z * sy) * SCALE; j[i * 3 + 1] = A.y + y * SCALE; j[i * 3 + 2] = A.z + (-x * sy + z * cy) * SCALE;
+  }
+  return j;
+}
+
+/** 兩線段最短距離，回傳 [距離平方, 第一段參數, 第二段參數]。 */
+export function segSeg(px, py, pz, qx, qy, qz, ax, ay, az, bx, by, bz) {
+  const ux = qx - px, uy = qy - py, uz = qz - pz, vx = bx - ax, vy = by - ay, vz = bz - az, wx = px - ax, wy = py - ay, wz = pz - az;
+  const a = ux * ux + uy * uy + uz * uz, b = ux * vx + uy * vy + uz * vz, c = vx * vx + vy * vy + vz * vz, d = ux * wx + uy * wy + uz * wz, e = vx * wx + vy * wy + vz * wz, D = a * c - b * b;
+  const cl = v => v < 0 ? 0 : v > 1 ? 1 : v;
+  let s = D > 1e-7 ? cl((b * e - c * d) / D) : 0, t = c > 1e-7 ? cl((b * s + e) / c) : 0; s = a > 1e-7 ? cl((b * t - d) / a) : 0;
+  const x = wx + ux * s - vx * t, y = wy + uy * s - vy * t, z = wz + uz * s - vz * t;
+  return [x * x + y * y + z * z, s, t];
+}
+
+/** 盾面：中心在左手前方，法線朝人物正面。 */
+export function shieldOf(A) {
+  const s = Math.sin(A.yaw), c = Math.cos(A.yaw), h = 21; return { x: A.j[h] + s * .1, y: A.j[h + 1] - .05, z: A.j[h + 2] + c * .1, nx: s, nz: c, r: .56 };
+}
+
+/** 線段 p→q 打到 A 的哪裡；pad 會放寬半徑（準星用）。 */
+export function hitActor(A, px, py, pz, qx, qy, qz, pad = 0) {
+  const cx = A.x, cy = A.y + 1.2, cz = A.z, r = segSeg(px, py, pz, qx, qy, qz, cx, cy, cz, cx, cy, cz); if (r[0] > (2.3 + pad) ** 2) return null;
+  let best = null; const j = A.j;
+  if (A.shield && !A.dead) {
+    const s = shieldOf(A), d0 = (px - s.x) * s.nx + (pz - s.z) * s.nz, d1 = (qx - s.x) * s.nx + (qz - s.z) * s.nz;
+    if (d0 > 0 && d1 <= 0) { const t = d0 / (d0 - d1), x = px + (qx - px) * t - s.x, y = py + (qy - py) * t - s.y, z = pz + (qz - pz) * t - s.z; if (Math.hypot(x, z) < s.r * .78 && Math.abs(y) < s.r * 1.15) best = { part: 'shield', bone: -1, s: t, t: 0, d: 0 }; }
+  }
+  for (let i = 0; i < PARTS.length; i++) {
+    const [part, a, b, rad] = PARTS[i], A3 = a * 3, B3 = b * 3, R = rad * SCALE + pad, h = segSeg(px, py, pz, qx, qy, qz, j[A3], j[A3 + 1], j[A3 + 2], j[B3], j[B3 + 1], j[B3 + 2]);
+    if (h[0] < R * R) { const d = Math.sqrt(h[0]) - rad * SCALE; if (!best || (pad ? d < best.d - .01 : h[1] < best.s)) best = { part, bone: i, s: h[1], t: h[2], d }; }
+  }
+  return best;
+}

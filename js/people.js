@@ -1,0 +1,82 @@
+// 把骨架畫成人。每種部件一個 InstancedMesh，百人同場也只有二十幾次繪製。
+import * as T from '../lib/three.module.min.js';
+import { SCALE, shieldOf, PARTS } from './pose.js';
+
+const CAP = 420, C = h => new T.Color(h);
+function paint(g, fn) { g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const q = fn(p.getX(i), p.getY(i), p.getZ(i)); c.set([q.r, q.g, q.b], i * 3); } g.setAttribute('color', new T.BufferAttribute(c, 3)); return g; }
+function merge(L) { const n = { position: [], normal: [], color: [] }; for (let g of L) { if (!g.attributes.color) g = paint(g, () => C(0xffffff)); if (g.index) g = g.toNonIndexed(); for (const k in n) for (const v of g.attributes[k].array) n[k].push(v); } const o = new T.BufferGeometry(); for (const k in n) o.setAttribute(k, new T.Float32BufferAttribute(n[k], 3)); return o; }
+const lathe = (P, n = 10) => new T.LatheGeometry(P.map(([r, y]) => new T.Vector2(r, y)), n), at = (g, x, y, z, rx = 0, ry = 0, rz = 0) => { g.rotateX(rx); g.rotateY(ry); g.rotateZ(rz); return g.translate(x, y, z); }, tint = (g, h) => paint(g, () => C(h));
+const box = (w, h, d, x = 0, y = 0, z = 0) => new T.BoxGeometry(w, h, d).translate(x, y, z);
+
+function geos() {
+  const skin = 0xd2a07a, W = 0xffffff, iron = 0x9a9c9e, wood = 0x7a5533;
+  const torso = lathe([[.001, -.06], [.135, -.05], [.15, .1], [.145, .3], [.175, .68], [.185, .84], [.12, .99], [.055, 1.06], [.05, 1.2]], 12); torso.scale(1, 1, .72);
+  const belt = tint(at(new T.CylinderGeometry(.158, .158, .09, 12), 0, .12, 0), 0x3d2a1a); belt.scale(1, 1, .76);
+  const head = merge([tint(at(new T.SphereGeometry(.105, 12, 9).scale(.9, 1.14, 1), 0, 0, 0), skin), tint(box(.028, .045, .04, 0, -.005, .108), 0xc08c68), tint(box(.1, .012, .02, 0, .032, .093), 0x3a2a1c), tint(box(.018, .016, .012, .037, .014, .098), 0x1c1712), tint(box(.018, .016, .012, -.037, .014, .098), 0x1c1712)]);
+  const limb = (a, b, c) => { const g = lathe([[.001, -.03], [a * .9, 0], [a, .2], [b, .85], [c, 1.02], [.001, 1.04]], 8); return g; };
+  const glove = tint(new T.SphereGeometry(.047, 7, 6).scale(1, .7 / .29 * .5, 1).translate(0, 1.05, 0), skin);
+  const bow = new T.TubeGeometry(new T.CatmullRomCurve3([[-.02, -.5], [.03, -.42], [.02, -.25], [0, 0], [.02, .25], [.03, .42], [-.02, .5]].map(([z, y]) => new T.Vector3(0, y, z > .01 ? -z * 9 : z < -.01 ? -.36 : -z * 9)).map((v, i) => { v.z = [-1, -.72, -.22, 0, -.22, -.72, -1][i]; return v; })), 18, .013, 5); // z 方向 -1..0，繪製時縮放成弓臂深度
+  const plate = (r, col) => { const g = new T.CylinderGeometry(r, r, .05, 18); g.rotateX(Math.PI / 2); return g; };
+  return {
+    head, torso: merge([torso, belt]), skirt: lathe([[.15, 0], [.2, .5], [.235, 1]], 12), arm: limb(.058, .046, .04), fore: merge([limb(.047, .036, .033), glove]), thigh: limb(.085, .06, .055),
+    shin: paint(limb(.06, .043, .046), (x, y) => C(y > .3 ? 0x4a3322 : W)), foot: tint(box(.09, .075, .25, 0, 0, .06), 0x3c2918),
+    hair: tint(at(new T.SphereGeometry(.115, 10, 6, 0, 6.3, 0, 1.75), 0, .012, -.012, -.25), W), beard: at(new T.SphereGeometry(.07, 8, 6).scale(1, 1, .8), 0, -.085, .05),
+    kettle: merge([at(new T.SphereGeometry(.122, 12, 6, 0, 6.3, 0, 1.6), 0, .035, 0), at(new T.CylinderGeometry(.115, .2, .045, 14), 0, .04, 0)]), nasal: merge([at(new T.ConeGeometry(.125, .21, 12), 0, .125, 0), at(new T.CylinderGeometry(.128, .128, .05, 12), 0, .035, 0), box(.026, .1, .02, 0, -.01, .125)]),
+    great: merge([at(new T.CylinderGeometry(.12, .132, .27, 12), 0, .015, 0), at(new T.SphereGeometry(.12, 12, 5, 0, 6.3, 0, 1.57).scale(1, .5, 1), 0, .15, 0), tint(box(.19, .022, .02, 0, .03, .12), 0x080808), tint(box(.02, .2, .02, 0, -.01, .128), 0xb99a4a)]), hood: merge([at(new T.SphereGeometry(.142, 12, 8, 0, 6.3, 0, 2.05), 0, .02, -.022, -.42), at(new T.ConeGeometry(.21, .2, 12, 1, true), 0, -.17, -.02)]),
+    kite: (() => { const s = new T.Shape(); s.moveTo(0, -.55); s.quadraticCurveTo(-.33, -.12, -.3, .3); s.quadraticCurveTo(0, .5, .3, .3); s.quadraticCurveTo(.33, -.12, 0, -.55); const g = new T.ExtrudeGeometry(s, { depth: .045, bevelEnabled: false, curveSegments: 5 }), e = new T.ExtrudeGeometry(s, { depth: .03, bevelEnabled: false, curveSegments: 5 }).scale(1.09, 1.07, 1); return merge([g, tint(e, 0x5b4a38), tint(at(new T.SphereGeometry(.07, 8, 5), 0, .06, .05), iron), tint(box(.07, .72, .02, 0, .0, .045), 0xe4d9bd), tint(box(.44, .07, .02, 0, .12, .046), 0xe4d9bd)]); })(),
+    sword: merge([tint(box(.045, .72, .014, 0, .5, 0), 0xc3c7ca), tint(box(.2, .035, .035, 0, .12, 0), 0x6b5524), tint(box(.03, .17, .03, 0, .03, 0), 0x3a2618)]), axe: merge([tint(at(new T.CylinderGeometry(.018, .02, .8, 6), 0, .3, 0), wood), tint(box(.02, .2, .17, 0, .6, .09), iron)]),
+    spear: merge([tint(at(new T.CylinderGeometry(.017, .02, 2.1, 6), 0, .35, 0), wood), tint(at(new T.ConeGeometry(.045, .24, 6), 0, 1.5, 0), iron)]), bow: tint(bow, W), xbow: merge([tint(box(.055, .07, .72, 0, 0, .3), wood), tint(at(new T.TorusGeometry(.4, .017, 5, 12, 1.5), 0, 0, .2, Math.PI / 2, 0, 0).rotateY(-.75 - Math.PI / 2 + 1.5).translate(0, .02, .02), 0x55585a), tint(box(.12, .02, .1, 0, 0, .7), iron)]),
+    quiver: merge([tint(at(new T.CylinderGeometry(.065, .05, .5, 8), 0, 0, 0), 0x6a4527), ...[-.03, 0, .03].map(x => tint(box(.014, .16, .05, x, .31, x), 0xe8e2d2))]), arrow: merge([tint(at(new T.CylinderGeometry(.013, .013, .8, 5), 0, .4, 0), 0xcaa873), tint(at(new T.ConeGeometry(.028, .1, 5), 0, .84, 0), 0x55585a), tint(box(.09, .17, .008, 0, .1, 0), 0xf0ece0), tint(box(.008, .17, .09, 0, .1, 0), 0xc0483a)]),
+    cape: (() => { const g = new T.CylinderGeometry(.14, .3, 1, 10, 3, true, Math.PI * .6, Math.PI * .8 + .6); return g.rotateY(-.3).translate(0, .5, 0); })(), string: new T.CylinderGeometry(.006, .006, 1, 4).translate(0, .5, 0), bit: new T.IcosahedronGeometry(1, 0), xr: new T.CapsuleGeometry(.09, .9, 3, 6).translate(0, .5, 0),
+  };
+}
+
+export class Crowd {
+  constructor(scene) {
+    this.p = {}; const g = geos(), std = new T.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: T.DoubleSide }), metal = new T.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .45 });
+    for (const k in g) { const xr = k === 'xr', m = new T.InstancedMesh(g[k].attributes.color || xr ? g[k] : paint(g[k], () => C(0xffffff)), xr ? new T.MeshBasicMaterial({ color: 0x2e0906, blending: T.AdditiveBlending, depthFunc: T.GreaterDepth, depthWrite: false }) : ['kettle', 'nasal', 'great', 'sword'].includes(k) ? metal : std, k === 'arrow' || k === 'bit' ? 900 : CAP); m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3); m.frustumCulled = false; m.castShadow = !xr && k !== 'string'; m.receiveShadow = !xr; m.renderOrder = xr ? 1 : 2; m.count = 0; scene.add(m); this.p[k] = { m, a: m.instanceMatrix.array, c: m.instanceColor.array, n: 0, cap: m.instanceMatrix.count }; }
+  }
+  begin() { for (const k in this.p) this.p[k].n = 0; }
+  end() { for (const k in this.p) { const q = this.p[k]; q.m.count = q.n; q.m.instanceMatrix.needsUpdate = q.m.instanceColor.needsUpdate = true; } }
+  /** 部件從 a 延伸到 b（y 軸），ref 決定正面。len 省略時用兩點距離。 */
+  seg(k, ax, ay, az, bx, by, bz, rx, ry, rz, col, w = SCALE, d = w, len = 0) {
+    const q = this.p[k]; if (q.n >= q.cap) return; let ux = bx - ax, uy = by - ay, uz = bz - az, l = Math.hypot(ux, uy, uz) || 1e-4; ux /= l; uy /= l; uz /= l; const h = len || l, o = rx * ux + ry * uy + rz * uz; rx -= ux * o; ry -= uy * o; rz -= uz * o; let n = Math.hypot(rx, ry, rz); if (n < 1e-3) { rx = -uy; ry = ux; rz = 0; n = Math.hypot(rx, ry) || 1; if (n < 1e-3) { rx = 1; n = 1; } } rx /= n; ry /= n; rz /= n;
+    const e = q.a, i = q.n * 16; e[i] = (uy * rz - uz * ry) * w; e[i + 1] = (uz * rx - ux * rz) * w; e[i + 2] = (ux * ry - uy * rx) * w; e[i + 3] = 0; e[i + 4] = ux * h; e[i + 5] = uy * h; e[i + 6] = uz * h; e[i + 7] = 0; e[i + 8] = rx * d; e[i + 9] = ry * d; e[i + 10] = rz * d; e[i + 11] = 0; e[i + 12] = ax; e[i + 13] = ay; e[i + 14] = az; e[i + 15] = 1;
+    const c = q.n * 3; q.c[c] = col.r; q.c[c + 1] = col.g; q.c[c + 2] = col.b; q.n++;
+  }
+  bit(x, y, z, r, col) { const s = r * .7; this.seg('bit', x, y, z, x + .01, y + s, z + .02, 1, 0, .3, col, s, s, s); }
+  arrow(x, y, z, dx, dy, dz) { const l = 1.05; this.seg('arrow', x - dx * l * .92, y - dy * l * .92, z - dz * l * .92, x, y, z, .3, 1, .2, WHITE, 1.3, 1.3, l * 1.1); } // (x,y,z) 是箭尖
+  xray(A) { const j = A.j; for (const [a, b] of [[0, 2], [3, 7], [4, 8], [9, 13], [10, 14]]) this.seg('xr', j[a * 3], j[a * 3 + 1], j[a * 3 + 2], j[b * 3], j[b * 3 + 1], j[b * 3 + 2], 1, 0, .2, WHITE, a ? .9 : 1.9); }
+  person(A) {
+    const j = A.j, L = A.look || (A.look = look(A)), s = Math.sin(A.yaw), c = Math.cos(A.yaw), S = SCALE, P = i => [j[i * 3], j[i * 3 + 1], j[i * 3 + 2]], sg = (k, a, b, col, w) => this.seg(k, j[a * 3], j[a * 3 + 1], j[a * 3 + 2], j[b * 3], j[b * 3 + 1], j[b * 3 + 2], s, 0, c, col, w);
+    const pel = P(0), nk = P(1), hd = P(2), ux = nk[0] - pel[0], uy = nk[1] - pel[1], uz = nk[2] - pel[2], ul = Math.hypot(ux, uy, uz) || 1, U = [ux / ul, uy / ul, uz / ul];
+    let fx = s, fy = 0, fz = c; const dt = fx * U[0] + fz * U[2]; fx -= U[0] * dt; fy = -U[1] * dt; fz -= U[2] * dt; if (Math.hypot(fx, fy, fz) < .3) { fx = 0; fy = A.fallDir > 0 ? -1 : 1; fz = 0; }
+    const sx = j[9] - j[12], sy = j[10] - j[13], sz = j[11] - j[14], tf = [sy * U[2] - sz * U[1], sz * U[0] - sx * U[2], sx * U[1] - sy * U[0]].map(v => -v); // 胸口跟著肩線轉
+    if (tf[0] * fx + tf[1] * fy + tf[2] * fz < 0) for (let i = 0; i < 3; i++) tf[i] *= -1;
+    this.seg('torso', ...pel, ...nk, ...tf, L.top, S * L.bulk); const kx = (j[33] + j[36]) / 2, ky = (j[34] + j[37]) / 2, kz = (j[35] + j[38]) / 2, m = L.robe; this.seg('skirt', pel[0] + U[0] * .06, pel[1] + U[1] * .06, pel[2] + U[2] * .06, pel[0] + (kx - pel[0]) * m, pel[1] + (ky - pel[1]) * m, pel[2] + (kz - pel[2]) * m, fx, fy, fz, L.top, S * L.bulk * .95, S * (.8 + (A.mv || 0) * .3));
+    sg('arm', 3, 5, L.sleeve); sg('arm', 4, 6, L.sleeve); sg('fore', 5, 7, L.sleeve); sg('fore', 6, 8, L.sleeve); sg('thigh', 9, 11, L.leg); sg('thigh', 10, 12, L.leg); sg('shin', 11, 13, L.leg); sg('shin', 12, 14, L.leg);
+    for (const i of [13, 14]) { const [x, y, z] = P(i); this.seg('foot', x, y, z, x + U[0] * .1, y + U[1] * .1, z + U[2] * .1, fx, fy, fz, WHITE, S, S, S); }
+    const top = (k, col, q = S) => this.seg(k, ...hd, hd[0] + U[0], hd[1] + U[1], hd[2] + U[2], fx, fy, fz, col, q, q, q); top('head', L.skin); if (L.beard) top('beard', L.hair); if (L.helm) top(L.helm, L.hc); else top('hair', L.hair);
+    if (L.cape) this.seg('cape', pel[0] - fx * .05 - U[0] * .55, pel[1] - .55 * U[1], pel[2] - fz * .05 - U[2] * .55, nk[0], nk[1], nk[2], fx, fy, fz, L.cape, S * 1.05);
+    if (L.quiver) { const q = [nk[0] - fx * .24 - c * .1, nk[1] - .28 - fy * .24, nk[2] - fz * .24 + s * .1]; this.seg('quiver', ...q, q[0] - c * .25, q[1] + 1, q[2] + s * .25, fx, fy, fz, WHITE, S, S, S); }
+    if (A.shield) { if (A.dead) { const h = P(7); this.seg('kite', ...h, h[0] + s, h[1] + .1, h[2] + c, 0, 1, 0, L.sh, S, S, S); } else if (A.act === 'climb' || A.act === 'push') this.seg('kite', nk[0] - s * .3, nk[1] - .35, nk[2] - c * .3, nk[0] - s * .3, nk[1] + 1, nk[2] - c * .3, -s, 0, -c, L.sh, S, S, S); else { const h = shieldOf(A); this.seg('kite', h.x, h.y, h.z, h.x, h.y + 1, h.z, s, 0, c, L.sh, S, S, S); } }
+    const R = P(8), Lh = P(7);
+    if (A.act === 'melee') { const w = A.swing || 0, fo = [R[0] - j[18], R[1] - j[19], R[2] - j[20]], n = Math.hypot(...fo) || 1; if (A.spear) this.seg('spear', ...R, R[0] + s * .9, R[1] + (w ? .05 : .75) - (A.dead ? .6 : 0), R[2] + c * .9, 0, 1, 0, WHITE, S, S, S); else { const b = w ? .5 : 1.1; this.seg(L.arm, ...R, R[0] + fo[0] / n * .7 + s * .2, R[1] + fo[1] / n * .5 + (A.dead ? 0 : b), R[2] + fo[2] / n * .7 + c * .2, s, 0, c, WHITE, S, S, S); } }
+    else if (A.act === 'bow' && !A.dead) {
+      const p = (A.pitch || 0) * (A.raise || 0) - (1 - (A.raise || 0)) * .5, cp = Math.cos(p), d = [s * cp, Math.sin(p), c * cp], up = [-s * Math.sin(p), cp, -c * Math.sin(p)], dr = A.draw || 0, hh = (1.32 - dr * .16) * L.bow, dp = (.17 + dr * .2) * L.bow;
+      this.seg('bow', ...Lh, Lh[0] + up[0], Lh[1] + up[1], Lh[2] + up[2], ...d, L.wood, 1.25, dp, hh); const T1 = [0, 1, 2].map(i => Lh[i] + up[i] * hh * .5 - d[i] * dp), T2 = [0, 1, 2].map(i => Lh[i] - up[i] * hh * .5 - d[i] * dp), nock = dr > .02 ? R : [0, 1, 2].map(i => (T1[i] + T2[i]) / 2);
+      this.seg('string', ...T1, ...nock, 1, 0, 0, STR, 1.5); this.seg('string', ...T2, ...nock, 1, 0, 0, STR, 1.5); if (dr > .02 || (A.raise > .5 && !(A.reach > .1) && A.st !== 'follow')) this.arrow(Lh[0] + d[0] * .14, Lh[1] + d[1] * .14, Lh[2] + d[2] * .14, ...d);
+    } else if (A.act === 'xbow' && !A.dead) { const p = (A.pitch || 0) * (A.raise || 0) - (1 - (A.raise || 0)) * (A.wind ? 1.35 : .35), cp = Math.cos(p), d = [s * cp, Math.sin(p), c * cp], o = A.wind ? [A.x + s * .4, A.y + .95, A.z + c * .4] : R; this.seg('xbow', ...o, o[0] - s * Math.sin(p), o[1] + cp, o[2] - c * Math.sin(p), ...d, WHITE, S, S, S); if (A.loaded && !A.wind) this.arrow(o[0] + d[0] * .85, o[1] + d[1] * .85 + .05, o[2] + d[2] * .85, ...d); }
+    if (A.arrows) for (const q of A.arrows) { const [, a, b] = PARTS[q.b], x = j[a * 3] + (j[b * 3] - j[a * 3]) * q.t, y = j[a * 3 + 1] + (j[b * 3 + 1] - j[a * 3 + 1]) * q.t, z = j[a * 3 + 2] + (j[b * 3 + 2] - j[a * 3 + 2]) * q.t, dx = q.d[0] * c + q.d[2] * s, dz = -q.d[0] * s + q.d[2] * c, f = A.fall || 0, e = A.fallDir || 1; let dy = q.d[1] * (1 - f), fz2 = f * e * q.d[1]; this.arrow(x + dx * .1, y + dy * .1, z + dz * .1, dx + s * fz2, dy - f * Math.max(0, .5), dz + c * fz2); }
+  }
+}
+const WHITE = C(0xffffff), STR = C(0xe9e0c8);
+function look(A) {
+  const r = n => ((A.seed || .37) * 7919 * n) % 1, pick = (L, n) => C(L[r(n) * L.length | 0]), hair = pick([0x2a1c12, 0x4a3018, 0x6e4a24, 0x181412, 0x7d7568], 3), o = { skin: C(0xffffff).multiplyScalar(.82 + r(5) * .25), hair, beard: r(7) > .5, bulk: 1, robe: .55, arm: 'sword', wood: C(0x8a5a2c), bow: 1, sh: C(0x27477c), hc: C(0xb4b7ba) };
+  if (A.hero) return { ...o, top: C(0x2f5a34), sleeve: C(0xb9ad8c), leg: C(0x5a4630), helm: 'hood', hc: C(0x2c5030), cape: C(0x274a2c), quiver: 1, beard: false, bow: 1.15, wood: C(0xb07a35), robe: .7 };
+  if (A.mine) return { ...o, top: C(A.kind === 'sword' ? 0x274b8a : A.kind === 'xbow' ? 0x33598c : 0x3a68a8), sleeve: A.kind === 'sword' ? C(0x85888c) : pick([0xc9bd9c, 0xb8a888, 0xd6ccb4], 2), leg: pick([0x5b4a36, 0x6a5a44, 0x4a4238], 4), helm: A.kind === 'archer' ? (r(6) > .5 ? 'hood' : 'kettle') : A.kind === 'xbow' ? 'kettle' : 'nasal', hc: A.kind === 'archer' && r(6) > .5 ? C(0x46505c) : C(0xb4b7ba), quiver: A.kind === 'archer', bulk: A.kind === 'sword' ? 1.1 : 1, robe: A.kind === 'sword' ? .9 : .6 };
+  if (A.kind === 'knight') return { ...o, top: C(0x8e1f1c), sleeve: C(0x7c7f83), leg: C(0x777a7e), helm: 'great', hc: C(0xa9acaf), bulk: 1.22, robe: 1, beard: false };
+  if (A.kind === 'shield') return { ...o, top: C(0xa33a2a), sleeve: C(0x77706a), leg: C(0x4c4034), helm: 'nasal', sh: C(0xa3261f), bulk: 1.08 };
+  if (A.kind === 'bow') return { ...o, top: C(0x7d5a2c), sleeve: C(0xa99878), leg: C(0x4e4030), helm: r(6) > .5 ? 'hood' : null, hc: C(0x5c4426), quiver: 1 };
+  return { ...o, top: pick([0x9a4030, 0x8c5236, 0x7a3428, 0xa06a3c], 8), sleeve: pick([0xb09c78, 0x93805e, 0x7b4a38], 2), leg: pick([0x574430, 0x46392c, 0x6b5a40], 4), helm: r(6) > .6 ? 'kettle' : r(6) > .3 ? null : 'hood', hc: r(6) > .6 ? C(0x8d8f92) : C(0x5a4a34), arm: r(9) > .5 ? 'axe' : 'sword' };
+}
