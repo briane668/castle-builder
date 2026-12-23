@@ -13,12 +13,12 @@
 ## 程式速查
 - 規則改 `js/game.js`，它不能依賴畫面，要能在 Node 直接跑。畫面、鏡頭、輸入、介面改 `js/main.js`。
 - 尺寸和站位只在 `js/layout.js` 改。姿勢只在 `js/pose.js` 改，繪製和命中共用同一副骨架。
-- 其他檔案和規則細節見 [docs/architecture.md](docs/architecture.md)。不要讀 `lib/`。
+- 其他檔案和規則細節見 [docs/architecture.md](docs/architecture.md)，設計理由和構想見 [docs/design.md](docs/design.md)，只讀需要的那份。不要讀 `lib/`。
 
 ## 每次改完
 1. 改到程式就在提交前跑一次 `node tools/check.js`（約 20 秒），全部 PASS 才能提交。新行為要加檢查。只改文件不用跑。
 2. 畫面有變才用 Playwright 截圖，合併成一張再看。
-3. 玩家規則改 README，實作細節改 `docs/architecture.md`。直接改舊段落。
+3. 玩家規則改 README，實作細節改 `docs/architecture.md`，設計理由改 `docs/design.md`。直接改舊段落。
 4. commit 用中文，一行說明玩家感受到什麼。`tools/deploy.sh` 會推到 `main` 並等待 GitHub Pages。
 5. 沒有真機測試過的手感、聲音和效能，要直接說明沒驗證。
 
