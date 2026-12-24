@@ -153,7 +153,7 @@ export function buildCastle(mats, up, cut) {
   } else {
     const hw = st === 1 ? LAY.gateHalf : w + 1.1;
     if (st === 1) {
-      for (const s of [-1, 1]) { B.box('stone', s * (w + hw) / 2, -2.6, (zf + zb) / 2, hw - w, H + 2.6, zf - zb - .8); B.box('stone', s * (hw - .25), H, (zf + zb) / 2, .5, 1.05, zf - zb); for (let i = 0; i < 4; i++) { B.box('stone', s * (hw - .25), H + 1.05, zf - .5 - i * 2.6, .56, 1, 1.1); B.box('flag', s * (hw - .25), H + 2.05, zf - .5 - i * 2.6, .7, .13, 1.2); } slit(B, s * 3.9, 3.4, zf, 0); slit(B, s * hw, 3.4, -4, s * Math.PI / 2); B.box('rubble', s * (hw - .5), -2.6, zf + .1, 1.4, 4, .5); }
+      for (const s of [-1, 1]) { B.box('stone', s * (w + hw) / 2, -2.6, (zf + zb) / 2, hw - w, H + 2.6, zf - zb - .8); for (const [a, b] of up.walk ? [[zb, -6.85], [-5.15, zf]] : [[zb, zf]]) B.box('stone', s * (hw - .25), H, (a + b) / 2, .5, 1.05, b - a); for (let i = 0; i < 4; i++) { if (up.walk && i === 2) continue; B.box('stone', s * (hw - .25), H + 1.05, zf - .5 - i * 2.6, .56, 1, 1.1); B.box('flag', s * (hw - .25), H + 2.05, zf - .5 - i * 2.6, .7, .13, 1.2); } slit(B, s * 3.9, 3.4, zf, 0); slit(B, s * hw, 3.4, -4, s * Math.PI / 2); B.box('rubble', s * (hw - .5), -2.6, zf + .1, 1.4, 4, .5); }
       B.box('flag', 0, H - .55, (zf + zb) / 2, hw * 2 + .3, .25, zf - zb + .3);
     } else for (const s of [-1, 1]) { B.box('stone', s * (w + .6), -2.6, (zf + zb) / 2 - .1, 1.2, (cut ? 5 : H) + 2.6, zf - zb - .2); B.box('stone', s * 5.2, 0, zb + .45, 4.4, cut ? 4.6 : H - 1.5, 1); }
     const arch = (z, th, h, ragged) => {
@@ -282,4 +282,20 @@ export function buildScaffold(mats, top) {
   const B = new Batch(), X0 = LAY.gateHalf + 1.2, L = []; for (const z of [2.2, 3.4]) for (let x = -X0; x <= X0 + .1; x += X0 / 4) B.beam('log', V(x, -1, z), V(x, top + 1, z), .08, 6);
   for (let y = 2.4; y < top; y += 2.6) { B.box('wood', 0, y, 2.8, X0 * 2, .1, 1.2); B.beam('log', V(-X0, y + 1, 3.4), V(X0, y + 1, 3.4), .05, 5); for (let i = 0; i < 4; i++) L.push([-X0 * .75 + i * X0 * .5 + (y % 1), y + .1, 2.7]); }
   for (const s of [-1, 1]) { B.beam('log', V(s * X0, 0, 3.4), V(s * X0 * .5, top, 3.4), .07); ladder(B, V(s * X0 * .9, 0, 3.6), V(s * X0 * .9, top, 3.5), .3); } const g = B.build(mats); g.spots = L; return g;
+}
+
+/** 城主模式的走道與機械：上城門頂的木梯、絞盤、石堆、修門工具。位置讀 lord.js 的 MACH。 */
+export function buildWalk(mats, M) {
+  const B = new Batch(), n = 12, y0 = wallTop(), H = LAY.gate.roof, W = M.winch, R = M.stone, D = M.door;
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < n; i++) B.box('wood', s * (10.6 - (i + .5) * 5.2 / n), y0 + (H - y0) * (i + 1) / n - .14, -5.97, 5.2 / n + .06, .14, 1.4);
+    for (const z of [-6.68, -5.27]) { B.beam('log', V(s * 10.7, y0 - .1, z), V(s * 5.3, H - .2, z), .1); if (z < -6) { B.beam('log', V(s * 10.7, y0 + .95, z), V(s * 5.4, H + .95, z), .05); for (const k of [0, .33, .66, 1]) { const x = s * (10.6 - 5.1 * k), y = y0 + (H - y0) * k; B.beam('log', V(x, 0, z), V(x, y + 1, z), .1); } } }
+    B.box('wood', s * 10.9, y0 - .15, -5.9, .9, .15, 1.6);
+  }
+  for (const s of [-1, 1]) B.beam('dark', V(W.x + s * .62, W.y, W.z + .5), V(W.x + s * .62, W.y + 1.35, W.z + .5), .1); B.beam('wood', V(W.x - .8, W.y + 1.05, W.z + .5), V(W.x + .8, W.y + 1.05, W.z + .5), .24, 10); // 絞盤
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4; B.beam('dark', V(W.x + s * .85, W.y + 1.05 - Math.sin(a) * .6, W.z + .5 - Math.cos(a) * .6), V(W.x + s * .85, W.y + 1.05 + Math.sin(a) * .6, W.z + .5 + Math.cos(a) * .6), .04, 5); }
+  B.box('dark', R.x, R.y, R.z + 1.1, 3.4, .12, 1.5); for (const s of [-1, 1]) B.box('wood', R.x + s * 1.75, R.y, R.z + 1.1, .14, .7, 1.6); // 石堆
+  const r = rand(9); for (let i = 0; i < 20; i++) { const g = new T.DodecahedronGeometry(.2 + r() * .14, 0); B.geo('rubble', g, new T.Matrix4().setPosition(R.x + (r() - .5) * 2.8, R.y + .28 + r() * .45, R.z + 1.1 + (r() - .5) * .9)); }
+  for (const s of [-1, 1]) { B.box('wood', D.x + s * 2.9, 0, D.z + .5, 1.3, .8, .7, s * .2); for (let i = 0; i < 4; i++) B.box('wood', D.x + s * (2.7 + i * .16), .8 + i * .06, D.z + .5, .14, .08, 1.7, s * .2); }
+  return B.build(mats);
 }

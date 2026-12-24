@@ -46,7 +46,7 @@ export class Crowd {
   }
   bit(x, y, z, r, col) { const s = r * .7; this.seg('bit', x, y, z, x + .01, y + s, z + .02, 1, 0, .3, col, s, s, s); }
   arrow(x, y, z, dx, dy, dz) { const l = 1.05; this.seg('arrow', x - dx * l * .92, y - dy * l * .92, z - dz * l * .92, x, y, z, .3, 1, .2, WHITE, 1.3, 1.3, l * 1.1); } // (x,y,z) 是箭尖
-  xray(A) { const j = A.j; for (const [a, b] of [[0, 2], [3, 7], [4, 8], [9, 13], [10, 14]]) this.seg('xr', j[a * 3], j[a * 3 + 1], j[a * 3 + 2], j[b * 3], j[b * 3 + 1], j[b * 3 + 2], 1, 0, .2, WHITE, a ? .9 : 1.9); }
+  xray(A, col = WHITE) { const j = A.j; for (const [a, b] of [[0, 2], [3, 7], [4, 8], [9, 13], [10, 14]]) this.seg('xr', j[a * 3], j[a * 3 + 1], j[a * 3 + 2], j[b * 3], j[b * 3 + 1], j[b * 3 + 2], 1, 0, .2, col, a ? .9 : 1.9); }
   person(A) {
     const j = A.j, L = A.look || (A.look = look(A)), s = Math.sin(A.yaw), c = Math.cos(A.yaw), S = SCALE, P = i => [j[i * 3], j[i * 3 + 1], j[i * 3 + 2]], sg = (k, a, b, col, w) => this.seg(k, j[a * 3], j[a * 3 + 1], j[a * 3 + 2], j[b * 3], j[b * 3 + 1], j[b * 3 + 2], s, 0, c, col, w);
     const pel = P(0), nk = P(1), hd = P(2), ux = nk[0] - pel[0], uy = nk[1] - pel[1], uz = nk[2] - pel[2], ul = Math.hypot(ux, uy, uz) || 1, U = [ux / ul, uy / ul, uz / ul];

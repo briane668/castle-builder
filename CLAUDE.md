@@ -12,11 +12,12 @@
 
 ## 程式速查
 - 規則改 `js/game.js`，它不能依賴畫面，要能在 Node 直接跑。畫面、鏡頭、輸入、介面改 `js/main.js`。
+- 城主試玩場是獨立頁 `arena.html`：規則在 `js/lord.js`，畫面和操作在 `js/arena.js`。`game.js` 靠 `G.lord`、`G.trial` 接上它，正式遊戲不受影響。
 - 尺寸和站位只在 `js/layout.js` 改。姿勢只在 `js/pose.js` 改，繪製和命中共用同一副骨架。
 - 其他檔案和規則細節見 [docs/architecture.md](docs/architecture.md)，設計理由和構想見 [docs/design.md](docs/design.md)，只讀需要的那份。不要讀 `lib/`。
 
 ## 每次改完
-1. 改到程式就在提交前跑一次 `node tools/check.js`（約 40 秒），全部 PASS 才能提交。新行為要加檢查。只改文件不用跑。
+1. 改到程式就在提交前跑一次 `node tools/check.js`（約 40 秒），改到 `game.js`、`castle.js`、`people.js` 或試玩場再加跑 `node tools/check_arena.js`，全部 PASS 才能提交。新行為要加檢查。只改文件不用跑。
 2. 畫面有變才用 Playwright 截圖，合併成一張再看。
 3. 玩家規則改 README，實作細節改 `docs/architecture.md`，設計理由改 `docs/design.md`。直接改舊段落。
 4. commit 用中文，一行說明玩家感受到什麼。`tools/deploy.sh` 會推到 `main` 並等待 GitHub Pages。
@@ -26,4 +27,4 @@
 - 手機真機的流暢度、觸控手感和聲音還沒驗證。
 - 預設視角下，部分內院站位的按鈕會和右塔的按鈕重疊。
 - 難度只用機器人測過。
-- 等作者試玩前三階段後，決定要不要做第四階「完整城堡」。
+- 等作者試玩城主試玩場，決定要不要把「城主走動救火」變成主遊戲的戰鬥，再談第四階「完整城堡」。

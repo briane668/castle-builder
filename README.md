@@ -20,3 +20,6 @@ python3 -m http.server
 再用瀏覽器開啟 `http://localhost:8000`。
 
 使用 [Three.js](https://threejs.org/)（MIT 授權，見 `lib/three-LICENSE.txt`）。
+
+## 城主試玩場
+[arena.html](https://briane668.github.io/castle-builder/arena.html) 是新戰鬥方式的試玩頁：操作城主在城裡跑動，守住三波。電腦用 WASD 或方向鍵加空白鍵，手機用左手搖桿加右下按鈕。
