@@ -24,27 +24,59 @@ for (const [s, k] of [[-1, 'L'], [1, 'R']]) {
 [[-1.5, -11.6], [1.5, -11.6], [0, -12.8], [-3, -13], [3.2, -12.6], [0, -14.8]].forEach(([x, z], i) => add('Y' + (i + 1), 'sword', x, 0, z, 0, { yard: 1, need: i > 2 ? 'barracks' : null }));
 export const POSTS = posts;
 export const HERO = { x: 0, y: 0, z: 0 };
-/** 切換階段：城門尺寸、門的位置、主角和守軍站位一起換。 */
+const { abs, hypot, min, max, round } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+/** 機械：操作的人站的地方，r 是伸手範圍。隨階段搬家，還沒有的就不在裡面。 */
+export const MACH = {};
+/** 攻城器具槽位：石牆蓋好才有。at 是器具中心，only 限制能放哪種。 */
+export const SLOTS = { EL: { n: '西角塔', at: [-23.5, CORNERH, -4.1] }, ER: { n: '東角塔', at: [23.5, CORNERH, -4.1] }, EY: { n: '內院空地', at: [-9.2, 0, -13.8], only: 'cat' } };
+for (const p of posts) p.x0 = p.x;
+/** 切換階段：城門尺寸、門的位置、主角、守軍站位、機械和可走的地方一起換。 */
 export function applyStage(n) {
-  LAY.stage = n; const i = Math.min(n, 2); [G.back, G.roof, LAY.doorZ, LAY.gateHalf] = [[-5.2, 4.4, -4, 2.6], [-8.6, 8, -7.2, 5.4], [-8.6, 9.4, -7.2, 11]][i];
-  Object.assign(HERO, [{ x: -5, y: WATCHH, z: -5.2 }, { x: 0, y: 8.45, z: -.75 }, { x: -G.tx, y: TOWERH + .45, z: G.tz + 3.35 }][i]); for (const p of posts) if (p.at && p.at[i]) Object.assign(p, p.at[i]);
+  LAY.stage = n; const i = min(n, 2), W = wallTop(); [G.back, G.roof, LAY.doorZ, LAY.gateHalf] = [[-5.2, 4.4, -4, 2.6], [-8.6, 8, -7.2, 5.4], [-8.6, 9.4, -7.2, 11]][i];
+  Object.assign(HERO, [{ x: 0, y: 4.4, z: -4.5 }, { x: 0, y: 8, z: -2.8 }, { x: 0, y: 9.4, z: -2 }][i]); for (const p of posts) { if (p.at && p.at[i]) Object.assign(p, p.at[i]); if (p.side) p.x = n > 2 ? clamp(p.x0, -19.2, 19.2) : p.x0; if (p.id[0] === 'T') { const q = p.x0 - Math.sign(p.x0) * LAY.wallOut; Object.assign(p, n > 2 ? { x: p.x0 + q * 1.3, y: CORNERH, z: -1.9 } : { x: p.x0, y: WATCHH, z: LAY.wallZ + .55 }); } }
+  LAY.run = round(W / .42) * .42; LAY.barrX = n > 2 ? -17 : -15.5; // 上牆樓梯的長度、兵舍位置
+  for (const k in MACH) delete MACH[k]; MACH.door = { x: 0, y: 0, z: LAY.doorZ - 2.4, r: 2.2 };
+  if (n === 1) Object.assign(MACH, { stone: { x: 0, y: 8, z: -5.2, r: 1.9 }, winch: { x: -10.9, y: W, z: -4.7, r: 1.3 }, crank: { x: 10.9, y: W, z: -4.7, r: 1.3 } });
+  if (n > 1) Object.assign(MACH, { stone: { x: 0, y: 9.4, z: -6.9, r: 1.6 }, winch: { x: -G.tx, y: TOWERH, z: -6, r: 1.4 }, crank: { x: G.tx, y: TOWERH, z: -6, r: 1.4 } });
+  if (n > 2) for (const k in SLOTS) { const [x, y, z] = SLOTS[k].at; MACH[k] = { x, y, z: z - (k === 'EY' ? 2.6 : 2), r: 1.5 }; }
 }
-export const postY = (p, up) => p.side ? wallTop(up, p.side) : p.y;
-applyStage(0);
+export const postY = p => p.side ? wallTop() : p.y;
 
-// ==== 城主試玩場（石門階段）====
-const W = WALLH[0], ROOF = 8, { abs } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-/** 機械：城門頂投石口和弩砲、牆上絞盤、內院城門。z 是操作的人站的地方。 */
-export const MACH = { stone: { x: 0, y: ROOF, z: -5.2, r: 1.9 }, bal: { x: 3.7, y: ROOF, z: -3.9, r: 1.3 }, winch: { x: -10.9, y: W, z: -4.7, r: 1.3 }, door: { x: 0, y: 0, z: -9.6, r: 2.2 } };
-// ---- 走得到的地方：每塊是一個範圍加一個高度，靠近且高度接得上就能走過去 ----
-const blocks = [[-17.5, -20, 3, 4], [0, -25.5, 4.4, 6.2], [15.5, -12.5, 2.8, 2.6], [15, -22, 2, 2.4], [7.5, -14, 1.3, 1.3], [LAY.flag.x, LAY.flag.z, 1.3, 1.3]];
-const stairY = z => clamp(W * (1 + (z + 5.5) / 3.36), 0, W), rampY = a => W + (ROOF - W) * clamp((10.6 - a) / 5.2, 0, 1);
-export function floors(x, z) { // 這一點上下有哪些地面
-  const a = abs(x), o = [], onStair = abs(a - LAY.stairX) < .8 && z > -9 && z < -5.1;
-  if (a > 5.75 && a < 22.6 && z > -5.25 && z < -3.95) o.push([W, x < 0 ? 'L' : 'R']);
-  if (onStair) { const y = stairY(z); o.push([y, y > W - .1 ? (x < 0 ? 'L' : 'R') : y < .3 ? 'yard' : 'stairs']); }
-  if (a > 4.6 && a < 11.2 && z > -6.55 && z < -5.2) o.push([rampY(a), 'top']);
-  if (a < 4.75 && z > -7.8 && z < -.15) o.push([ROOF, 'top']);
-  if (a < 22.3 && z > -19 && z < (a < 6 ? -9.3 : a < 11.5 ? -7.4 : -6.4) && !blocks.some(b => abs(x - b[0]) < b[2] && abs(z - b[1]) < b[3]) && !(onStair && stairY(z) > .55)) o.push([0, 'yard']);
+// ---- 走得到的地方 ----
+// 每塊地面是 [高度, 區域 zone, 分區 reg]。zone 給戰鬥判定用，reg 相同代表可以直線走過去；reg 是「低>高」時代表斜坡，兩端是路點名稱。
+const HOLE = [8.4, 9.9], CH = [21, 21.7], stairY = z => { const W = wallTop(); return clamp(W * (1 + (z + 5.5) / LAY.run), 0, W); };
+const box = (B, x, z) => B.some(b => abs(x - b[0]) < b[2] && abs(z - b[1]) < b[3]);
+const BLOCK = [
+  [[0, -25.5, 3.4, 4.7], [-12, -20, 2, 2.6], [-16.5, -16, 2, 2.4], [14, -20, 2.6, 2], [-6, -17, 1.2, 1.2]],
+  [[-17.5, -20, 3, 4], [0, -25.5, 4.4, 6.2], [15.5, -12.5, 2.7, 2.6], [15, -22, 2, 2.4]],
+  [[-17.5, -20, 3.2, 5], [0, -25.5, 5, 7], [-5.4, -22.5, 2.2, 2.2], [17.6, -22, 3.2, 4.5], [15.5, -12.5, 2.7, 2.6]]].map(b => [...b, [7.5, -14, 1.3, 1.3], [LAY.flag.x, LAY.flag.z, 1.3, 1.3]]);
+export function floors(x, z) {
+  const st = LAY.stage, a = abs(x), s = x < 0 ? 'L' : 'R', o = [], W = wallTop(), foot = -5.5 - LAY.run, onStair = abs(a - LAY.stairX) < .8 && z > foot - .15 && z < -5.1, wide = z > -5.05 && z < -3.75;
+  if (a > [2.7, 5.75, 11.1, 11.1][st] && a < (st > 2 ? 20 : 22.6) && z > -5.25 && z < -3.65) o.push([W, s, 'w' + s]);
+  if (onStair) { const y = stairY(z); o.push(y > W - .1 ? [y, s, 'w' + s] : y < .3 ? [y, 'yard', 'yard'] : [y, 'stairs', `e${s}>d${s}`]); }
+  if (st === 0) { if (a < 2.6 && z > -5.1 && z < -3.2) o.push([4.4, 'top', 'roof']); else if (a >= 2.5 && a < 3.9 && z > -5.1 && z < -3.65) o.push([W + clamp((3.9 - a) / 1.3, 0, 1), 'top', `c${s}>a${s}`]); }
+  if (st === 1) { if (a > 4.6 && a < 11.2 && z > -6.55 && z < -5.2) o.push([W + (8 - W) * clamp((10.6 - a) / 5.2, 0, 1), 'top', a > 10.6 ? 'w' + s : a < 5.4 ? 'roof' : `b${s}>a${s}`]); if (a < 4.75 && z > -7.8 && z < -.15) o.push([8, 'top', 'roof']); }
+  if (st > 1) {
+    if (a < 2.2 && z > -7.9 && z < -.2) o.push([9.4, 'top', 'roof']); if (a > 1.2 && a < 3.4 && z > -4.2 && z < -3) o.push([9.4 + 1.6 * clamp((a - 1.4) / 1.6, 0, 1), 'top', a > 3 ? 't' + s : `r${s}>q${s}`]);
+    if (hypot(a - G.tx, z - G.tz) < 3.75 && !(wide && a > HOLE[0] && a < HOLE[1])) o.push([TOWERH, 'top', 't' + s]);
+    if (wide && a > HOLE[0] - .1 && a < 11.6) o.push([W + (TOWERH - W) * clamp((11.5 - a) / 3, 0, 1), 'top', `b${s}>u${s}`]); // 塔內樓梯
+  }
+  if (st > 2) { const c = hypot(a - LAY.wallOut, z - LAY.wallZ) < 2.95; if (c && !(wide && a > CH[0] && a < CH[1])) o.push([CORNERH, 'top', 'k' + s]); if (wide && a > 19.5 && a < CH[1] + .1) o.push([W + (CORNERH - W) * clamp((a - 19.6) / 2.1, 0, 1), 'top', `i${s}>j${s}`]); }
+  const yz = st === 0 ? (a < 2.9 ? -6.1 : -6.4) : a < (st === 1 ? 6 : 11.7) ? -9.3 : a < 11.5 ? -7.4 : -6.4;
+  if (a < 22.3 && z > -19 && z < yz && !box(BLOCK[min(st, 2)], x, z) && !(st > 0 && LAY.barr && box([[LAY.barrX, -11.3, 3.2, 2.6]], x, z)) && !(st > 2 && box([[-9.2, -13.8, 1.3, 1.9]], x, z)) && !(onStair && stairY(z) > .55)) o.push([0, 'yard', 'yard']);
   return o;
 }
+/** 路點網：[名稱, x, y, z, 分區]，左右對稱的寫一次。 */
+export function navOf() {
+  const st = LAY.stage, W = wallTop(), N = { door: [0, 0, LAY.doorZ - 2.5, 'yard'], yard: [0, 0, -11, 'yard'], flag: [3.6, 0, -13.6, 'yard'] }, E = [['door', 'yard'], ['yard', 'flag']], foot = -5.5 - LAY.run - .5;
+  const both = (P, L) => { for (const [k, s] of [['L', -1], ['R', 1]]) { for (const [n, a, y, z, r] of P) N[n + k] = [s * a, y, z, r === 'roof' || r === 'yard' ? r : r + k]; for (const [a, b] of L) E.push([N[a] ? a : a + k, N[b] ? b : b + k]); } };
+  const R = [[0, 4.4, -4.4], [0, 8, -2.6], [0, 9.4, -1.8]][min(st, 2)]; N.roof = [...R, 'roof'];
+  both([['d', 12.6, W, -4.6, 'w'], ['e', 12.6, 0, foot, 'yard'], ['f', 6, 0, -11, 'yard'], ['g', 15.5, W, -4.6, 'w'], ['h', 17.5, W, -4.6, 'w'], ['i', 19.3, W, -4.6, 'w']], [['d', 'e'], ['e', 'f'], ['f', 'yard'], ['f', 'door'], ['d', 'g'], ['g', 'h'], ['h', 'i']]);
+  if (st === 0) both([['a', 2.3, 4.4, -4.4, 'roof'], ['c', 4.1, W, -4.4, 'w']], [['roof', 'a'], ['a', 'c'], ['c', 'd']]);
+  if (st > 0) { N.stone = [0, MACH.stone.y, MACH.stone.z, 'roof']; E.push(['roof', 'stone']); }
+  if (st === 1) both([['a', 4.4, 8, -5.9, 'roof'], ['b', 10.85, W, -5.9, 'w'], ['c', 10.9, W, -4.6, 'w'], ['w', 7.4, W, -4.6, 'w']], [['stone', 'a'], ['roof', 'a'], ['a', 'b'], ['b', 'c'], ['c', 'w'], ['c', 'd']]);
+  if (st > 1) both([['r', 1.1, 9.4, -3.6, 'roof'], ['q', 3.5, 11, -3.6, 't'], ['t', 6.9, 11, -3, 't'], ['m', 6.9, 11, -6, 't'], ['u', 8.2, 11, -4.4, 't'], ['b', 11.8, W, -4.4, 'w']], [['roof', 'r'], ['stone', 'r'], ['r', 'q'], ['q', 't'], ['t', 'm'], ['q', 'm'], ['t', 'u'], ['m', 'u'], ['u', 'b'], ['b', 'd']]);
+  if (st > 2) { both([['j', 22, CORNERH, -4.4, 'k'], ['k', 23.5, CORNERH, -6.1, 'k'], ['l', 22.3, CORNERH, -2.6, 'k']], [['i', 'j'], ['j', 'k'], ['j', 'l']]); N.EY = [-9.2, 0, -16.4, 'yard']; N.y2 = [-11.7, 0, -11, 'yard']; N.y3 = [-11.7, 0, -16.4, 'yard']; E.push(['fL', 'y2'], ['eL', 'y2'], ['y2', 'y3'], ['y3', 'EY']); }
+  return { N, E };
+}
+applyStage(0);

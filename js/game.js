@@ -1,5 +1,5 @@
 // 遊戲規則：建造、雇兵、守軍 AI、敵軍、箭矢。不碰畫面，畫面由 main.js 讀這裡的狀態。
-import { LAY, TOWERH, wallTop, POSTS, HERO, postY, applyStage } from './layout.js';
+import { LAY, TOWERH, wallTop, POSTS, HERO, MACH, SLOTS, postY, applyStage } from './layout.js';
 import { pose, hitActor } from './pose.js';
 
 export const GRAV = 11, KEY = 'castle2';
@@ -8,49 +8,51 @@ export const KIND = {
   xbow: { n: '弩手', cost: 55, hp: 60, d: '上弦慢，但弩箭能打穿重甲和盾牌。' },
   sword: { n: '步兵', cost: 30, hp: 120, d: '擋住登牆和破門的敵人，也會推倒雲梯。' },
 };
+/** 攻城器具，裝在槽位上。 */
+export const ENG = {
+  bal: { n: '弩砲', cost: 240, d: '射得快又直，一箭穿過一排人，連重甲都擋不住。' },
+  cat: { n: '投石車', cost: 320, d: '上弦慢，拋出大石越過城牆，砸倒一整群人和攻城槌。' },
+};
 export const FOE = {
   militia: { n: '民兵', hp: 46, sp: 2.2, dmg: 11, gold: 5 }, shield: { n: '盾兵', hp: 72, sp: 1.9, dmg: 13, gold: 7, shield: 1 },
   knight: { n: '重甲兵', hp: 135, sp: 1.6, dmg: 24, gold: 12, armor: 1 }, bow: { n: '敵弓手', hp: 36, sp: 2, dmg: 8, gold: 7 },
 };
 /** 城堡階段。每一階都要換輪廓，也要給新的打法。 */
 export const STAGES = [
-  { n: '木寨', d: '木柵、木門和一座瞭望台。' },
-  { n: '石門', cost: 220, d: '第一座石造城門。河水引進壕溝，有了吊橋和鐵閘門，守軍換上鎖甲。', gain: ['兩名弓箭手前來投奔', '吊橋可以拉起，把敵人擋在河對岸', '閘門可以落下，壓住通道裡的人', '開放兵舍、殺人孔、鐵閘門'] },
-  { n: '雙塔城門', cost: 460, d: '兩座圓塔夾住城門，大廳改成石造，守軍披上板甲。', gain: ['三名弓弩手前來投奔，駐守塔頂', '站得更高，看得更遠、射得更遠', '可以打開剖面，看塔內房間'] },
-  { n: '完整城堡', d: '石牆圍起整座城，角塔守住四個方向。' }];
+  { n: '木寨', d: '木柵、木門和幾頂帳篷。' },
+  { n: '石門', cost: 220, d: '第一座石造城門。河水引進壕溝，有了吊橋和鐵閘門，守軍換上鎖甲。', gain: ['兩名弓箭手前來投奔', '東牆絞盤能拉起吊橋，把敵人擋在河對岸', '西牆絞盤能放下閘門，壓住通道裡的人', '開放兵舍、殺人孔、鐵閘門'] },
+  { n: '雙塔城門', cost: 460, d: '兩座圓塔夾住城門，大廳改成石造，守軍披上板甲。塔裡有樓梯通到塔頂。', gain: ['三名弓弩手前來投奔，駐守塔頂', '站得更高，看得更遠、射得更遠', '可以打開剖面，看塔內房間'] },
+  { n: '完整城堡', cost: 700, d: '石牆圍起整座城，四角立起圓塔。城牆高了將近一倍，敵人要爬更久。', gain: ['三名守軍前來投奔，駐守角塔', '開放三個器具槽位：東西角塔和內院', '可以架設弩砲和投石車', '角塔有塔內樓梯，走得上去'] }];
 export const UP = { // 每一項都要在城堡上看得見。st 是需要的階段
-  watchL: { n: '左瞭望台', max: 1, cost: [65], st: 0, d: '牆角立起木塔，多兩個高處站位。' }, watchR: { n: '右瞭望台', max: 1, cost: [65], st: 0, d: '牆角立起木塔，多兩個高處站位。' },
-  stakes: { n: '拒馬', max: 1, cost: [50], st: 0, d: '河前插滿尖樁，敵人走到這裡會慢下來。' }, hoard: { n: '牆頂木棚', max: 1, cost: [60], st: 0, d: '木牆上加蓋屋頂，替牆上守軍擋掉一半的箭。' },
-  door: { n: '城門包鐵', max: 2, cost: [45, 80], st: 0, d: '門板釘上鐵條，再包滿鐵皮，每級更耐撞。' }, bow: { n: '主角裝備', max: 3, cost: [50, 95, 150], st: 0, d: '換上更好的弓和披風，拉弓更快、傷害更高。' },
-  barracks: { n: '兵舍', max: 1, cost: [80], st: 1, d: '內院蓋起兵舍，多三個步兵站位，步兵更耐打。' }, port: { n: '全鐵閘門', max: 1, cost: [70], st: 1, d: '木柵閘門換成全鐵打造，耐久多 200。' }, murder: { n: '殺人孔', max: 1, cost: [75], st: 1, d: '城門上方加蓋投石間，可以往通道砸石頭。' },
+  watchL: { n: '西瞭望台', max: 1, cost: [65], st: 0, to: 2, d: '牆角立起木塔，多兩個高處站位。' }, watchR: { n: '東瞭望台', max: 1, cost: [65], st: 0, to: 2, d: '牆角立起木塔，多兩個高處站位。' },
+  stakes: { n: '拒馬', max: 1, cost: [50], st: 0, d: '河前插滿尖樁，敵人走到這裡會慢下來。' }, hoard: { n: '牆頂木棚', max: 1, cost: [60], st: 0, to: 2, d: '木牆上加蓋屋頂，替牆上守軍擋掉一半的箭。' },
+  door: { n: '城門包鐵', max: 2, cost: [45, 80], st: 0, d: '門板釘上鐵條，再包滿鐵皮，每級更耐撞。' }, bow: { n: '主角裝備', max: 3, cost: [50, 95, 150], st: 0, d: '換上更好的弓和披風，拉弓更快，箭和劍都更痛。' },
+  barracks: { n: '兵舍', max: 1, cost: [80], st: 1, d: '內院蓋起兵舍，多三個步兵站位，步兵更耐打。' }, port: { n: '全鐵閘門', max: 1, cost: [70], st: 1, d: '木柵閘門換成全鐵打造，耐久多 200。' }, murder: { n: '殺人孔', max: 1, cost: [75], st: 1, d: '城門上方加蓋投石間，你和守軍都能往通道砸石頭。' },
 };
 export const WAVES = [
-  { m: 8, tip: '一小隊民兵盯上了你的木寨。' }, { m: 12, b: 2, tip: '敵弓手會在遠處壓制牆上的人。' }, { m: 12, s: 4, l: 1, tip: '第一架雲梯。左右木牆要有步兵。' },
-  { m: 13, s: 5, b: 3, l: 1, tip: '盾兵打頭陣，瞄準頭或腿。' }, { m: 13, s: 6, b: 4, r: 1, tip: '攻城槌來了。射倒推車的人。' }, { m: 17, s: 7, b: 5, k: 1, l: 2, tip: '雲梯同時攻兩面牆，還有重甲兵。' },
-  { m: 19, s: 9, b: 6, k: 3, l: 2, r: 1, tip: '重甲兵怕弩箭和爆頭。' }, { m: 24, s: 12, b: 9, k: 8, l: 3, r: 1, tip: '敵軍的前鋒。撐過去，最後一戰就在明天。' }, { m: 38, s: 18, b: 13, k: 16, l: 4, r: 2, tip: '最後一戰。敵軍主力全數壓上。' }];
-export const waveOf = n => { const w = G.waves || WAVES; return w[Math.min(n, w.length - 1)]; };
+  { m: 8, tip: '一小隊民兵盯上了你的木寨。' }, { m: 12, b: 2, l: 1, tip: '第一架雲梯。跑過去推倒它。' }, { m: 14, s: 4, b: 2, l: 1, tip: '敵弓手會在遠處壓制牆上的人。' },
+  { m: 15, s: 5, b: 3, l: 2, tip: '雲梯會同時攻東西兩面牆。' }, { m: 16, s: 7, b: 4, l: 1, r: 1, tip: '攻城槌來了，直衝城門。' }, { m: 20, s: 8, b: 5, k: 2, l: 3, tip: '重甲兵混在人群裡，擋得住一般的箭。' },
+  { m: 26, s: 14, b: 8, k: 5, l: 3, r: 1, tip: '城門和城牆會一起告急。' }, { m: 32, s: 18, b: 10, k: 10, l: 5, r: 1, tip: '敵軍的前鋒到了。' }, { m: 38, s: 24, b: 13, k: 16, l: 5, r: 2, tip: '兩台攻城槌。先砸掉第一台。' },
+  { m: 44, s: 30, b: 16, k: 24, l: 6, r: 2, tip: '敵人在整面牆上同時架梯。' }, { m: 50, s: 34, b: 20, k: 34, l: 7, r: 3, tip: '最後的前哨戰。主力明天就到。' }, { m: 60, s: 44, b: 26, k: 48, l: 9, r: 4, tip: '最後一戰。敵軍主力全數壓上。' }];
+export const waveOf = n => { return WAVES[Math.min(n, WAVES.length - 1)]; };
 
 const NAMES = '老周 阿福 石頭 小林 趙四 馬奎 陳九 大牛 柳青 丁山 賀勇 孫七 阿虎 田光 羅成 魏五 杜鐵 何平 沈舟 關寧 高遠 許田 江浩 蕭木 常勝 段石 雷小 方正 宋明 秦川'.split(' ');
 export const S = {}, G = {};
 const newName = () => { const u = NAMES.filter(n => !(S.men || []).some(m => m.name === n)); return u[Math.random() * u.length | 0] || '新丁'; };
-const fresh = () => ({ v: 2, stage: 0, wave: 0, gold: 150, up: Object.fromEntries(Object.keys(UP).map(k => [k, 0])), men: [], kills: 0, heads: 0 });
+const fresh = () => ({ v: 2, stage: 0, wave: 0, gold: 150, up: Object.fromEntries(Object.keys(UP).map(k => [k, 0])), men: [], eng: {}, kills: 0, heads: 0 });
 export const hooks = { fx() { }, sfx() { }, say() { }, dawn() { }, over() { }, rebuild() { }, bark() { } };
 const { random, hypot, sin, cos, atan2, min, max, abs, PI } = Math, rnd = (a, b) => a + random() * (b - a), gauss = () => (random() + random() + random() + random() - 2) * 1.0, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const turn = (a, b, k) => { let d = (b - a) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return a + clamp(d, -k, k); }, angDiff = (a, b) => abs(((a - b) % (2 * PI) + 3 * PI) % (2 * PI) - PI);
 export const postOf = m => POSTS.find(p => p.id === m.post);
 export const maxPort = () => S.stage < 1 ? 0 : 200 + 200 * S.up.port, maxDoor = () => 150 + 60 * S.stage + 130 * S.up.door;
-export const postOpen = p => (p.st || 0) <= S.stage && (!p.need || S.up[p.need] > 0);
+export const postOpen = p => (p.st || 0) <= S.stage && (!p.need || S.up[p.need] > 0 || (p.id[0] === 'T' && S.stage > 2));
 
-export function save() { if (G.trial) return; try { localStorage.setItem(KEY, JSON.stringify({ ...S, men: S.men.map(m => ({ post: m.post, kind: m.kind, name: m.name, kills: m.kills, shots: m.shots, hits: m.hits, seed: m.seed })) })); } catch (_) { } }
+export function save() { try { localStorage.setItem(KEY, JSON.stringify({ ...S, men: S.men.map(m => ({ post: m.post, kind: m.kind, name: m.name, kills: m.kills, shots: m.shots, hits: m.hits, seed: m.seed })) })); } catch (_) { } }
 export function load(reset) {
   let d = null; if (!reset) try { d = JSON.parse(localStorage.getItem(KEY)); } catch (_) { }
-  const f = fresh(); for (const k in S) delete S[k]; Object.assign(S, f, d && d.v === 2 ? d : {}); S.up = { ...f.up, ...S.up }; applyStage(S.stage); S.men = S.men.filter(m => POSTS.some(p => p.id === m.post) && KIND[m.kind]).map(m => mkMan(m.kind, m.post, m));
+  const f = fresh(); for (const k in S) delete S[k]; Object.assign(S, f, d && d.v === 2 ? d : {}); S.up = { ...f.up, ...S.up }; S.eng = { ...S.eng }; applyStage(S.stage); S.men = S.men.filter(m => POSTS.some(p => p.id === m.post) && KIND[m.kind]).map(m => mkMan(m.kind, m.post, m));
   if (!d) { S.men.push(mkMan('archer', 'C1'), mkMan('sword', 'Y1')); }
   day();
-}
-/** 試玩場：固定階段、守軍和波次，不讀也不寫存檔。 */
-export function trial({ stage, up, men, waves }) {
-  G.trial = 1; G.waves = waves; for (const k in S) delete S[k]; const f = fresh(); Object.assign(S, f, { stage, up: { ...f.up, ...up } }); applyStage(stage); S.men = men.map(([kind, post]) => mkMan(kind, post)); day();
 }
 const manHp = k => KIND[k].hp * (k === 'sword' && S.up && S.up.barracks ? 1.3 : 1) * (1 + .2 * (S.stage || 0)); // 每升一階，守軍裝備更好
 function mkMan(kind, post, o = {}) {
@@ -62,30 +64,36 @@ export const rank = m => m.kills >= 15 ? 2 : m.kills >= 5 ? 1 : 0;
 export const RANK = ['新兵', '老兵', '精銳'];
 
 function day() { // 回到白天：整補、修門
-  Object.assign(G, { day: true, over: false, foes: [], arrows: [], teams: [], ladders: [], planks: [], stones: [], spawn: [], stuck: G.stuck || [], bodies: [], t: G.t || 0, bridge: 0, bridgeWant: 0, bridgeHp: 160, port: 0, portWant: 0, portHp: maxPort(), doorHp: maxDoor(), flag: 100, shake: 0, murderCd: 0, slow: 0 });
-  for (const m of S.men) { m.hp = m.max = manHp(m.kind); if (m.tier !== S.stage) { m.tier = S.stage; m.look = null; } m.st = 'look'; m.target = null; m.crouch = 0; place(m); pose(m); }
+  Object.assign(G, { day: true, over: false, foes: [], arrows: [], teams: [], ladders: [], planks: [], stones: [], spawn: [], stuck: G.stuck || [], bodies: [], t: G.t || 0, bridge: 0, bridgeWant: 0, bridgeHp: 160, port: 0, portWant: 0, portHp: maxPort(), doorHp: maxDoor(), flag: 100, shake: 0, murderCd: 0, slow: 0, rout: 0, lull: 0 });
+  LAY.barr = S.up.barracks; G.boulders = []; G.crewDid = {}; engines();
+  for (const m of S.men) { m.job = null; m.away = 0; m.hp = m.max = manHp(m.kind); if (m.tier !== S.stage) { m.tier = S.stage; m.look = null; } m.st = 'look'; m.target = null; m.crouch = 0; place(m); pose(m); }
   G.hero = { ...HERO, mine: 1, hero: 1, act: 'bow', yaw: .25, pitch: 0, draw: 0, raise: 0, reach: 0, hp: 100, seed: .3, t: 0, hold: 0, cool: 0, down: 0 }; pose(G.hero);
 }
-export function buy(k) { const u = UP[k], l = S.up[k]; if (!G.day || l >= u.max || S.gold < u.cost[l] || S.stage < u.st) return false; S.gold -= u.cost[l]; S.up[k]++; G.portHp = maxPort(); G.doorHp = maxDoor(); for (const m of S.men) place(m); hooks.rebuild(k); save(); return true; }
+export function buy(k) { const u = UP[k], l = S.up[k]; if (!G.day || l >= u.max || S.gold < u.cost[l] || S.stage < u.st || S.stage > (u.to ?? 9)) return false; S.gold -= u.cost[l]; S.up[k]++; LAY.barr = S.up.barracks; G.portHp = maxPort(); G.doorHp = maxDoor(); for (const m of S.men) place(m); hooks.rebuild(k); save(); return true; }
 export function ascend() { // 升階：城堡整座換樣
   const n = STAGES[S.stage + 1]; if (!G.day || !n || !n.cost || S.gold < n.cost) return false; S.gold -= n.cost; setStage(S.stage + 1);
-  for (const p of S.stage === 1 ? ['L1', 'R1'] : ['L2', 'R2', 'R3']) if (!S.men.some(m => m.post === p)) S.men.push(mkMan(p === 'R2' ? 'xbow' : 'archer', p)); // 新城落成，有人來投奔
+  for (const p of [0, ['L1', 'R1'], ['L2', 'R2', 'R3'], ['TL1', 'TR1', 'TR2']][S.stage]) if (!S.men.some(m => m.post === p)) S.men.push(mkMan(p === 'R2' || p === 'TR2' ? 'xbow' : 'archer', p)); // 新城落成，有人來投奔
   save(); return true;
 }
+export function build(slot, kind) { // 在槽位架設或換掉器具
+  const s = SLOTS[slot]; if (!G.day || !MACH[slot] || !s || S.gold < ENG[kind].cost || S.eng[slot] === kind || (s.only && s.only !== kind)) return false; if (S.eng[slot]) S.gold += ENG[S.eng[slot]].cost >> 1; S.gold -= ENG[kind].cost; S.eng[slot] = kind; engines(); hooks.rebuild(slot); save(); return true;
+}
+function engines() { G.eng = Object.keys(S.eng).filter(k => MACH[k]).map(id => ({ id, kind: S.eng[id], x: SLOTS[id].at[0], y: SLOTS[id].at[1], z: SLOTS[id].at[2], yaw: 0, pitch: 0, load: 0, swing: 0 })); }
 export function setStage(n) { S.stage = n; applyStage(n); day(); }
 export function hire(kind, post) { const p = POSTS.find(p => p.id === post); if (!G.day || !p || !postOpen(p) || S.gold < KIND[kind].cost || S.men.some(m => m.post === post) || (p.kind === 'sword') !== (kind === 'sword')) return null; S.gold -= KIND[kind].cost; const m = mkMan(kind, post); S.men.push(m); save(); return m; }
 export function dismiss(m) { if (!G.day) return; S.men.splice(S.men.indexOf(m), 1); S.gold += KIND[m.kind].cost >> 1; save(); }
 
 export function startWave() {
-  if (!G.day || S.wave >= (G.waves || WAVES).length) return; save(); G.day = false; const w = waveOf(S.wave), q = G.spawn; G.t0 = G.t; G.waveKills = 0; let t = 1;
-  const put = (kind, n, t0, gap, o = {}) => { for (let i = 0; i < n; i++) q.push({ t: t0 + (i / 4 | 0) * gap * .5 + random() * .8, kind, x: ((i % 4) - 1.5) * 2.4 + rnd(-.6, .6) + (o.x || 0), ...o }); };
+  if (!G.day || S.wave >= WAVES.length) return; save(); G.day = false; const w = waveOf(S.wave), q = G.spawn; G.t0 = G.t; G.waveKills = 0; let t = 1;
+  const put = (kind, n, t0, gap, o = {}) => { for (let i = 0; i < n; i++) q.push({ t: t0 + (i / 4 | 0) * gap * max(.2, .5 - S.wave * .0275) + random() * .8, kind, x: ((i % 4) - 1.5) * 2.4 + rnd(-.6, .6) + (o.x || 0), ...o }); };
   put('shield', w.s || 0, 1, 5); put('militia', w.m, (w.s ? 4 : 1), 5.5); put('bow', w.b || 0, 3, 5, { x: rnd(-6, 6) }); put('knight', w.k || 0, 13, 6);
   for (let i = 0; i < (w.l || 0); i++) q.push({ t: 5 + i * 9, team: 'ladder', side: (i + S.wave) % 2 ? 'R' : 'L', wx: [16.5, 19.6, 14][(i >> 1) % 3] });
   for (let i = 0; i < (w.r || 0); i++) q.push({ t: 11 + i * 22, team: 'ram' });
   q.sort((a, b) => a.t - b.t); hooks.sfx('horn');
 }
+const tough = () => 1 + max(0, S.wave - 3) * .2; // 越後面的敵人越精銳
 function mkFoe(kind, x, z, o = {}) {
-  const d = FOE[kind], f = { kind, ...d, max: d.hp, hp: d.hp, x, z, y: 0, yaw: PI, zone: 'field', goal: kind === 'bow' ? 'shoot' : 'gate', lane: rnd(-1.25, 1.25), act: kind === 'bow' ? 'bow' : 'melee', spear: kind === 'militia' && random() < .5 ? 1 : 0, phase: random() * 6, t: random() * 9, seed: random(), cd: 0, st: 'look', tm: 1, vx: 0, vz: 0, vy: 0, arrows: [], stand: rnd(19, 27), ...o };
+  const d = FOE[kind], k = tough(), f = { kind, ...d, dmg: d.dmg * (1 + (k - 1) * .6), max: d.hp * k, hp: d.hp * k, gold: Math.ceil(d.gold / k), x, z, y: 0, yaw: PI, zone: 'field', goal: kind === 'bow' ? 'shoot' : 'gate', lane: rnd(-1.25, 1.25), act: kind === 'bow' ? 'bow' : 'melee', spear: kind === 'militia' && random() < .5 ? 1 : 0, phase: random() * 6, t: random() * 9, seed: random(), cd: 0, st: 'look', tm: 1, vx: 0, vz: 0, vy: 0, arrows: [], stand: rnd(19, 27), ...o };
   f.sp *= rnd(.92, 1.1); pose(f); G.foes.push(f); return f;
 }
 
@@ -117,7 +125,7 @@ function stepArrow(a, dt) {
       if (best) { a.x = x + (a.x - x) * best.s; a.y = y + (a.y - y) * best.s; a.z = z + (a.z - z) * best.s; const end = hitFoe(bf, best, a); if (a.big) { a.hits.add(bf); if (a.hits.size > 5) return true; } else { if (end) return true; a.past = bf; } }
     } else for (const m of [G.hero, ...S.men]) {
       if (m.dead || m.down > 0) continue; const r = hitActor(m, x, y, z, a.x, a.y, a.z); if (!r) continue;
-      if (m.zone !== 'yard' && (a.y < m.y + 1.2 || (m.crouch || 0) > .55) || r.part === 'shield' || (S.up.hoard && (m.zone === 'L' || m.zone === 'R') && random() < .5)) { hooks.sfx('stone', a); m.scare = 1; return true; }
+      if (m.zone !== 'yard' && (a.y < m.y + 1.2 || (m.crouch || 0) > .55) || r.part === 'shield' || (S.up.hoard && S.stage < 3 && (m.zone === 'L' || m.zone === 'R') && random() < .5)) { hooks.sfx('stone', a); m.scare = 1; return true; }
       hurtMan(m, a.dmg * (r.part === 'head' ? 2 : 1), a.by); hooks.fx('blood', a.x, a.y, a.z); hooks.sfx('hit', a); return true;
     }
     if (a.age > .1 && solid(a.x, a.y, a.z)) { hooks.sfx('stone', a); hooks.fx('chip', a.x, a.y, a.z); if (!a.by.mine) scare(a); return true; }
@@ -215,14 +223,16 @@ function smash(k, d) {
 function strike(f, dt, fn) { f.cd -= dt; if (f.cd < 0) { f.cd = rnd(1.1, 1.6); f.swing = .01; fn(f.dmg * (f.weak ? .5 : 1)); } }
 function fightMan(f, list, r, dt) { let b = null, bd = r; for (const m of list) { const d = hypot(m.x - f.x, m.z - f.z); if (d < bd) { bd = d; b = m; } } if (!b) return false; if (bd > 1.3) go(f, b.x, b.z, f.sp, dt); else { f.mv = 0; f.yaw = turn(f.yaw, atan2(b.x - f.x, b.z - f.z), dt * 8); strike(f, dt, d => { hooks.sfx('sword', f); if (b.kind !== 'sword' || random() > .38) hurtMan(b, d); }); } return true; }
 const slowAt = z => S.up.stakes && z > 13 && z < 18 ? .5 : 1; // 拒馬
-const sideName = s => (s === 'L') === !G.lord ? '左' : '右'; // 城主模式的鏡頭在城內，左右相反
+const sideName = s => s === 'L' ? '西' : '東'; // 白天從城外看、戰鬥從城內看，左右會相反，所以用東西
 const guards = z => { const L = S.men.filter(m => m.zone === z), h = G.hero; if (G.lord && h.zone === z && !(h.down > 0)) L.push(h); return L; };
 function foe(f, dt) {
   f.t += dt; if (f.stag > 0) f.stag = max(0, f.stag - dt); if (f.swing) { f.swing += dt * 1.8; if (f.swing > 1) f.swing = 0; }
   if (f.dead) { f.deadT += dt; f.fall = min(1, f.fall + dt * 2.6); f.mv = 0; if (f.falling) { f.vy -= GRAV * dt; f.y += f.vy * dt; f.z += f.vz * dt; f.tumble = (f.tumble || 0) + dt * 3; const g = f.z > 1.8 && f.z < 10 ? -1.4 : 0; if (f.y < g) { f.y = g; f.falling = 0; f.tumble = 0; if (g < 0) { hooks.fx(S.stage ? 'splash' : 'dust', f.x, -1, f.z); f.deadT = 99; } else hooks.fx('dust', f.x, 0, f.z); } } if (f.deadT > 14) f.y -= dt * .25; return; }
   if (f.team) return; if (f.stag > .15) { f.mv = 0; f.vx = f.vz = f.vy = 0; return; }
-  const sp = f.sp * (f.limp ? .5 : 1) * slowAt(f.z); f.vy = 0; f.act = f.kind === 'bow' ? 'bow' : 'melee';
+  const sp = f.sp * (f.limp ? .5 : 1) * slowAt(f.z); f.vy = 0; f.act = f.goal === 'shoot' ? 'bow' : 'melee';
+  if (f.goal === 'flee' && f.zone === 'field') { if (f.z < 9 && G.bridge > .5 && !G.planks.some(p => p.ready && f.z > .4 && abs(p.x - f.x) < 1.6)) { hooks.say(f, '投降！', 'dim'); f.dead = f.gone = true; f.deadT = 99; f.y = -9; return; } if (f.z < 12 && abs(f.x) > 2) { const p = G.planks.filter(p => p.ready).sort((a, b) => abs(a.x - f.x) - abs(b.x - f.x))[0], x = p && abs(p.x - f.x) < abs(f.x) ? p.x : 0; if (f.z < 3.2 && abs(f.x - x) > .5) go(f, x, 1.2, sp * 1.7, dt); else go(f, abs(f.x - x) < 2 ? x : f.x, 12.5, sp * 1.7, dt); } else go(f, f.x, LAY.spawnZ - 2, sp * 1.7, dt); f.guard = 0; f.y = f.z < 11.2 && f.z > .4 ? .08 : 0; if (f.z > LAY.spawnZ - 8) { f.dead = true; f.gone = true; f.deadT = 99; f.y = -9; } return; }
   if (f.zone === 'field') {
+    if (f.z > 2.2 && f.z < 11.2 && abs(f.x) > 2.2) { let p = null; for (const q of G.planks) if (!p || abs(q.x - f.x) < abs(p.x - f.x)) p = q; if (p) f.x = max(p.x - 1.35, min(p.x + 1.35, f.x)); } // 被擠也不會掉下木板
     if (f.goal === 'shoot') { if (f.z > f.stand) { go(f, f.x, f.stand - .1, sp, dt); f.guard = 0; return; } f.mv = 0; f.vx = f.vz = 0; return enemyBow(f, dt); }
     { // 河中間只能走木板或橋：要換目標就先退回岸邊
       const l = f.goal === 'climb' && f.lad && !f.lad.gone ? f.lad : null, tx = l ? l.x : 0; if (f.goal === 'climb' && !l && f.lad) f.lad = null;
@@ -254,7 +264,8 @@ function blocked(f) { // 前面有人就排隊
 }
 function enemyBow(f, dt) {
   f.tm -= dt; if (!f.target || f.target.dead || f.target.down > 0) { const L = [...S.men.filter(m => m.zone !== 'yard'), ...(random() < .35 && !(G.hero.down > 0) && !(G.lord && (G.hero.zone === 'yard' || G.hero.zone === 'stairs')) ? [G.hero] : [])]; f.target = L[random() * L.length | 0] || null; f.tm = rnd(.6, 1.8); f.st = 'nock'; }
-  const m = f.target; if (!m) { f.raise = 0; return; } const [x, y, z] = muzzle(f, f.yaw), a = solve(x, y, z, m.x, m.y + 2.05, m.z, 38); f.yaw = turn(f.yaw, a.yaw, dt * 4); f.pitch = a.pitch;
+  const m = f.target; if (!m) { f.raise = 0; f.bored = (f.bored || 0) + dt; if (f.bored > 5) f.goal = 'gate'; return; } f.bored = 0; // 沒有人可射，就跟著進攻
+  const [x, y, z] = muzzle(f, f.yaw), a = solve(x, y, z, m.x, m.y + 2.05, m.z, 38); f.yaw = turn(f.yaw, a.yaw, dt * 4); f.pitch = a.pitch;
   if (f.st === 'nock') { f.raise = max(0, (f.raise || 0) - dt * 3); f.draw = 0; f.reach = clamp(f.tm, 0, 1); if (f.tm < 0) { f.st = 'draw'; f.reach = 0; } } else { f.raise = min(1, (f.raise || 0) + dt * 3); f.draw = min(1, (f.draw || 0) + dt * 1.1); if (f.draw >= 1) { a.yaw += gauss() * .017; a.pitch += gauss() * .013; shoot(f, a, 38, f.dmg * (f.weak ? .6 : 1) * 2, {}); hooks.sfx('bow', f); f.st = 'nock'; f.tm = rnd(1.7, 3.2); f.draw = 0; if (random() < .35) f.target = null; } }
 }
 const SLOT = { ladder: [[0, -2.5], [0, -.9], [0, .8], [0, 2.5]], ram: [[-.85, -1.3], [.85, -1.3], [-.85, 1.4], [.85, 1.4]] };
@@ -314,12 +325,14 @@ function hero(h, dt) {
 }
 
 export function step(dt) {
-  G.t += dt; (G.lord || hero)(G.hero, dt); gate(dt); if (G.plan) G.plan(dt);
+  G.t += dt; (G.lord && !G.day ? G.lord : hero)(G.hero, dt); gate(dt); if (G.plan) G.plan(dt);
   for (const m of [...S.men]) { m.t += dt; m.stag = max(0, (m.stag || 0) - dt); if (m.swing && m.kind !== 'sword' && !m.away) { m.swing += dt * 2; if (m.swing > 1) m.swing = 0; } if (G.crew && G.crew(m, dt)) { pose(m); continue; } if (!G.day || m.kind !== 'sword') m.kind === 'sword' ? footman(m, dt) : shooter(m, dt); pose(m); }
   for (const m of G.bodies) { m.fall = min(1, m.fall + dt * 2.5); m.deadT += dt; pose(m); }
   if (G.day) return; const wt = G.t - G.t0;
   while (G.spawn.length && G.spawn[0].t <= wt) { const s = G.spawn.shift(); if (s.team) mkTeam(s); else { const f = mkFoe(s.kind, s.x, LAY.spawnZ); if (f.goal === 'gate' && random() < (G.bridgeWant ? .75 : .4) && (G.teams.some(t => t.kind === 'ladder') || G.ladders.some(l => !l.gone))) f.goal = 'climb'; } }
   G.teams = G.teams.filter(t => !team(t, dt)); for (const f of G.foes) { foe(f, dt); if (f.y > -4) pose(f); } G.foes = G.foes.filter(f => !(f.dead && f.deadT > 18));
   G.arrows = G.arrows.filter(a => !stepArrow(a, dt));
-  if (!G.over && !G.spawn.length && !G.foes.some(f => !f.dead)) { G.endT = (G.endT || 0) + dt; if (G.endT > 2) { G.endT = 0; G.bridgeBroke = 0; const b = 60 + S.wave * 14; S.gold += b; S.wave++; const k = G.waveKills, fallen = G.bodies.length; day(); save(); hooks.dawn({ bonus: b, kills: k, fallen }); } }
+  if (!G.spawn.length) { const L = G.foes.filter(f => !f.dead); const sig = L.length + '/' + S.men.length + '/' + (G.doorHp + G.portHp + G.flag | 0); G.lull = sig === G.sig ? (G.lull || 0) + dt : 0; G.sig = sig; // 四十秒沒有進展就退兵
+    G.rout = L.length && L.length < 4 && L.every(f => f.zone === 'field') ? (G.rout || 0) + dt : 0; if (G.rout > 7 || G.lull > 40) { G.rout = G.lull = 0; for (const f of L) { if (f.goal === 'flee' || f.zone !== 'field') continue; if (f.team) { f.team.crew = []; f.team = null; } f.goal = 'flee'; hooks.say(f, '快逃！', 'dim'); } } } // 剩兩三個人就潰逃，不會一個人敲門敲到底
+  if (!G.over && !G.spawn.length && !G.foes.some(f => !f.dead)) { G.endT = (G.endT || 0) + dt; if (G.endT > 2) { G.endT = 0; G.bridgeBroke = 0; const b = 60 + S.wave * 14; S.gold += b; S.wave++; const k = G.waveKills, fallen = G.bodies.length, did = G.crewDid; day(); save(); hooks.dawn({ bonus: b, kills: k, fallen, did }); } }
 }

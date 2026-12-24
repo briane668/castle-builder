@@ -1,0 +1,58 @@
+// 戰鬥時的鏡頭、操作和提示：跟著城主走、搖桿與動作鍵、危急標記、守軍喊話。規則在 lord.js 和 crew.js。
+import * as T from '../lib/three.module.min.js';
+import { MACH } from './layout.js';
+import { S, G, hooks, ENG } from './game.js';
+import { inp, can, alarms } from './lord.js';
+const $ = q => document.querySelector(q), { sin, cos, min, max, hypot, PI, abs } = Math;
+
+export function makeWar({ scene, C, to, cam, fit, keys, touchy, proj, unlock }) {
+const ring = (r, c, o) => { const m = new T.Mesh(new T.RingGeometry(r * .82, r, 36).rotateX(-PI / 2), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false })); m.renderOrder = 3; m.visible = false; scene.add(m); return m; };
+const me = ring(.85, 0xffd97a, .9), spots = {}; for (const k of ['stone', 'winch', 'crank', 'door', 'EL', 'ER', 'EY']) spots[k] = ring(1.05, 0xffffff, .5);
+const at = (x, y, z) => proj(x, y, z) || [-999, -999], ab = $('#act'), open = () => $('#dlg').style.display === 'flex', stick = { id: null, x: 0, y: 0 }, ACT = ['Space', 'KeyJ', 'Enter'];
+
+// ---- 標記與喊話 ----
+const tags = new Map(); function tag(id, cls, html) { let e = tags.get(id); if (!e) { e = document.createElement('div'); $('#pins').append(e); tags.set(id, e); } e.live = 1; const c = cls + html; if (e.c !== c) { e.c = c; e.className = cls; e.innerHTML = html; e.w = e.offsetWidth; } return e; }
+function drawTags() {
+  for (const e of tags.values()) e.live = 0; const W = innerWidth, H = innerHeight, used = [];
+  if (!G.over) for (const a of alarms().sort((p, q) => q.lv - p.lv)) { // 畫面外的警示貼在邊緣，箭頭指方向
+    const p = at(a.x, a.y + 5, a.z), off = p[0] < 60 || p[0] > W - 60 || p[1] < 70 || p[1] > H - 30; let ar = '▼'; if (off) { const dx = p[0] - W / 2, dy = p[1] - H / 2; ar = abs(dx) / W > abs(dy) / H ? (dx > 0 ? '▶' : '◀') : dy > 0 ? '▼' : '▲'; }
+    const e = tag('a' + a.id, 'al' + (a.lv > 1 ? ' h' : ''), `<b>${ar}</b>${a.t}${a.who ? `<i>${a.who}去了</i>` : ''}`), w = e.w / 2 + 8, x = min(W - w, max(w, p[0])); let y = min(H - (off ? 170 : 40), max(76, p[1])); for (const u of used) if (abs(u[0] - x) < u[2] + w && abs(u[1] - y) < 28) y = u[1] + 28; used.push([x, y, w]); e.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
+  }
+  const h = G.hero, L = []; if (MACH.stone && S.up.murder) L.push(['stone', G.murderCd > 0 ? `石頭 ${Math.ceil(G.murderCd)} 秒` : '投石口']); if (MACH.winch) L.push(['winch', G.portHp <= 0 ? '閘門已毀' : G.portWant ? '閘門已放下' : '閘門絞盤'], ['crank', G.bridgeBroke ? '吊橋鐵鍊斷了' : G.bridgeWant ? '吊橋已拉起' : '吊橋絞盤']); for (const e of G.eng) L.push([e.id, ENG[e.kind].n + (e.load < 1 ? '・上弦中' : '')]); L.push(['door', G.doorHp > 0 ? '城門' : '城門破了']);
+  for (const [k, t] of L) { const m = MACH[k], p = at(m.x, m.y + .2, m.z - .9); if (hypot(h.x - m.x, h.z - m.z) > 20 || p[0] < 50 || p[0] > W - 50 || used.some(u => abs(u[0] - p[0]) < 70 && abs(u[1] - p[1]) < 26)) continue; tag('m' + k, 'mk', t).style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,0)`; }
+  for (const [k, e] of tags) if (!e.live) { e.remove(); tags.delete(k); }
+  const s = h.shoot, q = $('#aim'); if (s) { const j = s.f.j, i = { head: 6, torso: 3, leg: 33 }[s.part], p = at(j[i], j[i + 1], j[i + 2]); q.style.display = 'block'; q.style.transform = `translate(${p[0]}px,${p[1]}px) scale(${1.5 - .7 * h.draw})`; } else q.style.display = 'none';
+}
+
+
+const talk = []; hooks.bark = (m, t) => { for (const b of talk) if (b.m === m) b.t = 0; const e = document.createElement('div'); e.className = 'say'; e.textContent = t; $('#pins').append(e); talk.push({ m, e, t: 2.4 }); };
+function drawTalk(dt) { for (let i = talk.length - 1; i >= 0; i--) { const b = talk[i]; b.t -= dt; if (b.t <= 0 || b.m.dead) { b.e.remove(); talk.splice(i, 1); continue; } const p = at(b.m.x, b.m.y + 2.9, b.m.z); b.e.style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-100%)`; b.e.style.opacity = min(1, b.t * 3); } }
+
+
+// ---- 操作 ----
+const press = () => { unlock(); if (!inp.act) inp.hit = true; inp.act = true; $('#act').classList.add('on'); }, release = () => { inp.act = false; $('#act').classList.remove('on'); };
+addEventListener('keydown', e => { if (G.day || open()) return; if (ACT.includes(e.code) || e.code.startsWith('Arrow')) e.preventDefault(); if (e.repeat) return; if (ACT.includes(e.code)) press(); }); addEventListener('keyup', e => { if (ACT.includes(e.code)) release(); });
+const letGo = () => { stick.id = null; stick.x = stick.y = 0; $('#stk').style.display = 'none'; release(); inp.hit = false; }; addEventListener('blur', letGo); document.addEventListener('visibilitychange', letGo); 
+ab.addEventListener('pointerdown', e => { e.preventDefault(); ab.setPointerCapture(e.pointerId); press(); }); for (const k of ['pointerup', 'pointercancel']) ab.addEventListener(k, release);
+const cv = $('#c'), sk = $('#stk');
+cv.addEventListener('pointerdown', e => { if (G.day) return; unlock(); if (e.pointerType === 'mouse') { if (e.button === 0) press(); return; } if (e.clientX > innerWidth * .6) { stick.act = e.pointerId; cv.setPointerCapture(e.pointerId); press(); return; } if (stick.id !== null) return; stick.id = e.pointerId; cv.setPointerCapture(e.pointerId); stick.ox = max(66, e.clientX); stick.oy = min(innerHeight - 66, e.clientY); sk.style.cssText = `display:block;left:${stick.ox}px;top:${stick.oy}px`; mv(e); });
+function mv(e) { if (e.pointerId !== stick.id) return; let x = (e.clientX - stick.ox) / 50, y = (e.clientY - stick.oy) / 50; const l = hypot(x, y); if (l > 1) { x /= l; y /= l; } sk.firstElementChild.style.transform = `translate(${x * 44}px,${y * 44}px)`; stick.x = l < .22 ? 0 : x; stick.y = l < .22 ? 0 : y; }
+cv.addEventListener('pointermove', mv); for (const k of ['pointerup', 'pointercancel']) cv.addEventListener(k, e => { if (e.pointerType === 'mouse' || e.pointerId === stick.act) { stick.act = null; release(); } if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; sk.style.display = 'none'; } });
+function input() { let x = (keys.KeyD || keys.ArrowRight || 0) - (keys.KeyA || keys.ArrowLeft || 0) + stick.x, y = (keys.KeyS || keys.ArrowDown || 0) - (keys.KeyW || keys.ArrowUp || 0) + stick.y; const l = hypot(x, y); if (l > 1) { x /= l; y /= l; } inp.x = cos(to.a) * x + sin(to.a) * y; inp.z = -sin(to.a) * x + cos(to.a) * y; }
+
+
+let ak = '', t0 = 0; const BLUE = new T.Color(.6, 14, 34);
+return {
+  fresh: () => G.t - t0 < 1.6,
+  begin() { t0 = G.t; letGo(); document.body.classList.add('war'); },
+  end() { letGo(); document.body.classList.remove('war'); for (const [k, e] of tags) { e.remove(); tags.delete(k); } for (const b of talk) b.e.remove(); talk.length = 0; $('#aim').style.display = 'none'; me.visible = false; for (const k in spots) spots[k].visible = false; },
+  input() { if (!G.day && !open()) input(); else letGo(); },
+  camera() { const h = G.hero; Object.assign(to, { x: h.x * .94 + (h.vx || 0) * .3, y: h.y * .8, z: h.z + (h.z > -8 ? 5.5 : 2.5), a: PI - .16, e: .93 + (h.zone === 'yard' ? min(1, max(0, (-10 - h.z) / 5)) * .3 : 0), d: 47 * max(1, 1.35 / cam.aspect) ** .75 / fit() }); },
+  hero(crowd) { const h = G.hero, sw = h.swing; if (!G.day) h.swing = h.drawSwing || 0; crowd.person(h); h.swing = sw; if (!G.day) { crowd.xray(h, BLUE); for (const m of S.men) if (m.away) crowd.xray(m, BLUE); } },
+  draw(dt) {
+    if (G.day) return; const h = G.hero, c = can(), on = c.k === 'eng' ? c.e.id : c.k; me.visible = true; me.position.set(h.x, h.y + .07, h.z);
+    for (const k in spots) { const o = spots[k], m = MACH[k]; o.visible = !!m && (k !== 'stone' || !!S.up.murder) && (k[0] !== 'E' || !!S.eng[k]); if (!o.visible) continue; o.position.set(m.x, m.y + .06, m.z); o.material.opacity = k === on ? .95 : .4; o.material.color.set(k === on ? 0xffb347 : 0xffffff); o.scale.setScalar(k === on ? 1.1 + sin(G.t * 7) * .06 : 1); }
+    drawTags(); drawTalk(dt); const [a, b] = c.t.split('・'), q = a + (b ? `<small>${b}</small>` : !touchy ? '<small>空白鍵</small>' : ''); if (q !== ak) { ab.innerHTML = ak = q; ab.classList.toggle('m', ['stone', 'winch', 'crank', 'door', 'eng'].includes(c.k)); ab.classList.toggle('r', c.k === 'push'); }
+  },
+};
+}

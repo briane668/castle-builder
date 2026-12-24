@@ -1,47 +1,66 @@
-// 自動檢查：node tools/check.js（約一分鐘內完成）
-// 規則部分直接跑 game.js；畫面部分用 Chromium 實際點擊、拉弓、放箭。
-const http = require('http'), fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
-let bad = 0; const ok = (n, v, note = '') => { console.log(v ? 'PASS' : 'FAIL', n, note); if (!v) bad = 1; };
-(async () => {
-  const X = await import(path.join(root, 'js/game.js')), { S, G } = X, L = (await import(path.join(root, 'js/layout.js'))).LAY;
-  const run = (sec, f = () => { }) => { for (let i = 0; i < sec * 30 && !G.day && !G.over; i++) { f(); X.step(1 / 30); } };
-  const field = (kind, z, x = 0, st = 2) => { X.load(true); X.setStage(st); S.men.length = 0; X.startWave(); G.spawn = [{ t: 0, kind, x }]; X.step(1 / 60); const f = G.foes[0]; f.z = z; f.x = x; X.step(1 / 60); return f; };
-  // 準星說中的部位要真的命中
-  let hit = 0, n = 0; for (const part of ['head', 'torso', 'leg']) for (const z of [18, 30, 42]) { const f = field('militia', z); let got = null; hooksSay(X, (o, t) => { if (o === f) got = got || t; }); G.hero.draw = 1; G.hero.charging = true; G.hero.yaw = 0; const a = X.heroAim({ f, part }, 1), see = X.foresee(a); X.heroRelease(a); run(3); n++; const word = { head: /頭/, torso: /命中|^\+/, leg: /腿|^\+/ }[part]; if (see.part === part && got && word.test(got)) hit++; else console.log('  ', part, z, see.k, see.part, got); }
-  ok('準星與命中一致', hit === n, `${hit}/${n}`);
-  { const f = field('shield', 20); f.guard = 1; G.hero.draw = 1; run(.2); const see = X.foresee(X.heroAim({ f, part: 'torso' }, 1)); ok('盾牌會擋身體', see.part === 'shield', see.part); }
-  { const f = field('militia', 40); X.toggleBridge(); run(25); ok('吊橋拉起時過不來', f.z > 6, f.z.toFixed(1)); }
-  { const f = field('militia', 4); X.togglePort(); run(6); ok('閘門擋住通道', f.z > L.portZ, f.z.toFixed(1)); }
-  { X.load(true); X.setStage(1); S.gold = 999; X.buy('murder'); S.men.length = 0; X.startWave(); G.spawn = [{ t: 0, kind: 'militia', x: 0 }]; X.step(.02); G.foes[0].z = -5; G.foes[0].x = 0; X.dropStones(); run(2); ok('殺人孔砸得到通道', S.kills > 0 || G.day); }
-  for (const st of [0, 1, 2]) { X.load(true); X.setStage(st); S.men.length = 0; X.startWave(); G.spawn = [{ t: 0, team: 'ram' }]; run(120); ok('攻城槌會撞開城門，階段 ' + st, G.doorHp <= 0 || G.over); }
-  for (const st of [0, 1]) { const f = field('militia', 25, 0, st); let got = ''; hooksSay(X, (o, t) => { if (o === f) got = got || t; }); const a = X.heroAim({ f, part: 'torso' }, 1); G.hero.draw = 1; X.heroRelease(a); run(3); ok('主角射得到人，階段 ' + st, got); }
-  { X.load(true); S.gold = 100; const no = X.ascend(); S.gold = 300; const yes = X.ascend(), c1 = S.men[0]; ok('金幣夠才能升階，守軍跟著上城門，有人投奔', !no && yes && S.stage === 1 && S.men.length === 4 && S.gold === 80 && c1.y === 8); }
-  { X.load(true); S.men.length = 0; X.startWave(); G.spawn = [{ t: 0, team: 'ladder', side: 'R', wx: 16.5 }]; let top = 0; run(90, () => { top ||= G.foes.some(f => f.zone === 'R'); }); ok('雲梯能登牆', top); }
-  { X.load(true); S.men.length = 0; S.gold = 999; X.hire('sword', 'SR1'); X.startWave(); G.spawn = [{ t: 0, team: 'ladder', side: 'R', wx: 16.5 }]; let mt = 0; run(90, () => { mt ||= G.ladders.some(l => l.gone); }); ok('步兵會推倒雲梯', mt || G.day); }
-  { X.load(true); S.men.length = 0; S.gold = 999; const m = X.hire('archer', 'C1'); X.startWave(); G.spawn = [{ t: 0, kind: 'militia', x: 0 }]; const st = new Set(); run(30, () => st.add(m.st)); ok('弓箭手會自己瞄準射箭', m.shots > 0 && ['nock', 'turn', 'draw', 'hold'].every(s => st.has(s)), [...st].join('>')); }
-  { // 整場八波，機器人會買會雇
-    let won = 0, log = []; for (let game = 0; game < 3; game++) { const r = campaign(X); log.push(`${r.wave}波${r.stage}階${(r.time / 60).toFixed(0)}分${r.stuck ? '卡住' : ''}`); won += r.wave >= 9 && !r.stuck; if (process.env.V) console.log(r.notes.join('\n')); }
-    ok('三局戰役至少過兩局，升到雙塔', won >= 2, log.join('、'));
+// 自動檢查：node tools/check.js（約一分鐘）。rules 規則、games 整局、web 網頁三部分同時跑，也可以只跑一部分：node tools/check.js web
+const http = require('http'), fs = require('fs'), path = require('path'), root = path.join(__dirname, '..'), part = process.argv[2];
+if (!part) { let bad = 0, left = 3; for (const p of ['rules', 'games', 'web']) require('child_process').execFile(process.execPath, [__filename, p], { timeout: 170000 }, (e, out, err) => { console.log(`-- ${p}\n${out}${err}`.trim()); if (e) { bad = 1; console.log('FAIL', p); } if (!--left) process.exit(bad); }); return; }
+let bad = 0; const ok = (n, v, note = '') => { console.log(v ? 'PASS' : 'FAIL', n, note); if (!v) bad = 1; }, NAME = ['木寨', '石門', '雙塔', '城堡'];
+const parts = { rules, games, web }; (async () => { const X = await import('../js/game.js'), L = await import('../js/layout.js'), Q = await import('../js/lord.js'), K = await import('../js/crew.js'); await parts[part](X, L, Q, K, require('./bot.js')(X, Q, K, L)); process.exit(bad); })().catch(e => { console.log('FAIL', e); process.exit(1); });
+
+async function rules(X, L, Q, K, B) {
+  const db = {}; globalThis.localStorage = { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; }, removeItem: k => { delete db[k]; } };
+  const { S, G } = X, { LAY, MACH } = L, I = Q.inp, { press, rel, dt } = B, foe = [{ t: 9999, kind: 'militia', x: 0 }], on = (x, y, z, d = .5) => L.floors(x, z).some(f => Math.abs(f[0] - y) < d);
+  const put = (st, o, spawn = [], crew = false, men = [], pre) => { X.load(true); X.setStage(st); S.gold = 9999; Q.start(crew); S.men.length = 0; if (pre) pre(); for (const [k, p] of men) { const m = X.hire(k, p); if (!m) throw Error('雇不到 ' + p); } X.startWave(); G.spawn = [...spawn, ...foe]; X.step(dt); Object.assign(G.hero, { hp: 100, down: 0, zone: 'top' }, L.HERO, o); G.hero.gy = G.hero.y; };
+  const run = (s, f = () => { }) => { for (let i = 0; i < s / dt && !G.day && !G.over; i++) if (f() || (X.step(dt), 0)) return true; };
+  for (const st of [0, 1, 2, 3]) { // 走遍每個路點，亂跑不掉出去，站位和機械都在地面上
+    put(st, { home: 1 }); K.nav(); const lost = []; for (const k in K.N) { const b = B.mk(), n = K.N[k]; let t = 0, got = 0; while (t < 40 && !got) { got = B.walk(b, n[0], n[1], n[2]) || (Math.hypot(G.hero.x - n[0], G.hero.z - n[2]) < .6 && Math.abs(G.hero.y - n[1]) < 1); X.step(dt); t += dt; } if (!got) lost.push(k); }
+    let out = 0; for (let i = 0; i < 5000; i++) { if (i % 20 === 0) { const a = Math.random() * 6.3; I.x = Math.cos(a); I.z = Math.sin(a); } X.step(dt); if (!on(G.hero.x, G.hero.y, G.hero.z, 1)) out++; } rel();
+    for (const k in MACH) if (!on(MACH[k].x, MACH[k].y, MACH[k].z, .3)) lost.push('機械' + k); for (const p of L.POSTS) if (X.postOpen(p) && !(p.id[0] === 'T' && st < 3) && !on(p.x, L.postY(p), p.z, .3)) lost.push('站位' + p.id);
+    ok(`${NAME[st]}：到處走得到，不會掉出去`, !lost.length && !out, lost.join(' ') + (out || ''));
+    const W = L.wallTop(), LD = [{ t: 0, team: 'ladder', side: 'R', wx: 16.5 }]; put(st, { x: 16.5, y: W, z: -4.6 }, LD); run(80, () => { press(Q.can().k === 'push'); return G.hero.ladders; }); const push = G.hero.ladders; rel();
+    put(st, { x: 16.5, y: W, z: -4.6 }, LD); run(90, () => { G.hero.hp = 100; press(Q.can().k === 'sword' && !I.act); return G.hero.kicks > 1; }); rel(); ok(`${NAME[st]}：推倒雲梯，把上牆的人踢下去`, push && G.hero.kicks > 1, `${push} ${G.hero.kicks}`);
+    put(st, { home: 1 }, [{ t: 0, team: 'ram' }]); run(150, () => { G.hero.hp = 100; return G.doorHp <= 0; }); ok(`${NAME[st]}：攻城槌會撞開城門`, G.doorHp <= 0);
+    put(st, { home: 1 }, [{ t: 0, kind: 'militia', x: 0 }]); run(30, () => { press(Q.can().k === 'shoot'); return S.kills; }); rel(); ok(`${NAME[st]}：按住會自動瞄準射箭`, S.kills === 1 && G.hero.shots < 9, G.hero.shots + ' 箭');
   }
+  const col = [0, 1, 2, 3].map(i => ({ t: i * .3, kind: 'militia', x: 0 }));
+  for (const st of [1, 3]) { put(st, { home: 1 }); S.up.murder = 1; Object.assign(G.hero, MACH.stone, { gy: MACH.stone.y }); G.spawn = [...col, ...foe]; run(60, () => { press(Q.can().k === 'stone' && G.foes.filter(f => !f.dead && f.z < -1).length > 1); return S.kills > 1; }); rel(); ok(`${NAME[st]}：投石口砸得到門洞`, S.kills > 1, S.kills); }
+  for (const st of [1, 2]) { put(st, { home: 1 }); Object.assign(G.hero, MACH.winch, { gy: MACH.winch.y }); X.step(dt); const t0 = Q.can().t; press(true); run(1); rel(); run(.1); const down = G.portWant; press(true); run(.2); rel(); run(4); Object.assign(G.hero, MACH.crank, { gy: MACH.crank.y }); X.step(dt); press(true); run(.3); rel(); ok(`${NAME[st]}：兩座絞盤管閘門和吊橋`, t0 === '放下閘門' && down === 1 && !G.portWant && G.bridgeWant === 1, `${t0} ${down} ${G.bridgeWant}`); }
+  { put(0, { x: 0, y: 0, z: -6.4 }); Object.assign(G.hero, MACH.door, { zone: 'yard', gy: 0 }); G.doorHp = 60; X.step(dt); press(Q.can().k === 'door'); run(3); rel(); ok('按住能修門', G.doorHp > 110, G.doorHp | 0); }
+  { put(2, { home: 1 }, [{ t: 0, kind: 'militia', x: 0 }]); X.toggleBridge(); run(25); ok('吊橋拉起時過不來', G.foes[0].z > 6, G.foes[0].z.toFixed(1)); }
+  // 槽位和器具
+  { X.load(true); S.gold = 9999; X.setStage(2); const no = X.build('ER', 'bal'); X.setStage(3); const wrong = X.build('EY', 'bal'), g0 = S.gold, a = X.build('ER', 'bal'), g1 = S.gold, b = X.build('ER', 'cat'), g2 = S.gold; ok('器具要石牆的槽位，換裝退一半', !no && !wrong && a && b && g0 - g1 === X.ENG.bal.cost && g1 - g2 === X.ENG.cat.cost - X.ENG.bal.cost / 2 && G.eng.length === 1 && S.eng.ER === 'cat', `${g0 - g1} ${g1 - g2}`); X.load(); ok('器具會存檔', S.eng.ER === 'cat' && G.eng.length === 1); }
+  const line = [0, 1, 2, 3, 4, 5].map(i => ({ t: i * .25, kind: 'militia', x: i % 2 }));
+  const eng = (id, kind, spawn, crew, men) => put(3, { home: 1 }, spawn, crew, men, () => X.build(id, kind));
+  for (const [id, kind] of [['ER', 'bal'], ['EL', 'cat'], ['EY', 'cat']]) { eng(id, kind, line); Object.assign(G.hero, MACH[id], { gy: MACH[id].y, zone: id === 'EY' ? 'yard' : 'top' }); X.step(dt); const c = Q.can().k; run(40, () => { G.hero.hp = 100; press(Q.can().k === 'eng'); return S.kills > 1; }); rel(); ok(`城主操作${L.SLOTS[id].n}的${X.ENG[kind].n}打得到人`, c === 'eng' && S.kills > 1, `${c} ${S.kills}`); }
+  { eng('EY', 'cat', [{ t: 0, team: 'ram' }]); Object.assign(G.hero, MACH.EY, { gy: 0, zone: 'yard' }); const h0 = () => G.teams[0] && G.teams[0].hp; X.step(dt); const a = h0(); run(45, () => { press(Q.can().k === 'eng'); return h0() < a; }); rel(); ok('投石車砸得到攻城槌', !G.teams.length || h0() < a, `${a}>${h0()}`); }
+  // 守軍分工
+  const barks = []; X.hooks.bark = (m, t) => barks.push(t);
+  for (const st of [0, 3]) { put(st, { home: 1 }, [{ t: 0, team: 'ladder', side: 'R', wx: 16.5 }], true, [['sword', 'Y1']]); const m = S.men[0]; m.hp = 900; run(80, () => G.crewDid.push); const did = G.crewDid.push; run(28); ok(`${NAME[st]}：步兵上牆推雲梯，做完回崗位`, did && !m.away && m.zone === 'yard' && barks.includes('我去推雲梯！'), `${did} ${m.zone}`); }
+  { put(1, { home: 1, x: -4 }, col, true, [['archer', 'WL2']]); S.up.murder = 1; run(60, () => { G.doorHp = 200; return G.crewDid.stone; }); ok('守軍會丟石頭', G.crewDid.stone); }
+  { put(2, { home: 1 }, [], true, [['sword', 'Y1']]); G.doorHp = 80; run(14); ok('守軍會修門', G.doorHp > 120, G.doorHp | 0); }
+  { eng('EL', 'cat', line, true, [['archer', 'C1'], ['archer', 'WL2']]); let a = null, b = null; run(70, () => { const m = S.men.find(m => m.job && m.job.id === 'engEL'); if (m && !a) a = m; if (a && G.crewDid.cat && S.men.includes(a)) S.men.splice(S.men.indexOf(a), 1); if (a && m && m !== a) b = m; return b; }); ok('投石車手倒下，會有人接手', a && b, `${G.crewDid.cat} 發`); }
+  { eng('ER', 'bal', line, true, [['archer', 'C1'], ['sword', 'Y1']]); Object.assign(G.hero, MACH.ER, { gy: 9 }); run(8); const free = !S.men.some(m => m.job && m.job.id === 'engER'); run(25, () => { press(true); return G.eng[0].load < .2 && G.t > 5; }); rel(); ok('城主站上器具，守軍會讓開', free); }
+  // 其他
+  { X.load(true); S.gold = 100; const no = X.ascend(); S.gold = 300; const yes = X.ascend(), c1 = S.men[0]; ok('金幣夠才能升階，守軍跟著上城門，有人投奔', !no && yes && S.stage === 1 && S.men.length === 4 && S.gold === 80 && c1.y === 8); }
+  { put(0, { home: 1 }, [0, 1].map(i => ({ t: 0, kind: 'militia', x: i })), false, [['archer', 'C1']]); const st = new Set(), m = S.men[0]; run(30, () => { st.add(m.st); }); ok('弓箭手會自己瞄準射箭', m.shots > 0 && ['nock', 'turn', 'draw', 'hold'].every(s => st.has(s)), [...st].join('>')); }
+  { put(1, { home: 1 }, [0, 1].map(i => ({ t: 0, kind: 'militia', x: i }))); let fl = 0; run(70, () => { G.hero.hp = 100; fl ||= G.foes.some(f => f.goal === 'flee'); G.spawn = []; }); ok('剩兩三個敵人會潰逃，不會拖住戰鬥', fl && G.day); }
+}
+
+async function games(X, L, Q, K, B) {
+  const { S, G } = X; X.hooks.say = X.hooks.bark = () => { }; let air = 0, wet = 0; const watch = () => { for (const f of G.foes) if (!f.dead && !f.team && f.zone === 'field' && f.z > 3 && f.z < 9 && X.groundY(f.x, f.z) < -.5 && !G.planks.some(p => Math.abs(p.x - f.x) < 1.6)) wet++; for (const m of S.men) if (!isFinite(m.x + m.y + m.z) || (m.away && ![0, -.9, .9].some(o => [0, -.9, .9].some(q => L.floors(m.x + o, m.z + q).some(f => Math.abs(f[0] - m.y) < .8))))) air++; };
+  const set = (n, a, b) => Array.from({ length: n }, () => B.campaign(a, b, watch)), A = set(4, true, true), Z = set(4, false, true), O = set(3, false, false), sum = R => R.reduce((s, r) => s + r.wave, 0) / R.length, show = R => R.map(r => `${r.win ? '贏' : '輸在' + (r.wave + 1)}/${NAME[r.stage]}/${r.time / 60 | 0}分`).join('  ');
+  if (process.env.V) for (const r of [...A, ...Z]) console.log(r.notes.join('\n')); ok('城主參戰打得完十二波，蓋到完整城堡', A.filter(r => r.win && r.stage === 3).length >= 3, show(A)); ok('沒有卡死的局', ![...A, ...Z, ...O].some(r => r.stuck)); ok('會參戰的城主 > 只靠守軍 > 沒有分工', sum(A) >= sum(Z) && sum(Z) > sum(O), `${sum(A)} / ${sum(Z)} / ${sum(O).toFixed(1)}`); ok('守軍走路不會浮空', !air, air); ok('敵人只從橋和木板過河', !wet, wet);
+}
+
+async function web() {
   const { chromium } = require('playwright'), type = { '.html': 'text/html', '.js': 'text/javascript', '.mp3': 'audio/mpeg' };
   const srv = http.createServer((q, r) => fs.readFile(path.join(root, q.url.split('?')[0]), (e, d) => { r.writeHead(e ? 404 : 200, { 'content-type': type[path.extname(q.url)] || 'text/plain' }); r.end(d); })); await new Promise(r => srv.listen(0, r));
-  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), pg = await b.newPage({ viewport: { width: 640, height: 400 } }), errs = []; pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => m.type() === 'error' && !/404/.test(m.text()) && errs.push(m.text().slice(0, 300)));
-  await pg.goto(`http://localhost:${srv.address().port}/index.html`); await pg.click('#dlg button'); await pg.waitForTimeout(300);
-  const pin = await pg.evaluate(() => { FORT.hold = 1; FORT.view(FORT.to); FORT.frame(.02); return document.querySelector('.pin[aria-label="雇用弓弩手站位"]') && 1; }); await pg.evaluate(() => [...document.querySelectorAll('.pin')].find(e => e.textContent === '➶').click()); await pg.click('[data-hire=archer]'); ok('點站位雇兵', pin && await pg.evaluate('FORT.S.men.length') === 3);
-  await pg.click('#blu'); await pg.evaluate('FORT.frame(.02)'); ok('藍圖打得開', await pg.isVisible('#plan')); await pg.evaluate('FORT.S.gold=900'); await pg.click('#bx'); await pg.click('#blu'); await pg.click('#bb'); await pg.evaluate(() => { for (let i = 0; i < 30 && FORT.cine; i++) FORT.frame(.4); }); ok('升階演出會結束', await pg.evaluate('!FORT.cine && FORT.S.stage') === 1); ok('階段會存檔', await pg.evaluate('FORT.X.load(), FORT.S.stage') === 1); await pg.evaluate('FORT.rebuild()'); await pg.waitForTimeout(300); await pg.click('#go');
-  const at = await pg.evaluate(() => { const F = FORT; for (let i = 0; i < 300; i++) F.X.step(1 / 30); F.view(F.to); F.frame(.001, false); return [innerWidth * .4, innerHeight * .6]; });
-  await pg.mouse.move(...at); await pg.mouse.down(); await pg.evaluate(() => { for (let i = 0; i < 40; i++) FORT.frame(1 / 40); }); await pg.mouse.up(); ok('按住拉弓、放開射箭', await pg.evaluate('FORT.G.hero.shots') === 1); ok('頁面沒有錯誤', !errs.length, errs.join(' | '));
-  await b.close(); srv.close(); process.exit(bad);
-})();
-function hooksSay(X, f) { X.hooks.say = f; }
-
-/** 機器人玩完整一局：先補人，再存錢升階。 */
-function campaign(X) {
-  const { S, G } = X; X.load(true); X.hooks.say = () => { }; let stuck = 0, time = 0; const notes = [], plan = [['C2 SR1 SL1', 'stakes watchL watchR'], ['C2 SR1 SL1 WL1 WR1 L1 R1 Y2 TL1 TR1', 'murder barracks bow hoard door port'], ['C2 SR1 SL1 WL1 WR1 L1 R1 Y2 TL1 TR1 L2 R2 R3 SL2 SR2 Y1 Y3 WL2 WR2 TL2 TR2 WL3 WR3', 'murder bow door barracks port bow door hoard stakes watchL watchR bow']];
-  const kind = p => p[0] === 'S' || p[0] === 'Y' ? 'sword' : /2/.test(p) && S.stage ? 'xbow' : 'archer';
-  while (S.wave < 9) {
-    const g0 = S.gold; for (let i = 0; i < 2; i++) { const [h, u] = plan[S.stage]; for (const p of h.split(' ')) X.hire(kind(p), p); if (S.stage < 2 && S.wave >= 2 + S.stage * 3) { if (X.ascend()) { i = -1; continue; } if (S.wave < 4 + S.stage * 3) break; } for (const k of u.split(' ')) X.buy(k); }
-    const h = G.hero, n = S.men.length, w = S.wave; let t = 0; X.startWave(); for (; !G.day && !G.over; t++) { if (t > 30 * 400) { stuck = 1; break; } h.charging = true; if (h.hold > .6) { const f = G.foes.filter(f => !f.dead && f.z < 50).sort((a, b) => a.z - b.z)[0]; if (f) { const a = X.heroAim({ f, part: 'torso' }, 1); a.yaw += (Math.random() - .5) * .04; X.heroRelease(a); } } if (G.foes.filter(f => !f.dead && f.z < -2 && f.zone === 'field').length > 1) X.dropStones(); X.step(1 / 30); }
-    time += t / 30; notes.push(`  波${w + 1} 階${S.stage} 金${g0} 人${n}>${S.men.length} ${t / 30 | 0}秒 旗${G.flag | 0} ${G.over ? '輸' : ''}`); if (G.over || stuck) break;
-  } return { wave: S.wave, stage: S.stage, time, stuck, notes };
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), errs = [], url = `http://localhost:${srv.address().port}/index.html`;
+  const open = async o => { const c = await b.newContext(o), pg = await c.newPage(); pg.setDefaultTimeout(12000); pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => m.type() === 'error' && !/404/.test(m.text()) && errs.push(m.text().slice(0, 300))); await pg.goto(url); await pg.waitForFunction('window.FORT'); await pg.evaluate('FORT.hold=1'); await pg.click('#dlg button'); return pg; };
+  const pg = await open({ viewport: { width: 640, height: 400 } }), ev = c => pg.evaluate(c);
+  await ev('FORT.view(FORT.to);FORT.frame(.02);[...document.querySelectorAll(".pin")].find(e => e.textContent === "➶").click()'); await pg.click('[data-hire=archer]'); ok('點站位雇兵', await ev('FORT.S.men.length') === 3);
+  for (let s = 1; s < 4; s++) { await ev('FORT.S.gold=2000;FORT.frame(.02)'); await pg.click('#blu'); await ev('FORT.frame(.02)'); const plan = await pg.isVisible('#plan'); await pg.click('#bb'); await ev('for (let i = 0; i < 40 && FORT.cine; i++) FORT.frame(.4);clearTimeout(0)'); ok(`看藍圖，升到${NAME[s]}`, plan && await ev('!FORT.cine && FORT.S.stage') === s); }
+  await ev('FORT.S.gold=2000;FORT.view(FORT.to);FORT.frame(.02);document.querySelector(\'.pin[aria-label="東角塔器具槽位"]\').click()'); await pg.click('[data-eng=cat]'); ok('點槽位架投石車', await ev('FORT.S.eng.ER') === 'cat' && await ev('FORT.G.eng.length') === 1);
+  await ev('FORT.frame(.02)'); await pg.click('#go'); const x0 = await ev('FORT.G.hero.x'); await pg.keyboard.down('KeyD'); await ev('for (let i = 0; i < 4; i++) FORT.frame(.1)'); await pg.keyboard.up('KeyD'); await pg.keyboard.down('Space'); const act = await ev('FORT.inp.act'); await pg.keyboard.up('Space'); const r = await ev('({x:FORT.G.hero.x,act:FORT.inp.act})'); ok('鍵盤：能走能出手', r.x < x0 - .8 && act && !r.act, JSON.stringify([x0, r, act]));
+  await ev('FORT.G.spawn=[];FORT.G.foes=[];FORT.G.teams=[];for(let i=0;i<60&&!FORT.G.day;i++)FORT.frame(.1)'); ok('打完回到白天，存檔留著', await ev('FORT.G.day && !document.body.classList.contains("war") && JSON.parse(localStorage.castle2).stage') === 3); await pg.context().close();
+  const m = await open({ viewport: { width: 740, height: 340 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }); await m.evaluate('FORT.frame(.02)'); await m.click('#go'); const cd = await m.context().newCDPSession(m), T = (type, p) => cd.send('Input.dispatchTouchEvent', { type, touchPoints: p }), act2 = await m.locator('#act').boundingBox(), L1 = { x: 120, y: 220, id: 1 }, A1 = { x: act2.x + 50, y: act2.y + 50, id: 2 }, mx = await m.evaluate('FORT.G.hero.x');
+  await T('touchStart', [L1]); await T('touchMove', [{ ...L1, x: 175 }]); await T('touchStart', [{ ...L1, x: 175 }, A1]); await m.evaluate('for (let i = 0; i < 4; i++) FORT.frame(.1)'); const q = await m.evaluate('({x:FORT.G.hero.x,act:FORT.inp.act})'); await T('touchEnd', []); const e = await m.evaluate('FORT.inp.act'); ok('觸控：左手走、右手出手', Math.abs(q.x - mx) > .6 && q.act && !e, JSON.stringify([mx, q, e]));
+  ok('頁面沒有錯誤', !errs.length, errs.join(' | ')); await b.close(); srv.close();
 }
