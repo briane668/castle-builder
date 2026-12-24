@@ -22,4 +22,4 @@ python3 -m http.server
 使用 [Three.js](https://threejs.org/)（MIT 授權，見 `lib/three-LICENSE.txt`）。
 
 ## 城主試玩場
-[arena.html](https://briane668.github.io/castle-builder/arena.html) 是新戰鬥方式的試玩頁：操作城主在城裡跑動，守住三波。電腦用 WASD 或方向鍵加空白鍵，手機用左手搖桿加右下按鈕。
+[arena.html](https://briane668.github.io/castle-builder/arena.html) 是新戰鬥方式的試玩頁：操作城主在城裡跑動，守住三波。守軍會自己推雲梯、丟石頭、修門、放閘門和操作弩砲，你站上去就由你接手。電腦用 WASD 或方向鍵加空白鍵，手機用左手搖桿加右下按鈕。

@@ -31,3 +31,20 @@ export function applyStage(n) {
 }
 export const postY = (p, up) => p.side ? wallTop(up, p.side) : p.y;
 applyStage(0);
+
+// ==== 城主試玩場（石門階段）====
+const W = WALLH[0], ROOF = 8, { abs } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+/** 機械：城門頂投石口和弩砲、牆上絞盤、內院城門。z 是操作的人站的地方。 */
+export const MACH = { stone: { x: 0, y: ROOF, z: -5.2, r: 1.9 }, bal: { x: 3.7, y: ROOF, z: -3.9, r: 1.3 }, winch: { x: -10.9, y: W, z: -4.7, r: 1.3 }, door: { x: 0, y: 0, z: -9.6, r: 2.2 } };
+// ---- 走得到的地方：每塊是一個範圍加一個高度，靠近且高度接得上就能走過去 ----
+const blocks = [[-17.5, -20, 3, 4], [0, -25.5, 4.4, 6.2], [15.5, -12.5, 2.8, 2.6], [15, -22, 2, 2.4], [7.5, -14, 1.3, 1.3], [LAY.flag.x, LAY.flag.z, 1.3, 1.3]];
+const stairY = z => clamp(W * (1 + (z + 5.5) / 3.36), 0, W), rampY = a => W + (ROOF - W) * clamp((10.6 - a) / 5.2, 0, 1);
+export function floors(x, z) { // 這一點上下有哪些地面
+  const a = abs(x), o = [], onStair = abs(a - LAY.stairX) < .8 && z > -9 && z < -5.1;
+  if (a > 5.75 && a < 22.6 && z > -5.25 && z < -3.95) o.push([W, x < 0 ? 'L' : 'R']);
+  if (onStair) { const y = stairY(z); o.push([y, y > W - .1 ? (x < 0 ? 'L' : 'R') : y < .3 ? 'yard' : 'stairs']); }
+  if (a > 4.6 && a < 11.2 && z > -6.55 && z < -5.2) o.push([rampY(a), 'top']);
+  if (a < 4.75 && z > -7.8 && z < -.15) o.push([ROOF, 'top']);
+  if (a < 22.3 && z > -19 && z < (a < 6 ? -9.3 : a < 11.5 ? -7.4 : -6.4) && !blocks.some(b => abs(x - b[0]) < b[2] && abs(z - b[1]) < b[3]) && !(onStair && stairY(z) > .55)) o.push([0, 'yard']);
+  return o;
+}

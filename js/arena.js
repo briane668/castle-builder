@@ -1,7 +1,7 @@
 // 城主試玩頁的畫面、鏡頭和操作。規則在 lord.js 和 game.js。
 import * as T from '../lib/three.module.min.js';
 import { materials } from './tex.js';
-import { buildCastle, buildGate, updateGate, buildTerrain, buildWalk } from './castle.js';
+import { buildCastle, buildGate, updateGate, buildTerrain, buildWalk, buildBallista, aimBallista } from './castle.js';
 import { Crowd } from './people.js';
 import { makeGear, fx, drawBits } from './props.js';
 import { LAY } from './layout.js';
@@ -14,7 +14,7 @@ const R = new T.WebGLRenderer({ canvas: $('#c'), antialias: true, powerPreferenc
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(24, 1, 5, 420), mats = materials(); scene.background = new T.Color(0xb7c6c4); scene.fog = new T.Fog(0xb7c6c4, 130, 300);
 const sun = new T.DirectionalLight(0xffe3b8, 2.9); sun.castShadow = true; sun.shadow.mapSize.set(touchy ? 2048 : 4096, touchy ? 2048 : 4096); sun.shadow.normalBias = .06; sun.shadow.bias = -.0004; Object.assign(sun.shadow.camera, { left: -44, right: 44, top: 40, bottom: -40, near: 10, far: 190 }); sun.position.set(48, 74, -40); sun.target.position.set(0, 0, 6); scene.add(new T.HemisphereLight(0xcfe0f2, 0x9a8a66, 2.1), sun, sun.target);
 const terr = buildTerrain(mats), crowd = new Crowd(scene), drawGear = makeGear(scene, mats); scene.add(terr);
-start(); const ups = { ...S.up, stage: 1, walk: 1 }, gate = buildGate(mats, ups); scene.add(buildCastle(mats, ups, false), buildWalk(mats, MACH), gate.g);
+start(); const ups = { ...S.up, stage: 1, walk: 1 }, gate = buildGate(mats, ups); const bal = buildBallista(mats); bal.position.set(MACH.bal.x, MACH.bal.y + 1.72, MACH.bal.z + 1.5); scene.add(bal, buildCastle(mats, ups, false), buildWalk(mats, MACH), gate.g);
 const ringMesh = (r, c, o) => { const m = new T.Mesh(new T.RingGeometry(r * .82, r, 36).rotateX(-PI / 2), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false })); m.renderOrder = 3; scene.add(m); return m; };
 const me = ringMesh(.85, 0xffd97a, .9), spots = Object.fromEntries(Object.entries(MACH).map(([k, m]) => { const o = ringMesh(1.05, 0xffffff, .5); o.position.set(m.x, m.y + .06, m.z); return [k, o]; }));
 
@@ -27,12 +27,16 @@ function drawTags() {
   for (const e of tags.values()) e.live = 0; const W = innerWidth, H = innerHeight, used = [];
   if (!G.over) for (const a of alarms().sort((p, q) => q.lv - p.lv)) { // 畫面外的警示貼在邊緣，箭頭指方向
     const p = proj(a.x, a.y + 5, a.z), off = p[0] < 60 || p[0] > W - 60 || p[1] < 70 || p[1] > H - 30; let ar = '▼'; if (off) { const dx = p[0] - W / 2, dy = p[1] - H / 2; ar = abs(dx) / W > abs(dy) / H ? (dx > 0 ? '▶' : '◀') : dy > 0 ? '▼' : '▲'; }
-    const e = tag('a' + a.id, 'al' + (a.lv > 1 ? ' h' : ''), `<b>${ar}</b>${a.t}`), w = e.w / 2 + 8, x = min(W - w, max(w, p[0])); let y = min(H - (off ? 170 : 40), max(76, p[1])); for (const u of used) if (abs(u[0] - x) < u[2] + w && abs(u[1] - y) < 28) y = u[1] + 28; used.push([x, y, w]); e.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
+    const e = tag('a' + a.id, 'al' + (a.lv > 1 ? ' h' : ''), `<b>${ar}</b>${a.t}${a.who ? `<i>${a.who}去了</i>` : ''}`), w = e.w / 2 + 8, x = min(W - w, max(w, p[0])); let y = min(H - (off ? 170 : 40), max(76, p[1])); for (const u of used) if (abs(u[0] - x) < u[2] + w && abs(u[1] - y) < 28) y = u[1] + 28; used.push([x, y, w]); e.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
   }
-  const h = G.hero; for (const [k, t] of [['stone', G.murderCd > 0 ? `石頭 ${Math.ceil(G.murderCd)} 秒` : '投石口'], ['winch', G.portHp <= 0 ? '閘門已毀' : G.portWant ? '絞盤・閘門已放下' : '絞盤・閘門開著'], ['door', '城門']]) { const m = MACH[k], p = proj(m.x, m.y + .2, m.z - .9); if (hypot(h.x - m.x, h.z - m.z) > 20 || used.some(u => abs(u[0] - p[0]) < 70 && abs(u[1] - p[1]) < 26)) continue; tag('m' + k, 'mk', t).style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,0)`; }
+  const h = G.hero; for (const [k, t] of [['stone', G.murderCd > 0 ? `石頭 ${Math.ceil(G.murderCd)} 秒` : '投石口'], ['winch', G.portHp <= 0 ? '閘門已毀' : G.portWant ? '絞盤・閘門已放下' : '絞盤・閘門開著'], ['bal', G.bal.load < 1 ? '弩砲・上弦中' : '弩砲'], ['door', '城門']]) { const m = MACH[k], p = proj(m.x, m.y + .2, m.z - .9); if (hypot(h.x - m.x, h.z - m.z) > 20 || used.some(u => abs(u[0] - p[0]) < 70 && abs(u[1] - p[1]) < 26)) continue; tag('m' + k, 'mk', t).style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,0)`; }
   for (const [k, e] of tags) if (!e.live) { e.remove(); tags.delete(k); }
   const s = h.shoot, q = $('#aim'); if (s) { const j = s.f.j, i = { head: 6, torso: 3, leg: 33 }[s.part], p = proj(j[i], j[i + 1], j[i + 2]); q.style.display = 'block'; q.style.transform = `translate(${p[0]}px,${p[1]}px) scale(${1.5 - .7 * h.draw})`; } else q.style.display = 'none';
 }
+
+// 守軍要去做事時會喊一聲，話跟著人走
+const talk = []; hooks.bark = (m, t) => { for (const b of talk) if (b.m === m) b.t = 0; const e = document.createElement('div'); e.className = 'say'; e.textContent = t; $('#pins').append(e); talk.push({ m, e, t: 2.4 }); };
+function drawTalk(dt) { for (let i = talk.length - 1; i >= 0; i--) { const b = talk[i]; b.t -= dt; if (b.t <= 0 || b.m.dead) { b.e.remove(); talk.splice(i, 1); continue; } const p = proj(b.m.x, b.m.y + 2.9, b.m.z); b.e.style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-100%)`; b.e.style.opacity = min(1, b.t * 3); } }
 
 // ---- 鏡頭：從城內往外看，上就是朝敵人 ----
 const ANG = PI - .16, EL = .93, C = { x: 0, y: 6, z: 2 }; let shake = 0;
@@ -58,13 +62,13 @@ function input() { let x = (keys.KeyD || keys.ArrowRight || 0) - (keys.KeyA || k
 const bar = (n, v, c) => `<span class="bar">${n}<i style="--v:${max(0, min(100, v)) | 0}%;--c:${c}"></i></span>`; let hk = '', ak = '';
 function hud() {
   const t = `<b>第 ${min(3, S.wave + 1)}/3 波</b>` + (G.day ? '' : `<span>敵 ${G.foes.filter(f => !f.dead).length + G.spawn.reduce((a, s) => a + (s.team ? 4 : 1), 0)}</span>`) + bar('你', G.hero.hp, '#3f7a3c') + bar('城門', G.doorHp / X.maxDoor() * 100, '#8a5a2c') + bar('閘門', G.portHp / X.maxPort() * 100, '#77797c') + bar('城旗', G.flag, '#27477c'); if (t !== hk) $('#top').innerHTML = hk = t;
-  const c = can(), [a, b] = c.t.split('・'), q = a + (b ? `<small>${b}</small>` : !touchy ? '<small>空白鍵</small>' : ''); if (q !== ak) { ab.innerHTML = ak = q; ab.classList.toggle('m', ['stone', 'winch', 'door'].includes(c.k)); ab.classList.toggle('r', c.k === 'push'); }
+  const c = can(), [a, b] = c.t.split('・'), q = a + (b ? `<small>${b}</small>` : !touchy ? '<small>空白鍵</small>' : ''); if (q !== ak) { ab.innerHTML = ak = q; ab.classList.toggle('m', ['stone', 'winch', 'door', 'bal'].includes(c.k)); ab.classList.toggle('r', c.k === 'push'); }
 }
 function dialog(h) { letGo(); const d = $('#dlg'); d.firstElementChild.innerHTML = h; d.style.display = 'flex'; }
 $('#dlg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; unlock(); $('#dlg').style.display = 'none'; if (b.id === 'again') { start(); } if (b.id !== 'ok' && G.day) { X.startWave(); music('war'); } });
-const howTo = `<p><b>移動</b>　${touchy ? '左手拇指按住畫面拖曳。' : 'WASD 或方向鍵。'}樓梯走過去就會上下。</p><p><b>動作</b>　${touchy ? '右下的大按鈕。' : '空白鍵或滑鼠左鍵。'}會做什麼看你站在哪裡：敵人旁邊揮劍，雲梯旁邊推倒它，機械旁邊操作，其他地方射箭。射箭和推梯可以按住。</p>`;
-const intro = () => dialog(`<h1>你是城主</h1><p>守軍會自己打，危急的地方要靠你跑過去。守住三波。</p>${howTo}<p>敵人砍倒內院的城旗就輸了。</p><button class="pri">${G.day ? '敵人來了' : '繼續'}</button>`);
-hooks.dawn = r => { play('coin'); music('day'); const h = G.hero; dialog(S.wave >= 3 ? `<h1>石門守住了</h1><p>三波都撐過去了，城旗還有 ${Math.round(flag)}%。</p><p>推倒雲梯 ${tot.ladders} 架，踢下城牆 ${tot.kicks} 人，總共擊倒 ${S.kills} 人。</p><button id="again" class="pri">再玩一次</button>` : `<h1>第 ${S.wave} 波守住了</h1><p>擊倒 ${r.kills} 人。${r.fallen ? `陣亡 ${r.fallen} 人，他們的位置空出來了。` : '守軍全員平安。'}</p><p>下一波：${WAVES3[S.wave].tip}</p><button class="pri">準備好了</button>`); };
+const howTo = `<p><b>移動</b>　${touchy ? '左手拇指按住畫面拖曳。' : 'WASD 或方向鍵。'}樓梯走過去就會上下。</p><p><b>動作</b>　${touchy ? '右下的大按鈕。' : '空白鍵或滑鼠左鍵。'}會做什麼看你站在哪裡：敵人旁邊揮劍，雲梯旁邊推倒它，機械旁邊操作，其他地方射箭。射箭、推梯、修門和弩砲都可以按住。</p>`;
+const intro = () => dialog(`<h1>你是城主</h1><p>守軍會自己分工：推雲梯、丟石頭、修門、放閘門、操作弩砲。你站到哪個位置，那裡就由你接手，而且做得比他們快。守住三波。</p>${howTo}<p>敵人砍倒內院的城旗就輸了。</p><button class="pri">${G.day ? '敵人來了' : '繼續'}</button>`);
+hooks.dawn = r => { G.lord(G.hero, 1e-3); play('coin'); music('day'); const h = G.hero; dialog(S.wave >= 3 ? `<h1>石門守住了</h1><p>三波都撐過去了，城旗還有 ${Math.round(flag)}%。</p><p>你推倒雲梯 ${tot.ladders} 架，踢下城牆 ${tot.kicks} 人。守軍推倒雲梯 ${G.crewDid.push || 0} 架，丟石頭 ${G.crewDid.stone || 0} 次，弩砲發射 ${G.crewDid.bal || 0} 次。全城擊倒 ${S.kills} 人。</p><button id="again" class="pri">再玩一次</button>` : `<h1>第 ${S.wave} 波守住了</h1><p>擊倒 ${r.kills} 人。${r.fallen ? `陣亡 ${r.fallen} 人，他們的位置空出來了。` : '守軍全員平安。'}</p><p>下一波：${WAVES3[S.wave].tip}</p><button class="pri">準備好了</button>`); };
 hooks.over = () => { play('crash'); setTimeout(() => dialog(`<h1>城旗倒下了</h1><p>撐到第 ${S.wave + 1} 波。</p><button id="again" class="pri">重新來過</button>`), 1000); };
 $('#help').onclick = () => intro(); const sb = () => $('#snd').textContent = snd.on ? '聲音 開' : '聲音 關'; $('#snd').onclick = () => { unlock(); toggle(); sb(); }; sb();
 
@@ -77,8 +81,8 @@ function frame(dt) {
   mats.water.userData.t.value = G.t; updateGate(gate, G, G.t); drawGear(); crowd.begin(); for (const m of S.men) crowd.person(m); for (const m of G.bodies) crowd.person(m);
   const sw = h.swing; h.swing = h.drawSwing || 0; crowd.person(h); h.swing = sw; crowd.xray(h, BLUE); me.position.set(h.x, h.y + .07, h.z); const c = can(); for (const k in spots) { const on = c.k === k; spots[k].material.opacity = on ? .95 : .4; spots[k].material.color.set(on ? 0xffb347 : 0xffffff); spots[k].scale.setScalar(on ? 1.1 + sin(G.t * 7) * .06 : 1); }
   for (const f of G.foes) if (f.y > -3) { crowd.person(f); if (!f.dead && f.z < 10) crowd.xray(f, abs(f.x) < 2.3 && f.z < 1 ? HOT : undefined); }
-  for (const a of G.arrows) { const l = hypot(a.vx, a.vy, a.vz); crowd.arrow(a.x, a.y, a.z, a.vx / l, a.vy / l, a.vz / l); } for (const a of G.stuck) crowd.arrow(a.x + a.dx * .15, a.y + a.dy * .15, a.z + a.dz * .15, a.dx, a.dy, a.dz);
-  drawBits(crowd, dt); crowd.end(); drawTags(); hud();
+  for (const a of G.arrows) { const l = hypot(a.vx, a.vy, a.vz); crowd.arrow(a.x, a.y, a.z, a.vx / l, a.vy / l, a.vz / l, a.big ? 2.1 : 1); } for (const a of G.stuck) crowd.arrow(a.x + a.dx * .15, a.y + a.dy * .15, a.z + a.dz * .15, a.dx, a.dy, a.dz, a.big ? 2.1 : 1);
+  drawBits(crowd, dt); crowd.end(); drawTags(); drawTalk(dt); hud(); aimBallista(bal, G.bal);
   for (let i = floats.length - 1; i >= 0; i--) { const f = floats[i]; f.t += dt; if (f.t > 1.15) { f.e.remove(); floats.splice(i, 1); continue; } const p = proj(f.x, f.y + f.t * 1.3, f.z); f.e.style.transform = `translate(${p[0]}px,${p[1]}px) translateX(-50%)`; f.e.style.opacity = min(1, (1.15 - f.t) * 3); }
   R.render(scene, cam);
 }

@@ -1,31 +1,19 @@
 // 城主模式：主角在石門城裡走動，一顆動作鍵依位置決定做什麼。不碰畫面，能在 Node 直接跑。
-import { LAY, WALLH } from './layout.js';
+import { MACH, floors, WALLH } from './layout.js';
 import { pose } from './pose.js';
 import * as X from './game.js';
+import { ballista, crewStart, helper } from './crew.js';
+export { MACH, floors };
 const { G, S, hooks } = X, { min, max, abs, hypot, atan2, PI, sin, cos } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const turn = (a, b, k) => { let d = (b - a) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return a + clamp(d, -k, k); };
 const W = WALLH[0], ROOF = 8;
 
-/** 三個機械：城門頂投石口、右牆絞盤、內院城門。 */
-export const MACH = { stone: { x: 0, y: ROOF, z: -5.2, r: 1.9 }, winch: { x: -10.9, y: W, z: -4.7, r: 1.3 }, door: { x: 0, y: 0, z: -9.6, r: 2.2 } };
 export const WAVES3 = [
   { m: 10, l: 1, tip: '雲梯會搭上木牆。跑過去推倒它。' },
-  { m: 16, s: 4, b: 2, l: 2, tip: '敵人會同時攻城門和兩面牆。' },
-  { m: 20, s: 8, b: 4, k: 4, l: 3, r: 1, tip: '攻城槌和重甲兵來了。先救最危急的地方。' }];
-export const start = () => { X.trial({ stage: 1, up: { murder: 1 }, men: [['archer', 'C1'], ['archer', 'C2'], ['archer', 'WL2'], ['archer', 'WR2'], ['sword', 'Y1']], waves: WAVES3 }); keep = null; G.lord = step; G.day && step(G.hero, 1e-3); };
+  { m: 20, s: 7, b: 3, l: 3, tip: '敵人會同時攻城門和兩面牆。' },
+  { m: 30, s: 14, b: 7, k: 9, l: 5, r: 2, tip: '攻城槌和重甲兵來了。先救最危急的地方。' }];
+export const start = (crew = true) => { X.trial({ stage: 1, up: { murder: 1 }, men: [['archer', 'C1'], ['archer', 'C2'], ['archer', 'WL2'], ['archer', 'WR2'], ['sword', 'SL1'], ['sword', 'SR1'], ['sword', 'Y1'], ['sword', 'Y2']], waves: WAVES3 }); keep = null; G.lord = step; crewStart(crew); G.day && step(G.hero, 1e-3); };
 
-// ---- 走得到的地方：每塊是一個範圍加一個高度，靠近且高度接得上就能走過去 ----
-const blocks = [[-17.5, -20, 3, 4], [0, -25.5, 4.4, 6.2], [15.5, -12.5, 2.8, 2.6], [15, -22, 2, 2.4], [7.5, -14, 1.3, 1.3], [LAY.flag.x, LAY.flag.z, 1.3, 1.3]];
-const stairY = z => clamp(W * (1 + (z + 5.5) / 3.36), 0, W), rampY = a => W + (ROOF - W) * clamp((10.6 - a) / 5.2, 0, 1);
-export function floors(x, z) { // 這一點上下有哪些地面
-  const a = abs(x), o = [], onStair = abs(a - LAY.stairX) < .8 && z > -9 && z < -5.1;
-  if (a > 5.75 && a < 22.6 && z > -5.25 && z < -3.95) o.push([W, x < 0 ? 'L' : 'R']);
-  if (onStair) { const y = stairY(z); o.push([y, y > W - .1 ? (x < 0 ? 'L' : 'R') : y < .3 ? 'yard' : 'stairs']); }
-  if (a > 4.6 && a < 11.2 && z > -6.55 && z < -5.2) o.push([rampY(a), 'top']);
-  if (a < 4.75 && z > -7.8 && z < -.15) o.push([ROOF, 'top']);
-  if (a < 22.3 && z > -19 && z < (a < 6 ? -9.3 : a < 11.5 ? -7.4 : -6.4) && !blocks.some(b => abs(x - b[0]) < b[2] && abs(z - b[1]) < b[3]) && !(onStair && stairY(z) > .55)) o.push([0, 'yard']);
-  return o;
-}
 function floorAt(x, z, y) { let b = null; for (const f of floors(x, z)) if (abs(f[0] - y) < .62 && (!b || f[0] > b[0])) b = f; return b; }
 
 export const WOOD = 170; // 每波能修回的耐久，不然修門可以無限拖下去
@@ -42,6 +30,7 @@ export function can(h = G.hero) {
   const onWall = G.foes.some(f => alive(f) && f.zone === h.zone && dist(h, f) < 2.3), l = G.ladders.find(l => !l.gone && l.up >= 1 && l.side === h.zone && abs(l.x - h.x) < 1.5);
   if (l && !onWall) return { k: 'push', t: '推倒雲梯', l }; if (near(h, 2.5)) return { k: 'sword', t: '揮劍' };
   if (at(h, MACH.stone) && !(G.murderCd > 0) && !G.day) return { k: 'stone', t: '丟石頭' };
+  if (at(h, MACH.bal) && !G.day) return { k: 'bal', t: G.bal.load < 1 ? '弩砲・上弦中' : '發射弩砲' };
   if (at(h, MACH.winch) && G.portHp > 0) return { k: 'winch', t: G.portWant ? '升起閘門' : '放下閘門' };
   if (at(h, MACH.door) && G.doorHp > 0 && G.doorHp < X.maxDoor() && G.wood > 0) return { k: 'door', t: `修城門・木料 ${Math.ceil(G.wood / WOOD * 100)}%` };
   return h.zone === 'yard' || h.zone === 'stairs' ? { k: 'sword', t: '揮劍' } : { k: 'shoot', t: '射箭' };
@@ -57,6 +46,7 @@ export function alarms() {
   const hall = G.foes.filter(inGate), ram = G.teams.some(t => t.kind === 'ram' && t.z < 1), p = G.doorHp / X.maxDoor();
   if ((hall.length > 1 || ram) && !(G.murderCd > 0)) o.push({ id: 's', ...MACH.stone, t: ram ? '砸攻城槌' : `門洞裡有 ${hall.length} 人`, lv: ram || hall.length > 3 ? 2 : 1 });
   if (G.doorHp > 0 && p < .7 && G.wood > 0) o.push({ id: 'd', ...MACH.door, t: `修門 ${Math.round(p * 100)}%`, lv: p < .4 ? 2 : 1 });
+  for (const a of o) { const w = helper({ l: 'push' + a.x, s: 'stone', d: 'door', y: 'fightyard', w: 'fight' + a.id[1] }[a.id[0]]); if (w) { a.lv = 1; a.who = w; } } // 有守軍去處理了
   return o;
 }
 
@@ -91,17 +81,18 @@ export function step(h, dt) {
     if (c.k === 'sword') { const f = near(h, 3.2); h.swing = .01; hooks.sfx('sword'); if (f) h.yaw = atan2(f.x - h.x, f.z - h.z); inp.hit = false; }
     else if (c.k === 'push') { busy = 'push'; h.yaw = turn(h.yaw, 0, dt * 14); if (!inl) h.x += (c.l.x - h.x) * min(1, dt * 6); c.l.push += dt * .95; if (c.l.push >= 1) { c.l.gone = 1; c.l.pusher = h; hooks.sfx('wood'); hooks.say(h, '推倒雲梯！', 'hot'); G.shakeHit = .25; h.ladders = (h.ladders || 0) + 1; inp.hit = false; } }
     else if (c.k === 'door') { busy = 'door'; const q = min(dt * 20, G.wood, X.maxDoor() - G.doorHp); G.doorHp += q; G.wood -= q; h.yaw = turn(h.yaw, 0, dt * 14); h.knock = (h.knock || 0) - dt; if (h.knock < 0) { h.knock = .42; hooks.sfx('build'); } }
+    else if (c.k === 'bal') { busy = 'bal'; h.yaw = turn(h.yaw, G.bal.yaw, dt * 14); ballista(h, dt, 1.7); }
     else if (c.k === 'stone' && inp.hit) { X.dropStones(); h.yaw = 0; h.push = .5; inp.hit = false; G.murderCd = 9; }
     else if (c.k === 'winch' && inp.hit) { X.togglePort(); h.yaw = 0; h.push = .5; inp.hit = false; }
     else if (c.k === 'shoot' && h.cool <= 0 && !G.day) { const t = aimAt(h); if (t) h.shoot = { ...t, t: 0 }; inp.hit = false; }
   }
-  if (c.k !== 'push' && c.k !== 'door' || !inp.act) inp.hit = inp.hit && (h.swing > 0 || !!h.shoot) && c.k !== 'shoot';
+  if (c.k !== 'push' && c.k !== 'door' && c.k !== 'bal' || !inp.act) inp.hit = inp.hit && (h.swing > 0 || !!h.shoot) && c.k !== 'shoot';
   if (h.shoot) {
     const s = h.shoot; s.t += dt; sp *= .5; if (s.f.dead || s.f.z < .5 || s.t > 2.5) { h.shoot = null; h.draw = 0; }
     else { const a = X.heroAim(s, 1); h.yaw = turn(h.yaw, a.yaw, dt * 14); h.pitch += (a.pitch - h.pitch) * min(1, dt * 14); h.draw = min(1, h.draw + dt * 1.9); if (h.draw >= 1 && abs(h.yaw - a.yaw) % (2 * PI) < .12) { h.hold = 0; X.heroRelease(a); h.shoot = null; } }
   }
   h.raise = clamp((h.raise || 0) + (h.shoot || h.cool > 0 ? dt * 8 : -dt * 4), 0, 1); h.push = max(0, (h.push || 0) - dt);
-  h.act = h.swing || busy === 'door' || (c.k === 'sword' && near(h, 6)) ? 'melee' : busy === 'push' || h.push ? 'push' : 'bow'; if (busy === 'door') h.work = ((h.work || 0) + dt * 2.4) % 1;
+  h.act = h.swing || busy === 'door' || (c.k === 'sword' && near(h, 6)) ? 'melee' : busy === 'push' || busy === 'bal' || h.push ? 'push' : 'bow'; if (busy === 'door') h.work = ((h.work || 0) + dt * 2.4) % 1;
   // 移動
   if (busy) sp = 0; if (h.stag > .2) sp *= .5; const v = sp * inl; h.vx = h.vz = 0;
   if (v > .1) {

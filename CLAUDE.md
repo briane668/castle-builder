@@ -12,7 +12,7 @@
 
 ## 程式速查
 - 規則改 `js/game.js`，它不能依賴畫面，要能在 Node 直接跑。畫面、鏡頭、輸入、介面改 `js/main.js`。
-- 城主試玩場是獨立頁 `arena.html`：規則在 `js/lord.js`，畫面和操作在 `js/arena.js`。`game.js` 靠 `G.lord`、`G.trial` 接上它，正式遊戲不受影響。
+- 城主試玩場是獨立頁 `arena.html`：主角規則在 `js/lord.js`，守軍自動分工在 `js/crew.js`，畫面和操作在 `js/arena.js`。`game.js` 靠 `G.lord`、`G.crew`、`G.trial` 接上它，正式遊戲不受影響。
 - 尺寸和站位只在 `js/layout.js` 改。姿勢只在 `js/pose.js` 改，繪製和命中共用同一副骨架。
 - 其他檔案和規則細節見 [docs/architecture.md](docs/architecture.md)，設計理由和構想見 [docs/design.md](docs/design.md)，只讀需要的那份。不要讀 `lib/`。
 

@@ -296,6 +296,15 @@ export function buildWalk(mats, M) {
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4; B.beam('dark', V(W.x + s * .85, W.y + 1.05 - Math.sin(a) * .6, W.z + .5 - Math.cos(a) * .6), V(W.x + s * .85, W.y + 1.05 + Math.sin(a) * .6, W.z + .5 + Math.cos(a) * .6), .04, 5); }
   B.box('dark', R.x, R.y, R.z + 1.1, 3.4, .12, 1.5); for (const s of [-1, 1]) B.box('wood', R.x + s * 1.75, R.y, R.z + 1.1, .14, .7, 1.6); // 石堆
   const r = rand(9); for (let i = 0; i < 20; i++) { const g = new T.DodecahedronGeometry(.2 + r() * .14, 0); B.geo('rubble', g, new T.Matrix4().setPosition(R.x + (r() - .5) * 2.8, R.y + .28 + r() * .45, R.z + 1.1 + (r() - .5) * .9)); }
+  const Q = M.bal, qz = Q.z + 1.5; for (const [x, z] of [[-.8, -.8], [.8, -.8], [-.8, .8], [.8, .8]]) B.beam('dark', V(Q.x + x, Q.y, qz + z), V(Q.x, Q.y + 1.6, qz), .1); B.box('wood', Q.x, Q.y + .3, qz, 1.7, .1, 1.7); // 弩砲座
   for (const s of [-1, 1]) { B.box('wood', D.x + s * 2.9, 0, D.z + .5, 1.3, .8, .7, s * .2); for (let i = 0; i < 4; i++) B.box('wood', D.x + s * (2.7 + i * .16), .8 + i * .06, D.z + .5, .14, .08, 1.7, s * .2); }
   return B.build(mats);
+}
+/** 弩砲會轉動的上半部，朝 +z。string 和 bolt 依上弦程度移動。 */
+export function buildBallista(mats) {
+  const part = f => { const B = new Batch(); f(B); return B.build(mats); }, g = part(B => { B.box('wood', 0, -.12, .1, .34, .24, 2.9); B.box('dark', 0, -.3, 1.2, 1.1, .6, .26); for (const s of [-1, 1]) { B.cyl('straw', s * .42, -.36, 1.2, .13, .13, .72, 8); B.beam('dark', V(s * .42, 0, 1.2), V(s * 1.5, 0, .75), .075); B.box('iron', s * .42, .34, 1.2, .3, .06, .3); } B.beam('iron', V(-.45, -.02, -1.2), V(.45, -.02, -1.2), .05, 6); });
+  g.string = [-1, 1].map(() => { const m = new T.Mesh(new T.CylinderGeometry(.025, .025, 1, 5), mats.straw); g.add(m); return m; }); g.bolt = part(B => { B.beam('log', V(0, .2, -.2), V(0, .2, 1.9), .05, 6); B.geo('iron', new T.ConeGeometry(.12, .4, 6).rotateX(Math.PI / 2).translate(0, .2, 2.05)); }); g.add(g.bolt); return g;
+}
+export function aimBallista(g, b) {
+  g.rotation.set(-b.pitch, b.yaw, 0, 'YXZ'); const z = .75 - b.load * 1.6; g.string.forEach((m, i) => { const p = V((i ? 1 : -1) * 1.5, .04, .75), q = V(0, .14, z), d = q.clone().sub(p); m.position.copy(p).add(q).multiplyScalar(.5); m.scale.y = d.length(); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); }); g.bolt.visible = b.load > .35; g.bolt.position.z = z + .2;
 }
