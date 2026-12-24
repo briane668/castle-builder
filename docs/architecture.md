@@ -1,6 +1,6 @@
 # 程式與規則
 
-存檔鍵是 `fortress1`（和舊原型相同，同網域的進度可以沿用）。沒有打包工具，用 ES module，要經過網頁伺服器開啟，例如 `python3 -m http.server`。
+存檔鍵是 `castle2`。沒有打包工具，用 ES module，要經過網頁伺服器開啟，例如 `python3 -m http.server`。
 
 | 檔案 | 內容 |
 |---|---|
@@ -14,6 +14,9 @@
 | `js/main.js` | 鏡頭、輸入、介面、主迴圈 |
 
 ## 規則重點
+- **階段** `S.stage`（0 木寨、1 石門、2 雙塔，3 只供藍圖）：`applyStage` 會直接改 `LAY`、`HERO` 和 `POSTS` 的位置，站位 id 不變，所以守軍會跟著搬上新城門。`STAGES` 放價格和說明，`ascend` 升階，`setStage` 供測試用。
+- `UP` 的 `st` 是需要的階段。每項升級在 `buildCastle` 或 `buildGate` 都要有外觀。守軍裝備外觀看 `m.tier`，主角看 `S.up.bow`。
+- **升階演出**在 `main.js` 的 `ascend`／`cineTick`：新舊城堡用裁切平面交接。藍圖是 `openBlue`，借用下一階段的模型換成藍色材質。
 - **準星**：`target` 找準星下的部位，`heroAim` 算彈道與提前量，`foresee` 把整箭先飛一次。文字用 `foresee` 的結果，所以盾牌、城牆會擋也說得出來。
 - **弓箭手與弩手** `shooter`：觀察 → 搭箭 → 轉身 → 拉弓 → 屏息 → 放箭 → 看落點，中箭或箭落在附近會躲。誤差是手抖加提前量，連射同一人會修正，擊倒 5、15 人升級。
 - **敵人區域** `zone`：`field` → `climb` → `L`／`R`（牆上）→ `stairs` → `yard`。走城門的依 `barrier` 依序遇到吊橋、閘門、門板。
