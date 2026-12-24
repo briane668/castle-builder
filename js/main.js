@@ -1,11 +1,12 @@
 // 畫面、鏡頭、輸入與介面。規則都在 game.js。
 import * as T from '../lib/three.module.min.js';
 import { materials } from './tex.js';
-import { buildCastle, buildGate, updateGate, buildTerrain, buildScaffold, buildEngine, aimEngine } from './castle.js';
+import { buildCastle, buildGate, updateGate, buildTerrain, buildScaffold, buildEngine, aimEngine, buildCrest, buildTrestle } from './castle.js';
+import { doorLv, sites } from './scars.js';
 import { Crowd } from './people.js';
 import { makeGear, fx, drawBits } from './props.js';
 import { pose } from './pose.js';
-import { LAY, POSTS, MACH, SLOTS, postY, applyStage } from './layout.js';
+import { LAY, POSTS, MACH, SLOTS, postY, wallTop, applyStage } from './layout.js';
 import * as X from './game.js';
 import { start, inp } from './lord.js';
 import { makeWar } from './war.js';
@@ -17,8 +18,19 @@ R.setPixelRatio(min(devicePixelRatio, touchy ? 1.75 : 2)); R.shadowMap.enabled =
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(24, 1, 5, 420), mats = materials(); scene.background = new T.Color(0xb7c6c4); scene.fog = new T.Fog(0xb7c6c4, 150, 330);
 const sky = new T.HemisphereLight(0xcfe0f2, 0x9a8a66, 2.1), sun = new T.DirectionalLight(0xffe7bf, 2.9); sun.castShadow = true; sun.shadow.mapSize.set(touchy ? 2048 : 4096, touchy ? 2048 : 4096); sun.shadow.normalBias = .06; sun.shadow.bias = -.0004; Object.assign(sun.shadow.camera, { left: -52, right: 52, top: 48, bottom: -48, near: 10, far: 190 }); scene.add(sky, sun, sun.target); sun.target.position.set(0, 0, 9);
 const terr = buildTerrain(mats); scene.add(terr); let gate = null; const crowd = new Crowd(scene);
-R.localClippingEnabled = true; const drop = o => { if (!o) return; scene.remove(o); o.traverse(m => m.geometry && m.geometry.dispose()); }, ups = (n = S.stage) => ({ ...S.up, eng: S.eng, stage: n });
-let castle = null, cut = false, engs = []; function rebuild() { drop(castle); if (gate) drop(gate.g); engs.forEach(drop); engs = G.eng.map(e => { const g = buildEngine(mats, e); g.e = e; scene.add(g); return g; }); castle = buildCastle(mats, ups(), cut); gate = buildGate(mats, ups()); scene.add(castle, gate.g); terr.water.visible = S.stage > 0; G.hero.gear = S.up.bow; G.hero.look = null; }
+R.localClippingEnabled = true; const drop = o => { if (!o) return; scene.remove(o); o.traverse(m => m.geometry && m.geometry.dispose()); }, ups = (n = S.stage) => ({ ...S.up, eng: S.eng, scars: S.scars.wall, live: n === S.stage, stage: n });
+const scarKey = []; let castle = null, cut = false, engs = []; function rebuild() { drop(castle); if (gate) drop(gate.g); engs.forEach(drop); engs = G.eng.map(e => { const g = buildEngine(mats, e); g.e = e; scene.add(g); return g; }); castle = buildCastle(mats, ups(), cut); gate = buildGate(mats, ups()); scarKey.length = 0; scene.add(castle, gate.g); terr.water.visible = S.stage > 0; G.hero.gear = S.up.bow; G.hero.look = null; }
+
+// ---- 戰鬥痕跡：有變化才重建那一塊；白天有工人在修 ----
+const crew = new Map();
+function scarTick(dt) {
+  if (cine) { for (const [, c] of crew) drop(c.g); crew.clear(); return; } const lv = doorLv(), k = lv + '/' + S.scars.boards; if (k !== scarKey[0]) { scarKey[0] = k; gate.setDoor(lv, S.scars.boards); }
+  [-1, 1].forEach((s, i) => { const k = S.scars.wall.filter(g => g.x * s > 0).map(g => `${g.x},${g.n},${g.fix * 12 | 0}`).join(); if (k === scarKey[i + 1]) return; scarKey[i + 1] = k; const o = castle[s]; castle.remove(o); o.traverse(m => m.geometry && m.geometry.dispose()); castle.add(castle[s] = buildCrest(mats, s, S.scars.wall)); });
+  const L = G.day && !blue && !cut ? sites() : []; for (const [k, c] of crew) if (!L.includes(k)) { drop(c.g); crew.delete(k); }
+  for (const k of L) { let c = crew.get(k); if (!c) { const door = k === 'door', g = door ? null : buildTrestle(mats, k.x); if (g) scene.add(g); const m = (x, y, z, yaw, i) => ({ x, y, z, yaw, act: 'melee', mine: 1, kind: 'archer', seed: (i * .37 + .11) % 1, t: i, swing: 0 }); c = { g, knock: 0, at: door ? [0, 1.5, LAY.doorZ] : [k.x, wallTop() + .6, LAY.wallZ + .9], men: door ? [m(-1, 0, LAY.doorZ - 1.5, -PI / 2, 1), m(1, 0, LAY.doorZ - 1.6, PI / 2, 2)] : [m(k.x - .6, g.y, g.z, PI, 3), m(k.x + .7, g.y, g.z, PI, 4)] }; crew.set(k, c); }
+    for (const m of c.men) { m.t += dt; m.swing = m.t * 1.4 % 1; pose(m); crowd.person(m); } c.knock -= dt; if (c.knock < 0 && !document.hidden) { c.knock = 1.1; hooks.fx('chip', ...c.at); if (!tour) play('hammer'); } }
+}
+hooks.mended = () => { X.save(); hooks.alert('城牆和城門都修好了'); };
 
 // ---- 升階演出：新城牆由下往上取代舊的，工人在鷹架上施工，鏡頭環繞 ----
 const PL = { up: new T.Plane(new T.Vector3(0, -1, 0), 0), old: new T.Plane(new T.Vector3(0, 1, 0), 0) }, clipCache = {};
@@ -109,8 +121,9 @@ $('#bot').addEventListener('click', e => { unlock(); const id = e.target.id; if 
 function battle() { clearTimeout(admire.t); if (cut) { cut = false; rebuild(); } sel = tab = null; X.startWave(); panel(); war.begin(); music('war'); hooks.alert(X.waveOf(S.wave).tip); hud(); }
 function dialog(h) { const d = $('#dlg'); d.firstElementChild.innerHTML = h; d.style.display = 'flex'; } $('#dlg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; unlock(); $('#dlg').style.display = 'none'; if (b.id === 'retry') { X.load(); back(); } if (b.id === 'reset') { X.load(true); back(); } if (b.id === 'next') openBlue(); if (b.id === 'tour') setTour(true); });
 function back() { cut = false; war.end(); rebuild(); Object.assign(to, VIEW.day()); music('day'); panel(); hud(); }
+const hurtText = () => { const n = S.scars.wall.filter(g => g.fix < 1).length, d = ['', '門板裂開', '門板被撞斷幾片', '門板破了大洞', '城門被撞倒'][doorLv()], t = [n && `牆頂 ${n} 處缺口`, d].filter(Boolean).join('，'); return t ? `<p>${t}。工人已經開始修補。</p>` : ''; };
 hooks.dawn = r => { const c = r.did; r.did = c.push || c.stone || c.bal || c.cat ? `<p>守軍${[c.push && `推倒雲梯 ${c.push} 架`, c.stone && `丟石頭 ${c.stone} 次`, c.bal && `弩砲發射 ${c.bal} 次`, c.cat && `投石車發射 ${c.cat} 次`].filter(Boolean).join('、')}。</p>` : ''; back(); play('coin'); const end = S.wave >= X.WAVES.length, nx = X.STAGES[S.stage + 1], can = nx && S.gold >= nx.cost;
-  dialog(end ? `<h1>這座城守住了</h1><p>你從一圈木柵開始，帶著守軍把它蓋成了「${X.STAGES[S.stage].n}」。一共擊倒 ${S.kills} 人。</p><button id="tour" class="pri">欣賞我的城堡</button>${nx ? '<button id="next">看看下一座城</button>' : ''}` : `<h1>第 ${S.wave} 波守住了</h1><p>擊倒 ${r.kills} 人，獎金 ${r.bonus} 金。${r.fallen ? `陣亡 ${r.fallen} 人，站位已空出。` : '守軍全員平安。'}</p>${r.did}${nx ? `<p><b>${can ? `金幣夠了，可以蓋「${nx.n}」。` : `距離「${nx.n}」還差 ${nx.cost - S.gold} 金。`}</b></p>` : ''}<button class="pri">回到城堡</button>`); };
+  dialog(end ? `<h1>這座城守住了</h1><p>你從一圈木柵開始，帶著守軍把它蓋成了「${X.STAGES[S.stage].n}」。一共擊倒 ${S.kills} 人。</p><button id="tour" class="pri">欣賞我的城堡</button>${nx ? '<button id="next">看看下一座城</button>' : ''}` : `<h1>第 ${S.wave} 波守住了</h1><p>擊倒 ${r.kills} 人，獎金 ${r.bonus} 金。${r.fallen ? `陣亡 ${r.fallen} 人，站位已空出。` : '守軍全員平安。'}</p>${r.did}${hurtText()}${nx ? `<p><b>${can ? `金幣夠了，可以蓋「${nx.n}」。` : `距離「${nx.n}」還差 ${nx.cost - S.gold} 金。`}</b></p>` : ''}<button class="pri">回到城堡</button>`); };
 hooks.over = () => { hooks.alert('城旗倒下'); setTimeout(() => dialog(`<h1>城旗倒下了</h1><p>撐到第 ${S.wave + 1} 波。可以回到這一波開戰前，調整守軍再試一次。</p><button id="retry" class="pri">回到開戰前</button><button id="reset">重新開始</button>`), 1200); };
 const helpT = `<h1>築城</h1><p>你只有一圈木柵和兩個人。守住每一波，把賺來的錢蓋成真正的城堡。</p><p><b>白天</b>　點城上的圓鈕雇人，點「藍圖」看下一座城的樣子。${touchy ? '單指拖曳移動，雙指縮放旋轉。' : '拖曳移動，右鍵旋轉，滾輪縮放。'}</p><p><b>戰鬥</b>　你親自在城裡跑動。${touchy ? '左手拇指按住畫面拖曳移動，右下大按鈕動作。' : 'WASD 或方向鍵移動，空白鍵或滑鼠左鍵動作。'}敵人旁邊揮劍，雲梯旁邊推倒它，機械旁邊操作，其他地方射箭，都可以按住。</p><p><b>守軍</b>　會自己分工推雲梯、丟石頭、修門和操作器具。你站上去就由你接手，而且做得比他們快。敵人砍倒內院的城旗就輸了。</p>`;
 $('#help').onclick = () => dialog(helpT + '<button class="pri">知道了</button><button id="reset">重新開始</button>'); const sb = () => $('#snd').textContent = snd.on ? '聲音 開' : '聲音 關'; $('#snd').onclick = () => { unlock(); toggle(); sb(); }; sb();
@@ -123,7 +136,7 @@ const HOT = new T.Color(4, 5, 5); let night = 0; function frame(dt, sim = true) 
   const paused = $('#dlg').style.display === 'flex'; if (sim && !paused && !cine) { let q = dt; if (G.slow > 0) { G.slow -= dt; q *= .25; } war.input(); while (q > 1e-4) { const s = min(q, 1 / 40); X.step(s); q -= s; } }
   if (tour) to.a += dt * .16; keyCam(dt); camera(dt); if (G.heroHurt) { G.heroHurt = 0; shakeT = .5; const h = $('#hurt'); h.style.opacity = 1; setTimeout(() => h.style.opacity = 0, 120); }
   night += ((G.day ? 0 : 1) - night) * min(1, dt * .8); sun.position.set(-46 + night * 94, 74, 55 - night * 95); sun.color.setRGB(1, .9 - night * .02, .74 - night * .04); sky.intensity = 2.1;
-  mats.water.userData.t.value = G.t; updateGate(gate, G, G.t); drawGear(); crowd.begin(); if (cine) cineTick(dt);
+  mats.water.userData.t.value = G.t; updateGate(gate, G, G.t); drawGear(); crowd.begin(); if (cine) cineTick(dt); scarTick(dt);
   for (const g of engs) aimEngine(g.head, g.e); if (!cine && !blue) { for (const m of S.men) if (!(cut && POSTS.find(p => p.id === m.post).gate)) crowd.person(m); if (!cut) war.hero(crowd); else for (const g of guests) { g.t += dt; pose(g); crowd.person(g); } } for (const m of G.bodies) crowd.person(m);
   for (const f of G.foes) if (f.y > -3) { crowd.person(f); if (!f.dead && f.z < (G.day ? .5 : 10)) crowd.xray(f, Math.abs(f.x) < 2.3 && f.z < 1 ? HOT : undefined); }
   for (const a of G.arrows) { const l = hypot(a.vx, a.vy, a.vz); crowd.arrow(a.x, a.y, a.z, a.vx / l, a.vy / l, a.vz / l, a.big ? 2.1 : 1); } for (const a of G.stuck) crowd.arrow(a.x + a.dx * .15, a.y + a.dy * .15, a.z + a.dz * .15, a.dx, a.dy, a.dz, a.big ? 2.1 : 1);

@@ -63,9 +63,11 @@ export function materials() {
     stone: wear(std(make(512, 4, masonry(9, [214, 189, 146], .24, [150, 130, 100], 7)), { side: T.DoubleSide })),
     rubble: wear(std(make(256, 2.6, masonry(7, [186, 174, 150], .34, [130, 119, 100], 11)), { side: T.DoubleSide })),
     flag: wear(std(make(512, 5, masonry(6, [164, 158, 142], .26, [118, 111, 97], 3)), { side: T.DoubleSide })),
+    fresh: std(make(512, 4, masonry(9, [238, 224, 196], .12, [196, 180, 150], 7)), { side: T.DoubleSide }), // 剛補好的石頭
     plaster: std(make(256, 4, (u, v) => { const g = fbm(u * 10, v * 10, 10), k = .84 + g * .26; return [214 * k, 200 * k, 170 * k, g]; }), { side: T.DoubleSide }),
     wood: std(make(256, 2, plank([172, 130, 86], 6)), { side: T.DoubleSide }),
     dark: std(make(256, 2, plank([124, 92, 62], 6)), { side: T.DoubleSide }),
+    pale: std(make(256, 2, plank([226, 188, 132], 6)), { side: T.DoubleSide }), // 新木料、斷口
     log: std(make(256, 1.4, plank([158, 124, 86], 5)), {}),
     roof: std(make(256, 2.2, (u, v) => {
       const y = v * 8, r = y | 0, x = (u * 7 + (r % 2) * .5) % 7, i = x | 0, fx = x % 1, fy = y % 1, k = .7 + hash(i, r) * .45 + fbm(u * 16, v * 16, 16, 2) * .2 - (fy > .86 ? .3 : 0), e = Math.min(1, Math.min(fx, 1 - fx) / .08);
