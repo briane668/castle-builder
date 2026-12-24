@@ -140,7 +140,7 @@ const HOT = new T.Color(4, 5, 5); let night = 0; function frame(dt, sim = true) 
   for (const g of engs) aimEngine(g.head, g.e); if (!cine && !blue) { for (const m of S.men) if (!(cut && POSTS.find(p => p.id === m.post).gate)) crowd.person(m); if (!cut) war.hero(crowd); else for (const g of guests) { g.t += dt; pose(g); crowd.person(g); } } for (const m of G.bodies) crowd.person(m);
   for (const f of G.foes) if (f.y > -3) { crowd.person(f); if (!f.dead && f.z < (G.day ? .5 : 10)) crowd.xray(f, Math.abs(f.x) < 2.3 && f.z < 1 ? HOT : undefined); }
   for (const a of G.arrows) { const l = hypot(a.vx, a.vy, a.vz); crowd.arrow(a.x, a.y, a.z, a.vx / l, a.vy / l, a.vz / l, a.big ? 2.1 : 1); } for (const a of G.stuck) crowd.arrow(a.x + a.dx * .15, a.y + a.dy * .15, a.z + a.dz * .15, a.dx, a.dy, a.dz, a.big ? 2.1 : 1);
-  drawBits(crowd, dt); crowd.end(); war.draw(dt);
+  for (const p of G.props) crowd.prop(p); drawBits(crowd, dt); crowd.end(); war.draw(dt);
   for (let i = floats.length - 1; i >= 0; i--) { const f = floats[i]; f.t += dt; if (f.t > 1.15) { f.e.remove(); floats.splice(i, 1); continue; } const p = proj(f.x, f.y + f.t * 1.3, f.z); if (p) f.e.style.transform = `translate(${p[0]}px,${p[1]}px) translateX(-50%)`; f.e.style.opacity = min(1, (1.15 - f.t) * 3); }
   if (G.day && !cut && !blue && !cine) for (const e of pins.values()) if (e.style.display !== 'none') { const q = e.p, p = proj(q.x, postY(q) + (e.className.includes('on') ? 3 : 1.1), q.z); if (p) e.style.transform = `translate(${p[0]}px,${p[1]}px)`; }
   R.render(scene, cam);

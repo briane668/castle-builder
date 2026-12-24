@@ -2,6 +2,7 @@
 import { MACH, floors, wallTop } from './layout.js';
 import { pose } from './pose.js';
 import * as X from './game.js';
+import { splitShield } from './react.js';
 import { operate, crewStart, helper } from './crew.js';
 export { MACH, floors };
 const { G, S, hooks } = X, { min, max, abs, hypot, atan2, PI, sin, cos } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -52,6 +53,7 @@ function strikeFoes(h) { // 一劍掃過面前的人；連續第三劍會把人�
     hooks.fx('blood', f.x, f.y + 1.6, f.z, dx / d, dz / d); hooks.sfx(f.armor || f.shield ? 'metal' : 'hit'); const wall = f.zone === 'L' || f.zone === 'R' || f.zone === 'climb';
     X.hurtFoe(f, (big ? 52 : 30) * (1 + S.up.bow * .2) * (f.armor ? .65 : f.shield && !big ? .6 : 1), h);
     if (wall && (f.dead || (big && (!f.armor || f.hp < 70)))) { if (!f.dead) X.killFoe(f, h); f.falling = 1; f.vy = 3.4; f.vz = 5.6; f.fallDir = -1; f.y += .3; hooks.say(f, '踢下城牆', 'hot'); h.kicks = (h.kicks || 0) + 1; }
+    else if (big && f.shield && !f.dead) { splitShield(f, dx / d * 3, dz / d * 3); f.stag = .7; hooks.say(f, '盾牌劈開！', 'hot'); }
     else if (!f.dead && f.zone !== 'climb') { const k = big ? 1.1 : .35; f.stag = big ? .7 : .35; if (f.zone === 'yard') { f.x += dx / d * k; f.z += dz / d * k; } else f.x += Math.sign(dx || 1) * k; }
   }
   if (n) { G.slow = big ? .14 : .05; G.shakeHit = big ? .25 : .1; }

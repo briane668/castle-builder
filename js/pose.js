@@ -18,18 +18,20 @@ function ik(a, b, l, px, py, pz) { // 兩段等長的關節，彎向 (px,py,pz)
 
 /** 依 A 的動作欄位算出世界座標關節，寫入 A.j（45 個數）。 */
 export function pose(A) {
+  if (A.rag) return A.j; // 倒下的人交給 react.js 的關節物理
   const mv = A.mv || 0, ph = A.phase || 0, act = A.act, fall = A.fall || 0, st = A.stag || 0;
-  const c = A.crouch || 0, sit = act === 'sit', climb = act === 'climb';
-  let lean = (A.lean || 0) + mv * .08 - st * .35 * (A.stagDir || 1) + c * .35, tw = 0;
+  const knee = A.knee || 0, c = A.crouch || 0, sit = act === 'sit', climb = act === 'climb';
+  let lean = (A.lean || 0) + mv * .08 - st * .35 * (A.stagDir || 1) + c * .35 + knee * .3, tw = (A.jolt || 0) * Math.min(1, st * 2.5);
   const limp = A.limp ? Math.max(0, Math.sin(ph)) * .1 : 0, breath = Math.sin((A.t || 0) * 1.7 + (A.seed || 0) * 9) * .006;
   if (act === 'push') lean += .4;
   const aim = act === 'bow' ? A.raise || 0 : 0;
   if (aim) tw = 1.15 * aim;
-  const pel = [0, sit ? .5 : .93 - c * .36 - limp + Math.abs(Math.cos(ph)) * .025 * mv, 0], sl = Math.sin(lean), cl = Math.cos(lean);
+  const pel = [0, sit ? .5 : .93 - c * .36 - limp - knee * .4 + Math.abs(Math.cos(ph)) * .025 * mv, 0], sl = Math.sin(lean), cl = Math.cos(lean);
   const at = (h, z = 0) => [0, pel[1] + h * cl - z * sl, h * sl + z * cl], neck = at(.5 + breath), head = at(.7 + breath, .03);
   const sc = at(.44 + breath), sx = Math.cos(tw) * .2, sz = Math.sin(tw) * .2, shL = [sx, sc[1], sc[2] + sz], shR = [-sx, sc[1], sc[2] - sz];
   const s = Math.sin(ph), k = Math.cos(ph), sp = aim * .2;
   let foL = [.11 + sp * .2, .06 + Math.max(0, k) * .15 * mv, s * .34 * mv + sp], foR = [-.11 - sp * .2, .06 + Math.max(0, -k) * .15 * mv, -s * .34 * mv - sp];
+  if (knee) { foL = L(foL, [.14, .06, .3], knee); foR = L(foR, [-.12, .08, -.4], knee); }
   if (sit) { foL = [.12, .06, .45]; foR = [-.12, .06, .4]; }
   if (climb) { foL = [.13, .15 + Math.max(0, s) * .32, .24]; foR = [-.13, .15 + Math.max(0, -s) * .32, .24]; }
   let haL = [.27, pel[1] + .03, .06 - s * .24 * mv], haR = [-.27, pel[1] + .03, .06 + s * .24 * mv], poleL = [.4, -.3, -1], poleR = [-.4, -.3, -1];
@@ -52,6 +54,7 @@ export function pose(A) {
   else if (act === 'push') { haL = [.17, sc[1] - .12, sc[2] + .42]; haR = [-.17, sc[1] - .12, sc[2] + .42]; }
   else if (climb) { haL = [.17, sc[1] + .12 + Math.max(0, -s) * .3, .3]; haR = [-.17, sc[1] + .12 + Math.max(0, s) * .3, .3]; }
   else if (sit) { haL = [.17, .86, .4]; haR = [-.17, .86, .38]; }
+  if (knee && !A.shield) haL = L(haL, [.13, .55, .3], knee); // 一手撐著腿
   if (A.shield && !climb && act !== 'carry' && act !== 'push') { const u = A.guard || 0; haL = L([.27, sc[1] - .3, .22], [.12, sc[1] - .06 + (A.pitchUp || 0) * .1, .38], u); }
   if (fall) { const f = fall; haL = L(haL, [.5, sc[1] + .22, .1], f * .8); haR = L(haR, [-.42, sc[1] - .1, .16], f * .8); foL = L(foL, [.24, .1, .05], f); foR = L(foR, [-.13, .16, .12], f); }
   const hiL = [.1, pel[1], 0], hiR = [-.1, pel[1], 0], kn = sit ? [0, 1, .3] : [0, .1, 1];

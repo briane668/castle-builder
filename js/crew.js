@@ -82,6 +82,7 @@ function ballista(b, o, dt, k) { // 一箭穿過好幾個人，所以找排成�
   if (!b.f) return; const a = X.aimFrom(b, b.f, 'torso', V); b.yaw = turn(b.yaw, a.yaw, dt * 1.8); b.pitch += (a.pitch - b.pitch) * min(1, dt * 8);
   if (b.load >= 1 && abs(b.yaw - a.yaw) < .02) { b.load = 0; X.shoot(b, a, V, 95, { by: o, big: 1, pierce: 1, hits: new Set() }); hooks.sfx('ballista'); count(o, 'bal'); }
 }
+const floor = (f, b) => { f.kd = 1.7 + random() * .8; f.yaw = atan2(b.x - f.x, b.z - f.z); f.fallDir = -1; f.stag = 0; }; // 震倒，往外摔
 const BR = 3.1; // 落石波及的半徑
 function catapult(b, o, dt, k) { // 找人最多的一團，算好他們走到哪裡
   b.load = min(1, b.load + dt / (6.5 * k)); b.pick = (b.pick || 0) - dt; const ok = f => alive(f) && f.z > 13 && f.z < 58;
@@ -94,7 +95,8 @@ function boulders(dt) {
   G.boulders = G.boulders.filter(b => {
     if (b.done) { b.done += dt; b.x += b.vx * dt; b.z += b.vz * dt; b.vx *= 1 - dt * 3; b.vz *= 1 - dt * 3; return b.done < 9; } b.vy -= X.GRAV * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.y > .5) return true;
     b.y = b.r * .8; b.done = .01; b.vx *= .12; b.vz *= .12; let n = 0; hooks.fx('dust', b.x, .2, b.z); hooks.fx('chips', b.x, .4, b.z); hooks.sfx('crash'); G.shakeHit = max(G.shakeHit || 0, .16);
-    for (const f of G.foes) if (alive(f)) { const d = hypot(f.x - b.x, f.z - b.z); if (d > BR || f.y > 3) continue; X.hurtFoe(f, (d < 1.3 ? 150 : 82) * (f.armor && d > 1.3 ? .8 : 1), b.by); if (f.dead) { n++; f.falling = 1; f.vy = 3 + random() * 2; f.vz = (f.z - b.z) * .8; f.y += .05; } else f.stag = .8; } for (const t of G.teams) if (t.kind === 'ram' && hypot(t.x - b.x, t.z - b.z) < BR + 1) t.hp -= 130;
+    for (const f of G.foes) if (alive(f)) { const d = hypot(f.x - b.x, f.z - b.z); if (d > BR || f.y > 3) continue; X.hurtFoe(f, (d < 1.3 ? 150 : 82) * (f.armor && d > 1.3 ? .8 : 1), b.by); if (f.dead) { n++; f.falling = 1; f.imp = null; f.vy = 3.5 + random() * 3; f.vx = (f.x - b.x) / (d || 1) * 3.5; f.vz = (f.z - b.z) / (d || 1) * 3.5 + 1.2; } else if (!f.team) floor(f, b); else f.stag = .8; }
+    for (const f of G.foes) if (alive(f) && !f.team && !f.kd && f.y < 3 && f.zone !== 'climb' && hypot(f.x - b.x, f.z - b.z) < BR + 1.6) floor(f, b); for (const t of G.teams) if (t.kind === 'ram' && hypot(t.x - b.x, t.z - b.z) < BR + 1) t.hp -= 130;
     if (n > 2) hooks.say(b, `砸倒 ${n} 人`, 'hot'); return true;
   });
 }
