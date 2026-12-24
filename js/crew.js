@@ -1,5 +1,5 @@
 // 守軍自己找事做：城裡每件待辦是一張工作單，每隔一下分派給最適合的人。純規則，不用 LLM，也不碰畫面。
-import { LAY, MACH, floors, navOf, wallTop } from './layout.js';
+import { LAY, MACH, WATCHH, floors, navOf, wallTop } from './layout.js';
 import * as X from './game.js';
 import { rescues, rescue, letGo } from './medic.js';
 const { G, S, hooks } = X, { hypot, atan2, PI, min, max, abs, sin, cos, random } = Math;
@@ -53,15 +53,21 @@ function dispatch() {
   const L = jobs().sort((a, b) => b.u - a.u), by = Object.fromEntries(L.map(j => [j.id, j]));
   for (const m of S.men) if (m.job) { const j = by[m.job.id]; if (j) Object.assign(m.job, j); else done(m); }
   for (const j of L) for (let c = S.men.filter(m => m.job && m.job.id === j.id).length; c < j.n; c++) {
-    let b = null, bs = 0; for (const m of S.men) { if (m.post[0] === 'T' && LAY.stage < 3 || m.med && !(j.k === 'fight' && far(m, j) < 9)) continue; if (m.job && (m.job.id === j.id || m.job.u + (far(m, j) < 6 ? 0 : 25) >= j.u)) continue; const s = j.u + (SKILL[m.kind] || SKILL.archer)[j.k] - far(m, j) * 1.7; if (s > bs) { bs = s; b = m; } } if (!b) break;
+    let b = null, bs = 0; for (const m of S.men) { if (X.perch(m) || m.med && !(j.k === 'fight' && far(m, j) < 9)) continue; if (m.job && (m.job.id === j.id || m.job.u + (far(m, j) < 6 ? 0 : 25) >= j.u)) continue; const s = j.u + (SKILL[m.kind] || SKILL.archer)[j.k] - far(m, j) * 1.7; if (s > bs) { bs = s; b = m; } } if (!b) break;
     letGo(b); if (!b.job) Object.assign(b, { st: 'look', tm: .3, target: null, draw: 0, raise: 0, reach: 0, wind: 0, crouch: 0 }); b.job = { ...j }; b.away = 1; b.way = null; b.wait = 0; if (j.k !== 'fight' || c === 0) hooks.bark(b, j.shout || SHOUT[j.k]);
   }
 }
 const done = m => { letGo(m); m.job = null; m.way = null; m.act = m.kind === 'sword' ? 'melee' : 'bow'; m.swing = 0; };
 export const helper = id => { const m = S.men.find(m => m.job && m.job.id === id); return m ? m.name : null; };
 
+/** 弓弩手在現在的位置沒得射（人在內院，或箭會撞到自己的城牆），就近換到空的前緣。 */
+function seek() {
+  if (!G.foes.some(f => alive(f) && f.zone === 'field' && f.z < 50)) return; let free = null;
+  for (const m of S.men) { if (m.kind === 'sword' || m.job || m.away || X.perch(m) || !(m.zone === 'yard' ? m.idle > 2 : m.blind > 2)) continue; m.idle = m.blind = 0;
+    free ||= X.openPosts(false).filter(p => LAY.stage > 2 || p.y !== WATCHH); let b = null, d = 60; for (const p of free) { if (S.men.some(o => o.spot && hypot(o.spot.x - p.x, o.spot.z - p.z) < .8)) continue; const q = far(m, p); if (q < d) { d = q; b = p; } } if (b) { m.spot = b; m.away = 1; m.way = null; Object.assign(m, { st: 'look', tm: .3, target: null, draw: 0, raise: 0 }); hooks.bark(m, '我換個位置射！'); } }
+}
 /** 每一格時間先呼叫一次，分派工作。 */
-export function plan(dt) { if (G.day) return; G.planT = (G.planT || 0) - dt; if (G.planT < 0) { G.planT = .35; dispatch(); } }
+export function plan(dt) { if (G.day) return; G.planT = (G.planT || 0) - dt; if (G.planT < 0) { G.planT = .35; dispatch(); seek(); } }
 /** 讓 m 做事。回傳 false 代表沒有工作而且人在崗位上，照原本的守軍規則行動。 */
 export function work(m, dt) {
   if (G.day) { if (m.job || m.away) { done(m); m.away = 0; } return false; } if (!m.job && !m.away) return false;
@@ -69,7 +75,7 @@ export function work(m, dt) {
   if (m.job && m.job.k === 'med') { const f = rescue(m, m.job, dt, travel, stride, turn); if (f === true) done(m); else if (f) { const z = f.zone === 'stairs' ? 'yard' : f.zone; done(m); m.job = { id: 'fight' + z, k: 'fight', x: f.x, y: z === 'yard' ? 0 : wallTop(), z: f.zone === 'stairs' ? min(f.z, -6 - LAY.run) : f.z, u: 95, n: 1, zone: z, f }; } if (!m.job || m.job.k === 'med') return true; }
   let f = null, fd = sword ? 1.9 : 1.4; for (const q of G.foes) if (alive(q) && !q.team && abs(q.y - m.y) < 1.2) { const d = hypot(q.x - m.x, q.z - m.z); if (d < fd) { fd = d; f = q; } } // 有人擋路先打
   if (f && f.zone !== 'climb' && f.zone !== 'field') { m.mv = 0; m.act = 'melee'; m.guard = sword ? .9 : 0; m.yaw = turn(m.yaw, atan2(f.x - m.x, f.z - m.z), dt * 9); if (m.cd < 0) { m.cd = 1; m.swing = .01; hooks.sfx('sword'); hooks.fx('blood', f.x, f.y + 1.6, f.z); X.hurtFoe(f, (sword ? 21 : 9) * (f.armor ? .6 : 1), m); } return true; }
-  const j = m.job; if (!j) { const p = X.postOf(m), y = p.side ? wallTop() : p.y; if (travel(m, { x: p.x, y, z: p.z }, dt)) { m.away = 0; m.y = y; m.zone = p.yard ? 'yard' : p.side || 'top'; } return true; }
+  const j = m.job; if (!j) { const p = X.postOf(m); if (travel(m, p, dt)) { m.away = 0; m.y = p.y; m.zone = p.zone; } return true; }
   if (!travel(m, j, dt, j.k === 'fight' ? 1.2 : j.k === 'push' ? .5 : .15)) return true;
   if (j.k !== 'fight') m.yaw = turn(m.yaw, 0, dt * 9);
   if (j.k === 'push') { if (j.l.up < 1) return true; m.act = 'push'; j.l.push += dt * .3 * X.heft(j.l); if (j.l.push >= 1 && !j.l.gone) { j.l.gone = 1; j.l.pusher = m; hooks.sfx('wood'); hooks.say(m, '推倒雲梯！', 'hot'); G.crewDid.push = (G.crewDid.push || 0) + 1; done(m); } }

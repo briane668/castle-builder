@@ -14,10 +14,12 @@ export function wound(m) { m.wound = { t: BLEED, by: null, bed: -1, lay: 0, tend
 // ---- 誰去救 ----
 /** 走得到、離傷兵肩膀最近的地方。 */
 function spot(p) {
-  if (p.post[0] === 'T' && LAY.stage < 3 && p.y > wallTop() + 2) return { x: Math.sign(p.x) * 22.2, y: wallTop(), z: -4.4 }; // 瞭望台上的人，從牆上伸手拉下來
+  if (p.at.g[0] === 'k' && LAY.stage < 3 && p.y > wallTop() + 2) return { x: Math.sign(p.x) * 22.2, y: wallTop(), z: -4.4 }; // 瞭望台上的人，從牆上伸手拉下來
   const x = p.j[3], z = p.j[5], y = p.y, ramp = floors(x, z).some(f => abs(f[0] - y) < .8 && f[2].includes('>'));
   for (let r = 0; r < (ramp ? 7.5 : 2.6); r += .5) for (let i = 0; i < (r ? 10 : 1); i++) { const a = i * PI / 5, X = x + cos(a) * r, Z = z + sin(a) * r; for (const f of floors(X, Z)) if (!f[2].includes('>') && abs(f[0] - y) < .7 + (ramp ? r * 1.05 : 0)) return { x: X, y: f[0], z: Z }; } return null;
 }
+/** 再往前半步還有沒有地方踩。沒有就站在原地伸手。 */
+const firm = (m, x, z) => { const d = hypot(x - m.x, z - m.z) || 1; return floors(m.x + (x - m.x) / d * .4, m.z + (z - m.z) / d * .4).some(f => abs(f[0] - m.y) < .8); };
 export function rescues(add) {
   let n = max(1, S.men.length / 3 | 0); for (const p of G.bodies) { const w = p.wound; if (!w || w.done || !p.j || n <= 0) continue;
     if (!w.by && !w.lay && (!p.rag || p.rag.t < .8 || near(p, p.y, 6))) continue; // 旁邊有敵人就先不救
@@ -32,7 +34,7 @@ export function rescue(m, j, dt, travel, stride, turn) {
   const f = near(m, m.y, 5); if (f) { if (m.med) hooks.bark(m, '先擋住他們！'); letGo(m); return f; }
   if (!w.lay) {
     if (m.med !== p) {
-      if (hypot(p.j[3] - m.x, p.j[5] - m.z) > 1 || abs(p.y - m.y) > 1) { if (hypot(p.j[3] - m.x, p.j[5] - m.z) < 3.2) m.wait += dt; if (m.wait < 2.5 && (!travel(m, j, dt, .5) || floors(p.j[3], p.j[5]).length && !stride(m, p.j[3], p.j[5], 2.5, dt) && hypot(p.j[3] - m.x, p.j[5] - m.z) > .7)) return false; } // 隔著樓梯口繞不過去，就伸手把人拉過來
+      if (hypot(p.j[3] - m.x, p.j[5] - m.z) > 1 || abs(p.y - m.y) > 1) { if (hypot(p.j[3] - m.x, p.j[5] - m.z) < 3.2) m.wait += dt; if (m.wait < 2.5 && (!travel(m, j, dt, .5) || firm(m, p.j[3], p.j[5]) && !stride(m, p.j[3], p.j[5], 2.5, dt) && hypot(p.j[3] - m.x, p.j[5] - m.z) > .7)) return false; } // 隔著樓梯口繞不過去，就伸手把人拉過來
       m.med = p; w.by = m; w.bed = freeBed(); m.way = null; m.back = m.yaw; hooks.bark(m, '撐住，我拖你回去！');
     }
     const [x, z] = bedAt(w.bed), end = travel(m, { x, y: 0, z: z - 1.45 }, dt, .3, 2.1), dx = p.j[0] - m.x, dz = p.j[2] - m.z; // 面向傷兵，倒退著拖
@@ -62,9 +64,9 @@ export function ward() {
 }
 export function restWard(dt) { for (const a of G.ward) { a.t += dt; pose(a); } }
 /** 天亮：休養夠的人歸隊，這一波還活著的傷兵住進帳篷。 */
-export function dayBreak() { for (const h of S.hurt) h.n--; const back = rejoin(); const hurt = G.bodies.filter(b => b.wound); for (const m of hurt) S.hurt.push({ post: m.post, kind: m.kind, name: m.name, kills: m.kills, shots: m.shots, hits: m.hits, seed: m.seed, n: REST }); return { back, hurt: hurt.map(m => m.name) }; }
+export function dayBreak() { for (const h of S.hurt) h.n--; const back = rejoin(); const hurt = G.bodies.filter(b => b.wound); for (const m of hurt) S.hurt.push({ at: m.at, kind: m.kind, name: m.name, kills: m.kills, shots: m.shots, hits: m.hits, seed: m.seed, n: REST }); return { back, hurt: hurt.map(m => m.name) }; }
 let make, open; export const setup = (a, b) => { make = a; open = b; };
-/** 傷好的人回原本的站位；被人頂了就找同類的空位，沒有就先留在帳篷。 */
+/** 傷好的人回原本的位置；有人站了就在旁邊找空位。 */
 export function rejoin() {
-  const back = []; S.hurt = S.hurt.filter(h => { if (h.n > 0) return true; const id = open(h); if (!id) return true; const { n, ...d } = h; S.men.push(make(h.kind, id, { ...d, post: id })); back.push(h.name); return false; }); return back;
+  const back = []; S.hurt = S.hurt.filter(h => { if (h.n > 0) return true; const at = open(h), { n, ...d } = h; S.men.push(make(h.kind, at, { ...d, at })); back.push(h.name); return false; }); return back;
 }

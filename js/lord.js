@@ -1,9 +1,9 @@
 // 城主：戰鬥時主角在城裡走動，一顆動作鍵依位置決定做什麼。不碰畫面，能在 Node 直接跑。
-import { MACH, floors, wallTop } from './layout.js';
+import { LAY, MACH, floors, wallTop } from './layout.js';
 import { pose } from './pose.js';
 import * as X from './game.js';
 import { splitShield } from './react.js';
-import { operate, crewStart, helper } from './crew.js';
+import { operate, crewStart, helper, travel, nearNode, route, regOf, N } from './crew.js';
 export { MACH, floors };
 const { G, S, hooks } = X, { min, max, abs, hypot, atan2, PI, sin, cos } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const turn = (a, b, k) => { let d = (b - a) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return a + clamp(d, -k, k); };
@@ -57,9 +57,32 @@ function strikeFoes(h) { // 一劍掃過面前的人；連續第三劍會把人�
   }
   if (n) { G.slow = big ? .14 : .05; G.shakeHit = big ? .25 : .1; }
 }
-function aimAt(h) { // 自動挑最近、而且城牆沒有擋住的敵人
-  const L = G.foes.filter(f => alive(f) && f.z > .6 && f.z < 48).map(f => [hypot(f.x - h.x, f.z - h.z) - (f.team ? 5 : 0) - (f.kind === 'bow' ? 4 : 0), f]).sort((a, b) => a[0] - b[0]).slice(0, 7);
+function aimAt(h, want) { // 自動挑最近、而且城牆沒有擋住的敵人；want 是玩家點的那個，射得到就先射他
+  const L = [...(want && alive(want) && want.z < 48 ? [[-99, want]] : []), ...G.foes.filter(f => alive(f) && f.z > .6 && f.z < 48).map(f => [hypot(f.x - h.x, f.z - h.z) - (f.team ? 5 : 0) - (f.kind === 'bow' ? 4 : 0), f])].sort((a, b) => a[0] - b[0]).slice(0, 7);
   for (const [, f] of L) for (const part of f.armor || f.shield ? ['head', 'leg'] : ['torso', 'head']) { const a = X.heroAim({ f, part }, 1), s = X.foresee(a); if (s.k === 'foe' && s.part !== 'shield') return { f, part }; } return null;
+}
+
+// ---- 點擊命令：走過去，到了自己動手。鍵盤或動作鍵一按就取消 ----
+/** o.k：go 走到 p；foe 對付 f；ladder 推倒 l；mach 操作機械 id。 */
+export function order(o) { G.order = G.day || G.over ? null : o; G.hero.way = G.hero.goal = null; }
+/** 點危急標記：直接去處理那件事。 */
+export function answer(id) {
+  const k = id[0]; if (k === 's') return order({ k: 'mach', id: 'stone' }); if (k === 'd') return order({ k: 'mach', id: 'door' });
+  if (k === 'l') { const x = +id.slice(1), l = G.ladders.find(l => !l.gone && l.x === x); return order(l ? { k: 'ladder', l } : { k: 'go', p: { x, y: wallTop(), z: -4.55 } }); }
+  const z = k === 'y' ? 'yard' : id[1], f = G.foes.filter(f => alive(f) && f.zone === z).sort((a, b) => dist(G.hero, a) - dist(G.hero, b))[0]; if (f) order({ k: 'foe', f });
+}
+const canShoot = h => h.zone !== 'yard' && h.zone !== 'stairs';
+function perchFor(h) { let b = null, d = 1e9; const at = nearNode(h.x, h.gy ?? h.y, h.z, regOf({ x: h.x, y: h.gy ?? h.y, z: h.z }).split('>')[0]); for (const k of ['roof', 'gL', 'gR']) { const q = route(at, k).d; if (q < d) { d = q; b = N[k]; } } return { x: b[0], y: b[1], z: b[2] }; }
+/** 把命令變成這一格的動作：to 要走去哪，press 要不要出手，hit 是單次按下。 */
+function follow(h, o) {
+  if (o.k === 'go') return { to: o.p, r: .15, end: 1 };
+  const block = near(h, 2.3); if (block && block.zone !== 'field' && block.zone !== 'climb') return { press: 1 }; // 路上有人擋著先打
+  if (o.k === 'ladder') { if (o.l.gone) return { done: 1 }; const p = { x: o.l.x, y: wallTop(), z: -4.55 }; return at(h, { ...p, r: .9 }) ? { press: o.l.up >= 1 } : { to: p, r: .3 }; }
+  if (o.k === 'mach') { const m = MACH[o.id]; if (!m) return { done: 1 }; if (!at(h, { ...m, r: m.r * .6 })) return { to: m, r: .4 }; const k = can(h).k, own = { stone: 'stone', winch: 'winch', door: 'door' }[o.id] || 'eng'; if (k !== own) return o.id === 'stone' && G.murderCd > 0 ? {} : k === 'sword' && block ? { press: 1 } : { done: 1 }; return own === 'winch' ? { hit: 1, press: 1, done: 1 } : { hit: 1, press: 1 }; }
+  let f = o.f; if (!alive(f) && !canShoot(h)) f = o.f = G.foes.filter(q => alive(q) && (q.zone === 'yard' || q.zone === 'stairs')).sort((a, b) => dist(h, a) - dist(h, b))[0] || f;
+  if (alive(f)) { if (f.zone === 'climb') { const l = G.ladders.find(l => !l.gone && abs(l.x - f.x) < 1.6); if (l) { o.k = 'ladder'; o.l = l; return {}; } }
+    else if (f.zone !== 'field') return dist(h, f) < 2.2 ? { press: 1 } : { to: { x: f.x, y: f.zone === 'yard' || f.zone === 'stairs' ? 0 : f.y, z: f.zone === 'stairs' ? min(f.z, -5.8 - LAY.run) : min(f.z, f.zone === 'yard' ? f.z : -4.4) }, r: .6 }; }
+  return canShoot(h) ? { press: 1 } : { to: perchFor(h), r: .5 }; // 目標倒下後，繼續射附近的人
 }
 
 export function step(h, dt) {
@@ -67,7 +90,8 @@ export function step(h, dt) {
   if (!h.lord) Object.assign(h, { lord: 1, mv: 0, phase: 0, swing: 0, zone: 'top', yaw: 0 });
   h.t += dt; h.stag = max(0, (h.stag || 0) - dt); h.cool = max(0, h.cool - dt); h.reach = h.cool > 0 ? clamp(sin(h.cool / .42 * PI) * 1.2, 0, 1) : 0;
   if (h.down > 0) { h.down -= dt; h.fall = min(1, (h.fall || 0) + dt * 3); h.mv = 0; h.draw = 0; h.shoot = null; if (h.down <= 0) { h.fall = 0; h.hp = 70; } inp.hit = false; return void pose(h); }
-  h.hp = min(100, h.hp + dt * 3); const c = h.can = can(h), press = inp.act || inp.hit, inl = min(1, hypot(inp.x, inp.z)); let busy = null, sp = 5.6;
+  h.hp = min(100, h.hp + dt * 3); if (hypot(inp.x, inp.z) > .1 || inp.act || inp.hit) G.order = null; const od = G.order, au = od ? follow(h, od) : {}; if (au.done) G.order = null;
+  const c = h.can = can(h), press = inp.act || inp.hit || au.press, hit = inp.hit || au.hit, inl = min(1, hypot(inp.x, inp.z)); let busy = null, sp = 5.6;
 
   // 動作
   if (h.swing) { const w = h.swing; h.swing += dt * 2.5; if (w < .32 && h.swing >= .32) strikeFoes(h); if (h.swing > 1) h.swing = 0; sp *= .45; }
@@ -77,9 +101,9 @@ export function step(h, dt) {
     else if (c.k === 'push') { busy = 'push'; h.yaw = turn(h.yaw, 0, dt * 14); if (!inl) h.x += (c.l.x - h.x) * min(1, dt * 6); c.l.push += dt * .95 * X.heft(c.l); if (c.l.push >= 1) { c.l.gone = 1; c.l.pusher = h; hooks.sfx('wood'); hooks.say(h, '推倒雲梯！', 'hot'); G.shakeHit = .25; h.ladders = (h.ladders || 0) + 1; inp.hit = false; } }
     else if (c.k === 'door') { busy = 'door'; const q = min(dt * 20, G.wood, X.maxDoor() - G.doorHp); G.doorHp += q; G.wood -= q; h.yaw = turn(h.yaw, 0, dt * 14); h.knock = (h.knock || 0) - dt; if (h.knock < 0) { h.knock = .42; hooks.sfx('build'); } }
     else if (c.k === 'eng') { busy = 'eng'; h.yaw = turn(h.yaw, c.e.yaw, dt * 14); operate(c.e, h, dt, .5); }
-    else if (c.k === 'stone' && inp.hit) { X.dropStones(); h.yaw = 0; h.push = .5; inp.hit = false; G.murderCd = 9; }
-    else if (c.k === 'winch' && inp.hit) { X.togglePort(); h.yaw = 0; h.push = .5; inp.hit = false; }
-    else if (c.k === 'shoot' && h.cool <= 0) { const t = aimAt(h); if (t) h.shoot = { ...t, t: 0 }; inp.hit = false; }
+    else if (c.k === 'stone' && hit) { X.dropStones(); h.yaw = 0; h.push = .5; inp.hit = false; G.murderCd = 9; }
+    else if (c.k === 'winch' && hit) { X.togglePort(); h.yaw = 0; h.push = .5; inp.hit = false; }
+    else if (c.k === 'shoot' && h.cool <= 0) { const t = aimAt(h, od && od.k === 'foe' ? od.f : null); if (t) h.shoot = { ...t, t: 0 }; inp.hit = false; }
   }
   if (c.k !== 'push' && c.k !== 'door' && c.k !== 'eng' || !inp.act) inp.hit = inp.hit && (h.swing > 0 || !!h.shoot) && c.k !== 'shoot';
   if (h.shoot) {
@@ -93,7 +117,8 @@ export function step(h, dt) {
   if (v > .1) {
     const ux = inp.x / inl, uz = inp.z / inl, go = (dx, dz) => { const f = floorAt(h.x + dx, h.z + dz, h.gy ?? h.y); if (!f) return false; const g0 = h.gy ?? h.y; h.steep = 1 + abs(f[0] - g0) / (hypot(dx, dz) || 1) * .55; h.x += dx; h.z += dz; h.gy = f[0]; h.zone = f[1]; return true; }, dx = ux * v * dt, dz = uz * v * dt; const ok = go(dx, dz) || (abs(ux) > .2 && go(dx, 0)) || (abs(uz) > .2 && go(0, dz));
     if (!h.shoot && !h.swing) h.yaw = turn(h.yaw, atan2(ux, uz), dt * 13); h.mv = min(1, h.mv + dt * 8); if (ok) { h.phase += dt * v * 2.1; h.vx = ux * v; h.vz = uz * v; }
-  } else h.mv = max(0, h.mv - dt * 8);
+  } else if (au.to && sp > 0) { const x = h.x, z = h.z; h.y = h.gy ?? h.y; const end = travel(h, au.to, dt, au.r, sp); h.gy = h.y; h.vx = (h.x - x) / dt; h.vz = (h.z - z) / dt; if (end && au.end) G.order = null; h.lost = hypot(h.vx, h.vz) < .3 ? (h.lost || 0) + dt : 0; if (h.lost > 2) { G.order = null; h.lost = 0; } }
+  else h.mv = max(0, h.mv - dt * 8);
   const g = floorAt(h.x, h.z, h.gy ?? h.y); if (g) { h.gy = g[0]; h.zone = g[1]; } h.y += ((h.gy ?? h.y) - h.y) * min(1, dt * 18);
   const sw = h.swing; if (busy === 'door') h.swing = h.work; pose(h); h.swing = sw; h.drawSwing = busy === 'door' ? h.work : sw;
 }

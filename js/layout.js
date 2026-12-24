@@ -43,6 +43,8 @@ export function applyStage(n) {
   if (n > 2) for (const k in SLOTS) { const [x, y, z] = SLOTS[k].at; MACH[k] = { x, y, z: z - (k === 'EY' ? 2.6 : 2), r: 1.5 }; }
 }
 export const postY = p => p.side ? wallTop() : p.y;
+/** 站位屬於哪一片：top 城門和塔頂、wL／wR 城牆、kL／kR 瞭望台或角塔、yard 內院。 */
+export const groupOf = p => p.yard ? 'yard' : p.side ? 'w' + p.side : p.id[0] === 'T' ? 'k' + p.id[1] : 'top';
 
 // ---- 走得到的地方 ----
 // 每塊地面是 [高度, 區域 zone, 分區 reg]。zone 給戰鬥判定用，reg 相同代表可以直線走過去；reg 是「低>高」時代表斜坡，兩端是路點名稱。
@@ -67,6 +69,28 @@ export function floors(x, z) {
   const yz = st === 0 ? (a < 2.9 ? -6.1 : -6.4) : a < (st === 1 ? 6 : 11.7) ? -9.3 : a < 11.5 ? -7.4 : -6.4;
   if (a < 22.3 && z > -19 && z < yz && !box(BLOCK[min(st, 2)], x, z) && !(st > 0 && LAY.barr && box([[LAY.barrX, -11.3, 3.2, 2.6]], x, z)) && !(st > 2 && box([[-9.2, -13.8, 1.3, 1.9]], x, z)) && !(onStair && stairY(z) > .55)) o.push([0, 'yard', 'yard']);
   return o;
+}
+
+// ---- 守軍可以擺在哪裡 ----
+// 位置存成 { x, z, g }，g 是 groupOf 的那幾片。瞭望台走不上去，所以不在 floors() 裡，另外算。
+const KEEP = ['roof', 'tL', 'tR'];
+export function stands(x, z) {
+  const o = [], st = LAY.stage, s = x < 0 ? 'L' : 'R', a = abs(x);
+  for (const [y, , r] of floors(x, z)) { if (r.includes('>') || r[0] === 'k' && abs(a - LAY.wallOut) < 1.6 && abs(z + 4.1) < 1.8) continue; o.push([y, KEEP.includes(r) ? 'top' : r]); }
+  if (st < 3 && LAY.watch && LAY.watch[s] && abs(a - LAY.wallOut) < 1.15 && abs(z - LAY.wallZ - .2) < .75) o.push([WATCHH, 'k' + s]); return o;
+}
+const GAP = .8, clash = (x, z, g, list) => list.some(q => q.g === g && hypot(q.x - x, q.z - z) < GAP);
+export const standAt = p => stands(p.x, p.z).find(s => s[1] === p.g);
+let tileKey = '', tileList = [];
+/** 每一格站得了人的地方 [x, y, z, g]，擺人時畫出來，也用來找最近的空位。 */
+export function tiles() {
+  const k = [LAY.stage, LAY.barr, LAY.watch && LAY.watch.L, LAY.watch && LAY.watch.R].join(); if (k === tileKey) return tileList; tileKey = k; tileList = [];
+  for (let x = -26; x <= 26; x += .4) for (let z = -19; z < 0; z += .4) for (const [y, g] of stands(x, z)) tileList.push([x, y, z, g]); return tileList;
+}
+/** 把位置修正到同一片裡最近的空位。整片都滿了就退到內院。 */
+export function fit(p, list) {
+  if (standAt(p) && !clash(p.x, p.z, p.g, list)) return { x: p.x, z: p.z, g: p.g };
+  for (const g of [p.g, 'yard']) { let b = null, d = 1e9; for (const [x, , z, t] of tiles()) if (t === g) { const q = hypot(x - p.x, z - p.z); if (q < d && !clash(x, z, g, list)) { d = q; b = { x, z, g }; } } if (b) return b; } return { x: 0, z: -11, g: 'yard' };
 }
 /** 路點網：[名稱, x, y, z, 分區]，左右對稱的寫一次。 */
 export function navOf() {
