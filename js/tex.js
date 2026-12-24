@@ -1,4 +1,4 @@
-// 程式產生的材質：石磚、木板、地面、瓦片、水面。不使用任何圖片檔。
+// 程式產生的材質：石磚、木板、地面、瓦片。不使用任何圖片檔。
 import * as T from '../lib/three.module.min.js';
 
 export const rand = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -80,23 +80,5 @@ export function materials() {
     canvas: new T.MeshStandardMaterial({ color: 0xcfc2a2, roughness: 1, side: T.DoubleSide, flatShading: true }),
     straw: new T.MeshStandardMaterial({ color: 0xb99b52, roughness: 1 }),
     glow: new T.MeshBasicMaterial({ color: 0xffb347 }),
-    water: water(),
   };
-}
-
-function water() {
-  const m = new T.MeshStandardMaterial({ color: 0x3f7a78, roughness: .18, metalness: .1, transparent: true, opacity: .86 });
-  m.userData.t = { value: 0 };
-  m.onBeforeCompile = s => {
-    s.uniforms.uT = m.userData.t;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vWP;uniform float uT;float h2(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5);}
-float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y);}
-float wv(vec2 p){return n2(p*.9+uT*.25)+.5*n2(p*2.1-uT*.4)+.25*n2(p*4.7+uT*.6);}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-float w0=wv(vWP.xz);diffuseColor.rgb*=.72+.38*w0;diffuseColor.rgb+=smoothstep(1.22,1.42,w0)*.16;`)
-      .replace('#include <normal_fragment_maps>', `vec2 e=vec2(.12,0.);vec3 wn=normalize(vec3(w0-wv(vWP.xz+e.xy),.55,w0-wv(vWP.xz+e.yx)));normal=normalize((viewMatrix*vec4(wn,0.)).xyz);`);
-  };
-  return m;
 }

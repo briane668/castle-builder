@@ -1,7 +1,7 @@
 // 城堡尺寸與站位。模型、遊戲規則都從這裡取數字。
 export const LAY = {
   gate: { tx: 6.9, tz: -3.6, r: 4.6, back: -8.6, roof: 9.4 }, wallZ: -4, wallIn: 11, wallOut: 23.5, cr: 3.7, back: -32,
-  portZ: -.75, doorZ: -7.2, bridge: { pier: 5.7, end: 11.2 }, stairX: 12.6, hall: { x: 0, z: -25.5 }, flag: { x: 3.6, z: -15.5 }, bankZ: 11.4, moatIn: 1.6, ladderFoot: -.7, spawnZ: 66,
+  portZ: -.75, doorZ: -7.2, stairX: 12.6, hall: { x: 0, z: -25.5 }, flag: { x: 3.6, z: -15.5 }, ladderFoot: -.7, spawnZ: 66,
 };
 export const WALLH = [3.4, 6.2], TOWERH = 11, CORNERH = 9, WATCHH = 6.8;
 export const wallTop = () => WALLH[LAY.stage >= 3 ? 1 : 0];
@@ -38,8 +38,8 @@ export function applyStage(n) {
   Object.assign(HERO, [{ x: 0, y: 4.4, z: -4.5 }, { x: 0, y: 8, z: -2.8 }, { x: 0, y: 9.4, z: -2 }][i]); for (const p of posts) { if (p.at && p.at[i]) Object.assign(p, p.at[i]); if (p.side) p.x = n > 2 ? clamp(p.x0, -19.2, 19.2) : p.x0; if (p.id[0] === 'T') { const q = p.x0 - Math.sign(p.x0) * LAY.wallOut; Object.assign(p, n > 2 ? { x: p.x0 + q * 1.3, y: CORNERH, z: -1.9 } : { x: p.x0, y: WATCHH, z: LAY.wallZ + .55 }); } }
   LAY.run = round(W / .42) * .42; LAY.barrX = n > 2 ? -17 : -15.5; // 上牆樓梯的長度、兵舍位置
   for (const k in MACH) delete MACH[k]; MACH.door = { x: 0, y: 0, z: LAY.doorZ - 2.4, r: 2.2 };
-  if (n === 1) Object.assign(MACH, { stone: { x: 0, y: 8, z: -5.2, r: 1.9 }, winch: { x: -10.9, y: W, z: -4.7, r: 1.3 }, crank: { x: 10.9, y: W, z: -4.7, r: 1.3 } });
-  if (n > 1) Object.assign(MACH, { stone: { x: 0, y: 9.4, z: -6.9, r: 1.6 }, winch: { x: -G.tx, y: TOWERH, z: -6, r: 1.4 }, crank: { x: G.tx, y: TOWERH, z: -6, r: 1.4 } });
+  if (n === 1) Object.assign(MACH, { stone: { x: 0, y: 8, z: -5.2, r: 1.9 }, winch: { x: -10.9, y: W, z: -4.7, r: 1.3 } });
+  if (n > 1) Object.assign(MACH, { stone: { x: 0, y: 9.4, z: -6.9, r: 1.6 }, winch: { x: -G.tx, y: TOWERH, z: -6, r: 1.4 } });
   if (n > 2) for (const k in SLOTS) { const [x, y, z] = SLOTS[k].at; MACH[k] = { x, y, z: z - (k === 'EY' ? 2.6 : 2), r: 1.5 }; }
 }
 export const postY = p => p.side ? wallTop() : p.y;

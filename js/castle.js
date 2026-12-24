@@ -252,21 +252,15 @@ export function buildTrestle(mats, x) {
   const st = LAY.stage > 2; for (let i = 0; i < 6; i++) B.box(st ? 'fresh' : 'pale', x - 1.1 + (i % 3) * .4, y + (i > 2 ? .24 : 0), z1 - .3, st ? .34 : .16, .22, st ? .3 : .9); const g = B.build(mats); g.y = y; g.z = (z0 + z1) / 2; return g;
 }
 
-/** 會動的城門零件：吊橋、鐵閘門、門板、城旗。 */
+/** 會動的城門零件：鐵閘門、門板、城旗。 */
 export function buildGate(mats, up) {
-  const pk = up.port ? 'iron' : 'dark', dh = up.stage ? 4.1 : 4, g = new T.Group(), part = (f, x = 0, y = 0, z = 0) => { const B = new Batch(); f(B); const o = B.build(mats); o.position.set(x, y, z); g.add(o); return o; }, D = LAY.bridge;
-  part(B => { // 固定的木棧橋與石墩
-    const z0 = D.pier, z1 = D.end, l = z1 - z0; B.box('wood', 0, -.12, (z0 + z1) / 2, 4, .2, l); B.box('stone', 0, -3, z0 + .5, 4.4, 2.9, 1.1);
-    for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) { const z = z0 + .3 + i * (l - .4) / 3; B.beam('log', V(s * 1.95, -3, z), V(s * 1.95, 1.25, z), .11, 6); } B.beam('log', V(s * 1.95, 1.2, z0 + .2), V(s * 1.95, 1.2, z1), .09, 6); B.beam('log', V(s * 1.95, .65, z0 + .2), V(s * 1.95, .65, z1), .07, 6); }
-  });
-  const bridge = part(B => { const l = D.pier - .6; for (let i = 0; i < 9; i++) B.box('wood', 0, -.1, .3 + i * l / 9, 3.6, .16, l / 9 - .05); for (const x of [-1.5, 1.5]) B.box('dark', x, .06, l / 2, .24, .1, l); for (const z of [1, 3, 4.6]) B.box('iron', 0, .07, z, 3.6, .04, .16); }, 0, 0, .62);
-  const chain = [0, 1].map(() => { const m = new T.Mesh(new T.CylinderGeometry(.06, .06, 1, 5), mats.iron); m.castShadow = true; g.add(m); return m; });
+  const pk = up.port ? 'iron' : 'dark', dh = up.stage ? 4.1 : 4, g = new T.Group(), part = (f, x = 0, y = 0, z = 0) => { const B = new Batch(); f(B); const o = B.build(mats); o.position.set(x, y, z); g.add(o); return o; };
   const port = part(B => { for (let x = -1.8; x <= 1.81; x += .45) { B.box(pk, x, .25, 0, .16, 4.4, .16); B.cyl('iron', x, 0, 0, .01, .1, .3, 5); } for (let y = .7; y < 4.6; y += .62) B.box(pk, 0, y, .02, 3.9, .15, .13); for (let x = -1.8; x <= 1.81; x += .45) for (let y = .7; y < 4.6; y += .62) B.box('iron', x, y + .03, .1, .08, .08, .06); }, 0, 0, LAY.portZ);
   const doors = [-1, 1].map(s => { const d = new T.Group(); d.position.set(s * 1.95, 0, LAY.doorZ); g.add(d); return d; });
   const setDoor = (lv, boards) => doors.forEach((d, i) => { d.children.slice().forEach(m => { d.remove(m); m.geometry.dispose(); }); const B = new Batch(); doorLeaf(B, i ? 1 : -1, up, dh, lv, boards); d.add(...B.build(mats).children); }); setDoor(0, 0);
   const F = LAY.flag; part(B => { B.cyl('rubble', F.x, 0, F.z, 1.5, 1.2, .6, 10); B.beam('log', V(F.x, .4, F.z), V(F.x, 10, F.z), .12); });
   const fg = new T.PlaneGeometry(3.4, 2, 12, 4); fg.translate(1.7, 0, 0); const flag = new T.Mesh(fg, mats.cloth); flag.position.set(F.x, 8.9, F.z); flag.castShadow = true; g.add(flag);
-  return { g, bridge, chain, port, doors, flag, setDoor };
+  return { g, port, doors, flag, setDoor };
 }
 /** 一扇門板。lv 是破損 0～4：裂痕、斷板、破洞；boards 是釘上去的補丁。 */
 function doorLeaf(B, s, up, dh, lv, boards) {
@@ -278,8 +272,6 @@ function doorLeaf(B, s, up, dh, lv, boards) {
   for (let i = 0; i < boards; i++) if (i % 2 === (s > 0 ? 0 : 1)) { const y = [1.5, 1.8, .7, 2.8, 2.5][i], r = [.2, -.25, -.1, .3, .12][i]; for (const f of [.17, -.15]) { B.box('pale', -s * .95, y, f, 1.75, .26, .07, 0, 0, r); for (const k of [-.7, .7]) B.box('iron', -s * .95 + k, y + .1 + k * r, f + Math.sign(f) * .04, .07, .07, .03); } }
 }
 export function updateGate(P, S, t) {
-  const a = S.bridge * Math.PI / 2 * .96; P.bridge.rotation.x = -a; for (const c of P.chain) c.visible = LAY.stage > 0;  const l = LAY.bridge.pier - 1;
-  P.chain.forEach((m, i) => { const x = (i ? 1 : -1) * 1.6, p = V(x, Math.sin(a) * l + .1, .62 + Math.cos(a) * l), q = V(x, 5.4, .5); m.position.copy(p).add(q).multiplyScalar(.5); const d = q.sub(p); m.scale.y = d.length(); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); });
   P.port.visible = LAY.stage > 0 && S.portHp > 0; P.port.position.y = (1 - S.port) * 4.1;
   P.doors.forEach((d, i) => { d.rotation.y = S.day ? (i ? 1 : -1) * 1.75 : S.shake > 0 ? Math.sin(t * 60) * .02 : 0; d.rotation.x = S.doorHp <= 0 ? -Math.PI / 2 * .97 : 0; if (S.doorHp <= 0) d.rotation.y = 0; });
   const p = P.flag.geometry.attributes.position, k = Math.max(0, S.flag / 100); for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, Math.sin(x * 2.4 - t * 5) * .16 * x); } p.needsUpdate = true; P.flag.position.y = 2 + 6.9 * k;
@@ -288,24 +280,24 @@ export function updateGate(P, S, t) {
 // ---- 地形 ----
 const sd = (x, z) => { const cx = Math.abs(x) - 22.5, cz = Math.abs(z + 17) - 12.5; return Math.hypot(Math.max(cx, 0), Math.max(cz, 0)) + Math.min(Math.max(cx, cz), 0) - 5; };
 export function ground(x, z) {
-  const d = sd(x, z); let h = -2.9 * smooth(1.3, 3, d) * (1 - smooth(7.6, 9.6, d));
+  const d = sd(x, z); let h = 0;
   const far = smooth(34, 90, Math.max(Math.abs(x) * 1.05, z < 0 ? -z - 8 : z - 42)); h += far * (noise(x * .028 + 5, z * .028 + 9) * 15 - 4.5) + smooth(11, 26, d) * (noise(x * .16, z * .16) - .5) * .5; return h;
 }
 export function buildTerrain(mats) {
   const G = new T.Group(), n = 230, geo = new T.PlaneGeometry(2, 2, n, n), p = geo.attributes.position, uv = geo.attributes.uv, col = new Float32Array(p.count * 3), c = new T.Color(), m = v => Math.sign(v) * (Math.abs(v) * 78 + Math.abs(v) ** 5 * 130);
   for (let i = 0; i < p.count; i++) {
     const x = m(p.getX(i)), z = m(p.getY(i)) + 6, y = ground(x, z), d = sd(x, z), a = noise(x * .11, z * .11), b = noise(x * .5 + 7, z * .5); p.setXYZ(i, x, y, z); uv.setXY(i, x, z);
-    const road = 1 - smooth(1.9, 3.8, Math.abs(x - Math.sin(Math.max(0, z - 20) * .06) * 2.4) + (b - .5) * 1.6), yard = 1 - smooth(-2, 1.4, d + b * 1.2), bank = smooth(1, 2.6, d) * (1 - smooth(8.4, 10.8, d + a * 1.4));
-    c.setRGB(.2 + a * .13, .29 + a * .1, .085 + b * .04); const mud = new T.Color(.33 + b * .07, .25 + b * .05, .15); if (z > 8) c.lerp(mud, road * .9); c.lerp(new T.Color(.37 + b * .08, .31 + b * .06, .21), yard); c.lerp(new T.Color(.19, .17, .1), bank); col.set([c.r, c.g, c.b], i * 3);
+    const road = 1 - smooth(1.9, 3.8, Math.abs(x - Math.sin(Math.max(0, z - 20) * .06) * 2.4) + (b - .5) * 1.6), yard = 1 - smooth(-2, 1.4, d + b * 1.2), worn = (1 - smooth(1, 7, d + a * 3)) * .75; // 牆腳被踩禿的泥地
+    c.setRGB(.2 + a * .13, .29 + a * .1, .085 + b * .04); const mud = new T.Color(.33 + b * .07, .25 + b * .05, .15); c.lerp(mud, worn); if (z > -2) c.lerp(mud, road * .9); c.lerp(new T.Color(.37 + b * .08, .31 + b * .06, .21), yard); col.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new T.BufferAttribute(col, 3)); const ix = geo.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; } geo.computeVertexNormals();
   const mesh = new T.Mesh(geo, mats.ground); mesh.receiveShadow = true; G.add(mesh);
   const R = rand(5), M = new T.Matrix4(), Q = new T.Quaternion(), inst = (g, mat, list, sh = true) => { const I = new T.InstancedMesh(g, mat, list.length); list.forEach((o, i) => { I.setMatrixAt(i, M.compose(V(o.x, o.y, o.z), Q.setFromEuler(new T.Euler(0, o.r, 0)), V(o.s, o.s * (o.h || 1), o.s))); if (o.c) I.setColorAt(i, o.c); }); I.castShadow = sh; I.receiveShadow = true; G.add(I); return I; };
   // 草叢、石頭
   const bl = [];  for (let k = 0; k < 6; k++) { const a = k * 1.05, r = .16, x = Math.cos(a) * r, z = Math.sin(a) * r, w = .05; { const A = [x - w * Math.sin(a), 0, z + w * Math.cos(a)], B = [x + w * Math.sin(a), 0, z - w * Math.cos(a)], T3 = [x * 2.6, .42 + (k % 3) * .1, z * 2.6]; bl.push(...A, ...B, ...T3, ...B, ...A, ...T3); } }
-  const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(bl, 3)); gg.setAttribute('normal', new T.Float32BufferAttribute(bl.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); const tufts = []; while (tufts.length < 2600) { const x = (R() - .5) * 120, z = R() * 110 - 48; if (sd(x, z) < 9.4 || Math.abs(x) < 3.6 || noise(x * .13, z * .13) < .38) continue; tufts.push({ x, y: ground(x, z), z, r: R() * 6, s: .7 + R() * .9, c: new T.Color(.27 + R() * .14, .36 + R() * .12, .1) }); }
+  const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(bl, 3)); gg.setAttribute('normal', new T.Float32BufferAttribute(bl.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); const tufts = []; while (tufts.length < 2600) { const x = (R() - .5) * 120, z = R() * 110 - 48; if (sd(x, z) < 1.5 + noise(x * .3, z * .3) * 4 || Math.abs(x) < 3.6 || noise(x * .13, z * .13) < .38) continue; tufts.push({ x, y: ground(x, z), z, r: R() * 6, s: .7 + R() * .9, c: new T.Color(.27 + R() * .14, .36 + R() * .12, .1) }); }
   inst(gg, new T.MeshLambertMaterial({ side: T.FrontSide }), tufts, false);
-  const rocks = []; for (let i = 0; i < 90; i++) { const x = (R() - .5) * 110, z = R() * 95 - 40; if (sd(x, z) < 8.6 || Math.abs(x) < 4) continue; rocks.push({ x, y: ground(x, z) - .1, z, r: R() * 6, s: .2 + R() ** 3 * 1.1, h: .7 }); } inst(new T.DodecahedronGeometry(1, 0), new T.MeshStandardMaterial({ color: 0x837d70, roughness: 1, flatShading: true }), rocks);
+  const rocks = []; for (let i = 0; i < 90; i++) { const x = (R() - .5) * 110, z = R() * 95 - 40; if (sd(x, z) < 6 || Math.abs(x) < 4) continue; rocks.push({ x, y: ground(x, z) - .1, z, r: R() * 6, s: .2 + R() ** 3 * 1.1, h: .7 }); } inst(new T.DodecahedronGeometry(1, 0), new T.MeshStandardMaterial({ color: 0x837d70, roughness: 1, flatShading: true }), rocks);
   // 樹：樹幹加幾團葉子
   const tr = [], ev = []; for (let i = 0; i < 1500 && tr.length + ev.length < 330; i++) { const x = (R() - .5) * 230, z = R() * 220 - 115, d = sd(x, z); if (d < 17 || (Math.abs(x) < 31 && z > 0 && z < 96) || noise(x * .05 + 3, z * .05) < .42) continue; (noise(x * .03, z * .03 + 40) > .5 ? ev : tr).push({ x, y: ground(x, z) - .2, z, r: R() * 6, s: .8 + R() * .7, c: new T.Color().setHSL(.21 + R() * .07, .34 + R() * .1, .29 + R() * .1) }); }
   const blob = B => { const g = []; for (const [x, y, z, r] of B) { const q = new T.IcosahedronGeometry(r, 2), a = q.attributes.position; for (let i = 0; i < a.count; i++) { const k = .78 + noise(a.getX(i) * 2.6 + x * 9 + 40, a.getY(i) * 2.6 + a.getZ(i) * 2.1 + 40) * .5; a.setXYZ(i, a.getX(i) * k + x, a.getY(i) * k + y, a.getZ(i) * k + z); } q.computeVertexNormals(); g.push(q); } return g; };
@@ -315,9 +307,7 @@ export function buildTerrain(mats) {
   const cones = [0, 1, 2, 3].map(i => { const g = new T.ConeGeometry(1.75 - i * .38, 2.3, 9); g.translate(0, 2.3 + i * 1.25, 0); return g; }); inst(join(cones), leaf, ev.map(o => ({ ...o, c: o.c.clone().offsetHSL(.06, 0, -.06) })));
   // 敵營帳篷
   const B = new Batch(); for (const [x, z, s] of [[-17, 76, 1.2], [-8, 82, 1], [9, 80, 1.3], [19, 75, 1], [0, 87, 1.6]]) { const y = ground(x, z) - .2; B.cyl('canvas', x, y, z, 2.6 * s, 2.5 * s, 1.5 * s, 9); B.cyl('canvas', x, y + 1.5 * s, z, 2.9 * s, .05, 2.3 * s, 9); B.beam('log', V(x, y + 3.5 * s, z), V(x, y + 5 * s, z), .06); } G.add(B.build(mats));
-  const wg = new T.Shape(); const rr = (s, x, z, w, h, r, cw) => { s.moveTo(x + r, z); s.lineTo(x + w - r, z); s.absarc(x + w - r, z + r, r, -Math.PI / 2, 0); s.lineTo(x + w, z + h - r); s.absarc(x + w - r, z + h - r, r, 0, Math.PI / 2); s.lineTo(x + r, z + h); s.absarc(x + r, z + h - r, r, Math.PI / 2, Math.PI); s.lineTo(x, z + r); s.absarc(x + r, z + r, r, Math.PI, Math.PI * 1.5); };
-  rr(wg, -36.5, -44, 73, 54, 13); const hole = new T.Path(); rr(hole, -28.2, -35.2, 56.4, 36.4, 6); wg.holes.push(hole); const w = new T.ShapeGeometry(wg, 16); w.rotateX(Math.PI / 2); const wa = w.index.array; for (let i = 0; i < wa.length; i += 3) { const t = wa[i]; wa[i] = wa[i + 1]; wa[i + 1] = t; } w.computeVertexNormals();
-  const water = new T.Mesh(w, mats.water); water.position.y = -1; water.receiveShadow = true; G.add(water); G.water = water; return G;
+  return G;
 }
 
 /** 施工鷹架：升階動畫用，圍在城門四周。 */
@@ -341,8 +331,8 @@ function buildWalk(B, up) {
     door(s * 11.36, W, s); hatch(s * 9.15, TOWERH, 1.4); for (let i = 0; i < 5; i++) B.box('flag', s * (1.45 + i * .33), H, -3.6, .36, .32 * (i + 1), 1.2);
   }
   if (st > 2) for (const s of [-1, 1]) { door(s * 19.95, W, -s); hatch(s * 21.35, CORNERH, .8); }
-  for (const [k, m] of [['winch', M.winch], ['crank', M.crank]]) if (m) { // 絞盤：西邊管閘門，東邊管吊橋
-    for (const s of [-1, 1]) B.beam('dark', V(m.x + s * .62, m.y, m.z + .55), V(m.x + s * .62, m.y + 1.35, m.z + .55), .1); B.beam(k === 'winch' ? 'iron' : 'wood', V(m.x - .8, m.y + 1.05, m.z + .55), V(m.x + .8, m.y + 1.05, m.z + .55), .24, 10);
+  if (M.winch) { const m = M.winch; // 閘門絞盤
+    for (const s of [-1, 1]) B.beam('dark', V(m.x + s * .62, m.y, m.z + .55), V(m.x + s * .62, m.y + 1.35, m.z + .55), .1); B.beam('iron', V(m.x - .8, m.y + 1.05, m.z + .55), V(m.x + .8, m.y + 1.05, m.z + .55), .24, 10);
     for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4; B.beam('dark', V(m.x + s * .85, m.y + 1.05 - Math.sin(a) * .6, m.z + .55 - Math.cos(a) * .6), V(m.x + s * .85, m.y + 1.05 + Math.sin(a) * .6, m.z + .55 + Math.cos(a) * .6), .04, 5); }
   }
   if (up.murder && M.stone) { const R = M.stone, r = rand(9), w = st > 1 ? 3 : 3.4; B.box('dark', R.x, R.y, R.z + 1.1, w, .12, 1.4); for (const s of [-1, 1]) B.box('wood', R.x + s * (w / 2 + .05), R.y, R.z + 1.1, .14, .7, 1.5); for (let i = 0; i < 20; i++) B.geo('rubble', new T.DodecahedronGeometry(.2 + r() * .14, 0), new T.Matrix4().setPosition(R.x + (r() - .5) * (w - .6), R.y + .28 + r() * .45, R.z + 1.1 + (r() - .5) * .8)); }

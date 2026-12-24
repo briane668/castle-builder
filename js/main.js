@@ -19,7 +19,7 @@ const scene = new T.Scene(), cam = new T.PerspectiveCamera(24, 1, 5, 420), mats 
 const sky = new T.HemisphereLight(0xcfe0f2, 0x9a8a66, 2.1), sun = new T.DirectionalLight(0xffe7bf, 2.9); sun.castShadow = true; sun.shadow.mapSize.set(touchy ? 2048 : 4096, touchy ? 2048 : 4096); sun.shadow.normalBias = .06; sun.shadow.bias = -.0004; Object.assign(sun.shadow.camera, { left: -52, right: 52, top: 48, bottom: -48, near: 10, far: 190 }); scene.add(sky, sun, sun.target); sun.target.position.set(0, 0, 9);
 const terr = buildTerrain(mats); scene.add(terr); let gate = null; const crowd = new Crowd(scene);
 R.localClippingEnabled = true; const drop = o => { if (!o) return; scene.remove(o); o.traverse(m => m.geometry && m.geometry.dispose()); }, ups = (n = S.stage) => ({ ...S.up, eng: S.eng, scars: S.scars.wall, live: n === S.stage, stage: n });
-const scarKey = []; let castle = null, cut = false, engs = []; function rebuild() { drop(castle); if (gate) drop(gate.g); engs.forEach(drop); engs = G.eng.map(e => { const g = buildEngine(mats, e); g.e = e; scene.add(g); return g; }); castle = buildCastle(mats, ups(), cut); gate = buildGate(mats, ups()); scarKey.length = 0; scene.add(castle, gate.g); terr.water.visible = S.stage > 0; G.hero.gear = S.up.bow; G.hero.look = null; }
+const scarKey = []; let castle = null, cut = false, engs = []; function rebuild() { drop(castle); if (gate) drop(gate.g); engs.forEach(drop); engs = G.eng.map(e => { const g = buildEngine(mats, e); g.e = e; scene.add(g); return g; }); castle = buildCastle(mats, ups(), cut); gate = buildGate(mats, ups()); scarKey.length = 0; scene.add(castle, gate.g); G.hero.gear = S.up.bow; G.hero.look = null; }
 
 // ---- 戰鬥痕跡：有變化才重建那一塊；白天有工人在修 ----
 const crew = new Map();
@@ -37,18 +37,18 @@ const PL = { up: new T.Plane(new T.Vector3(0, -1, 0), 0), old: new T.Plane(new T
 const clipTo = (g, k) => g.traverse(m => { if (!m.isMesh) return; const id = k + m.material.uuid, c = clipCache[id] || (() => { const q = m.material.clone(); q.onBeforeCompile = m.material.onBeforeCompile; q.clippingPlanes = [PL[k]]; return clipCache[id] = q; })(); m.material = c; });
 let cine = null; const CINE = 8.5;
 function ascend() {
-  const was = castle, wasGate = gate; if (!X.ascend()) return; closeBlue(); castle = gate = null; rebuild(); clipTo(was, 'old'); clipTo(wasGate.g, 'old'); clipTo(castle, 'up'); clipTo(gate.g, 'up'); scene.add(was, wasGate.g); terr.water.visible = S.stage > 1;
+  const was = castle, wasGate = gate; if (!X.ascend()) return; closeBlue(); castle = gate = null; rebuild(); clipTo(was, 'old'); clipTo(wasGate.g, 'old'); clipTo(castle, 'up'); clipTo(gate.g, 'up'); scene.add(was, wasGate.g);
   const sc = buildScaffold(mats, S.stage > 1 ? 11 : 8); scene.add(sc); cine = { t: 0, was, wasGate, sc, a: .1, knock: 0, men: sc.spots.map(([x, y, z], i) => ({ x, y, z, yaw: PI, act: 'melee', mine: 1, kind: 'archer', seed: (i * .37 + .11) % 1, t: i, swing: 0 })) };
   sel = tab = null; panel(); document.body.classList.add('cine'); play('horn');
 }
 function cineTick(dt) {
   const c = cine; c.t += dt; const k = min(1, max(0, (c.t - 1) / 5.6)), h = -3 + k * k * (3 - 2 * k) * 21; PL.up.constant = h; PL.old.constant = -h;
-  Object.assign(to, { x: 0, y: 4 + k * 2, z: -4, d: 62 + 14 * k, a: -.35 + c.t * .13, e: .42 + .1 * k }); if (c.t < .1) Object.assign(C, to); if (S.stage === 1 && c.t > 3) terr.water.visible = true;
+  Object.assign(to, { x: 0, y: 4 + k * 2, z: -4, d: 62 + 14 * k, a: -.35 + c.t * .13, e: .42 + .1 * k }); if (c.t < .1) Object.assign(C, to);
   c.knock -= dt; if (c.knock < 0 && c.t < 6.6) { c.knock = .24; play('build'); if (h > 0) for (let i = 0; i < 3; i++) hooks.fx('dust', (Math.random() - .5) * LAY.gateHalf * 2, h, .8); }
   c.sc.visible = c.t < 7; for (const m of c.men) { m.t += dt; m.swing = c.t < 6.8 ? (m.t * 1.6) % 1 : 0; pose(m); if (c.sc.visible) crowd.person(m); } if (c.t > 7 && !c.done) { c.done = 1; play('crash'); hooks.fx('chips', -4, 3, 3); hooks.fx('chips', 4, 3, 3); for (let i = -10; i <= 10; i += 2) hooks.fx('dust', i, .3, 2.5); shakeT = .4; play('horn'); $('#ttl').innerHTML = `<b>${X.STAGES[S.stage].n}</b><span>落成</span>`; $('#ttl').style.opacity = 1; }
   if (c.t > CINE + 1.5) endCine();
 }
-function endCine() { const c = cine; if (!c) return; cine = null; drop(c.was); drop(c.wasGate.g); drop(c.sc); terr.water.visible = S.stage > 0; rebuild(); $('#ttl').style.opacity = 0; document.body.classList.remove('cine'); Object.assign(to, VIEW.day()); panel(); hud(); hooks.alert(S.stage > 2 ? '石牆圍起來了。角塔和內院多了三個器具槽位' : '新的城門蓋好了，換上新裝備的守軍已經就位'); }
+function endCine() { const c = cine; if (!c) return; cine = null; drop(c.was); drop(c.wasGate.g); drop(c.sc); rebuild(); $('#ttl').style.opacity = 0; document.body.classList.remove('cine'); Object.assign(to, VIEW.day()); panel(); hud(); hooks.alert(S.stage > 2 ? '石牆圍起來了。角塔和內院多了三個器具槽位' : '新的城門蓋好了，換上新裝備的守軍已經就位'); }
 
 // ---- 藍圖：先看到下一階段的樣子 ----
 let blue = null; const inkFill = new T.MeshStandardMaterial({ color: 0x5b93d8, emissive: 0x16407c, transparent: true, opacity: .62, roughness: 1, side: T.DoubleSide }), inkLine = new T.LineBasicMaterial({ color: 0xe6f1ff, transparent: true, opacity: .55 });
@@ -136,7 +136,7 @@ const HOT = new T.Color(4, 5, 5); let night = 0; function frame(dt, sim = true) 
   const paused = $('#dlg').style.display === 'flex'; if (sim && !paused && !cine) { let q = dt; if (G.slow > 0) { G.slow -= dt; q *= .25; } war.input(); while (q > 1e-4) { const s = min(q, 1 / 40); X.step(s); q -= s; } }
   if (tour) to.a += dt * .16; keyCam(dt); camera(dt); if (G.heroHurt) { G.heroHurt = 0; shakeT = .5; const h = $('#hurt'); h.style.opacity = 1; setTimeout(() => h.style.opacity = 0, 120); }
   night += ((G.day ? 0 : 1) - night) * min(1, dt * .8); sun.position.set(-46 + night * 94, 74, 55 - night * 95); sun.color.setRGB(1, .9 - night * .02, .74 - night * .04); sky.intensity = 2.1;
-  mats.water.userData.t.value = G.t; updateGate(gate, G, G.t); drawGear(); crowd.begin(); if (cine) cineTick(dt); scarTick(dt);
+  updateGate(gate, G, G.t); drawGear(); crowd.begin(); if (cine) cineTick(dt); scarTick(dt);
   for (const g of engs) aimEngine(g.head, g.e); if (!cine && !blue) { for (const m of S.men) if (!(cut && POSTS.find(p => p.id === m.post).gate)) crowd.person(m); if (!cut) war.hero(crowd); else for (const g of guests) { g.t += dt; pose(g); crowd.person(g); } } for (const m of G.bodies) crowd.person(m); if (!cine && !blue) for (const m of G.ward) crowd.person(m);
   for (const f of G.foes) if (f.y > -3) { crowd.person(f); if (!f.dead && f.z < (G.day ? .5 : 10)) crowd.xray(f, Math.abs(f.x) < 2.3 && f.z < 1 ? HOT : undefined); }
   for (const a of G.arrows) { const l = hypot(a.vx, a.vy, a.vz); crowd.arrow(a.x, a.y, a.z, a.vx / l, a.vy / l, a.vz / l, a.big ? 2.1 : 1); } for (const a of G.stuck) crowd.arrow(a.x + a.dx * .15, a.y + a.dy * .15, a.z + a.dz * .15, a.dx, a.dy, a.dz, a.big ? 2.1 : 1);

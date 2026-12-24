@@ -32,7 +32,7 @@ export function rescue(m, j, dt, travel, stride, turn) {
   const f = near(m, m.y, 5); if (f) { if (m.med) hooks.bark(m, '先擋住他們！'); letGo(m); return f; }
   if (!w.lay) {
     if (m.med !== p) {
-      if (hypot(p.j[3] - m.x, p.j[5] - m.z) > 1 || abs(p.y - m.y) > 1) { if (hypot(p.j[3] - m.x, p.j[5] - m.z) < 3.2) m.wait += dt; if (m.wait < 2.5 && (!travel(m, j, dt, .5) || !stride(m, p.j[3], p.j[5], 2.5, dt) && hypot(p.j[3] - m.x, p.j[5] - m.z) > .7)) return false; } // 隔著樓梯口繞不過去，就伸手把人拉過來
+      if (hypot(p.j[3] - m.x, p.j[5] - m.z) > 1 || abs(p.y - m.y) > 1) { if (hypot(p.j[3] - m.x, p.j[5] - m.z) < 3.2) m.wait += dt; if (m.wait < 2.5 && (!travel(m, j, dt, .5) || floors(p.j[3], p.j[5]).length && !stride(m, p.j[3], p.j[5], 2.5, dt) && hypot(p.j[3] - m.x, p.j[5] - m.z) > .7)) return false; } // 隔著樓梯口繞不過去，就伸手把人拉過來
       m.med = p; w.by = m; w.bed = freeBed(); m.way = null; m.back = m.yaw; hooks.bark(m, '撐住，我拖你回去！');
     }
     const [x, z] = bedAt(w.bed), end = travel(m, { x, y: 0, z: z - 1.45 }, dt, .3, 2.1), dx = p.j[0] - m.x, dz = p.j[2] - m.z; // 面向傷兵，倒退著拖
