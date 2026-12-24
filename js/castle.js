@@ -2,7 +2,7 @@
 import * as T from '../lib/three.module.min.js';
 import { rand, noise } from './tex.js';
 import { gapW } from './scars.js';
-import { LAY, TOWERH, CORNERH, WATCHH, MACH, SLOTS, wallTop } from './layout.js';
+import { LAY, TOWERH, CORNERH, WATCHH, MACH, SLOTS, wallTop, MED } from './layout.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z), smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const CUT = .72; // 剖面朝向預設鏡頭的角度
@@ -206,11 +206,15 @@ export function buildCastle(mats, up, cut) {
   }
   if (up.stakes) for (let x = -30; x <= 30; x += 1.25) { if (Math.abs(x) < 2.6 || [16.5, 19.6, 14].some(q => Math.abs(Math.abs(x) - q) < 1)) continue; for (const [z, o] of [[14.2, 0], [16, .4]]) for (const q of [-1, 1]) { const p = V(x + o + q * .42, 1.5, z + .35), f = V(x + o - q * .42, -.3, z); B.beam('log', f, p, .1, 6); B.geo('log', new T.ConeGeometry(.1, .4, 6), new T.Matrix4().compose(p.clone().add(p.clone().sub(f).normalize().multiplyScalar(.2)), new T.Quaternion().setFromUnitVectors(V(0, 1, 0), p.clone().sub(f).normalize()), V(1, 1, 1))); }; }
   // 內院：跟著階段從營地長成聚落
-  const hall = LAY.hall;
-  if (st === 0) { house(B, hall.x, hall.z, 5.5, 8, 2.9, 0, 'wood', 'straw'); tent(B, -12, -20, 1.7, .4); tent(B, -16.5, -16, 1.5, -.3); tent(B, 14, -20, 1.7, 1.3); for (let i = 0; i < 6; i++) B.beam('log', V(17 + i * .4, .2, -12), V(17 + i * .4, .2, -9.5), .18); B.cyl('rubble', -6, 0, -17, .9, .8, .25, 9); B.cyl('glow', -6, .2, -17, .35, .05, .8, 6); }
-  if (st === 1) { house(B, hall.x, hall.z, 7.5, 11, 4.4, 0); house(B, -17.5, -20, 5, 7, 3.2, .04, 'plaster', 'straw'); tent(B, 15, -22, 1.7, 1.3); }
+  const hall = LAY.hall; { // 醫療帳篷：前面排著草墊，旁邊有水桶、布條和擔架
+    tent(B, MED.x, MED.z, MED.r, 0); const f = MED.z + MED.r * 1.3; for (const s of [-1, 1]) { B.beam('log', V(MED.x + s * MED.r, 0, f), V(MED.x, MED.r * 1.35, f), .06); B.beam('dark', V(MED.x + s * MED.r, .9, f - .3), V(MED.x + s * (MED.r + 1), 0, f - .1), .02, 4); }
+    for (const [x, z] of MED.beds) { B.box('wood', x, 0, z, 1.02, .16, 2.75); B.box('straw', x, .16, z, .94, .12, 2.65); B.box('canvas', x, .28, z + .05, .8, .03, 2.4); B.box('canvas', x, .28, z - 1.1, .7, .11, .36); }
+    barrel(B, 13.7, 0, -17.4); B.box('wood', 13.6, 0, -16, .7, .55, .9, .1); for (let i = 0; i < 3; i++) B.cyl('canvas', 13.45 + i * .16, .55, -16.25 + i * .22, .07, .07, .2, 8);
+  }
+  if (st === 0) { house(B, hall.x, hall.z, 5.5, 8, 2.9, 0, 'wood', 'straw'); tent(B, -12, -20, 1.7, .4); tent(B, -16.5, -16, 1.5, -.3); for (let i = 0; i < 6; i++) B.beam('log', V(6 + i * .4, .2, -21), V(6 + i * .4, .2, -18.5), .18); B.cyl('rubble', -6, 0, -17, .9, .8, .25, 9); B.cyl('glow', -6, .2, -17, .35, .05, .8, 6); }
+  if (st === 1) { house(B, hall.x, hall.z, 7.5, 11, 4.4, 0); house(B, -17.5, -20, 5, 7, 3.2, .04, 'plaster', 'straw'); }
   if (st >= 2) { house(B, hall.x, hall.z, 9, 13, 6.2, 0, 'stone'); B.box('stone', hall.x - 5.4, 0, hall.z + 3, 3.4, 12, 3.4); for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) B.box('stone', hall.x - 5.4 + i * 1.35, 12, hall.z + 3 + j * 1.35, .8, .9, .8); slit(B, hall.x - 5.4, 8, hall.z + 4.7, 0); house(B, -17.5, -20, 5.5, 9, 3.6, .04); house(B, 17.6, -22, 5.5, 8, 3.4, -.05); }
-  if (st >= 1) house(B, 15.5, -12.5, 4.6, 5, 2.9, -1.52, 'plaster', st > 1 ? 'roof' : 'straw');
+  if (st >= 1) house(B, 9.8, -21.8, 4.6, 5, 2.9, 0, 'plaster', st > 1 ? 'roof' : 'straw');
   if (up.barracks) { const bx = LAY.barrX; house(B, bx, -11.3, 4.6, 6, 3.3, 1.55); B.box('dark', bx + 3.9, 0, -13.5, .12, 1.3, 2.4); for (let i = 0; i < 5; i++) B.box('dark', bx + 4.1, 0, -14.4 + i * .45, .05, 2.4, .05, 0, 0, .12); }
   ring(B, 'rubble', 'rubble', 7.5, -14, .8, 1.15, 0, () => .95, 0, Math.PI * 2, 20); disc(B, 'black', 7.5, -14, .85, .5, .1); for (const s of [-1, 1]) B.box('dark', 7.5 + s, .9, -14, .16, 1.6, .16); B.beam('log', V(6.3, 2.4, -14), V(8.7, 2.4, -14), .12);
   for (const [x, z, r] of [[10.5, -17, 1], [11.6, -16.3, .75], [-9.8, -25, .9]]) B.cyl('straw', x, 0, z, r, r * .55, r * 1.3, 10);

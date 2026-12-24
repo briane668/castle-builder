@@ -29,6 +29,8 @@ const { abs, hypot, min, max, round } = Math, clamp = (v, a, b) => v < a ? a : v
 export const MACH = {};
 /** 攻城器具槽位：石牆蓋好才有。at 是器具中心，only 限制能放哪種。 */
 export const SLOTS = { EL: { n: '西角塔', at: [-23.5, CORNERH, -4.1] }, ER: { n: '東角塔', at: [23.5, CORNERH, -4.1] }, EY: { n: '內院空地', at: [-9.2, 0, -13.8], only: 'cat' } };
+/** 醫療帳篷：beds 是每張床的中心，床頭朝帳篷。後兩張在帳篷裡面。 */
+export const MED = { x: 16.7, z: -16.2, r: 2.1, h: .3, beds: [[14.6, -12.1], [16, -12.1], [17.4, -12.1], [18.8, -12.1], [16, -16], [17.4, -16]] };
 for (const p of posts) p.x0 = p.x;
 /** 切換階段：城門尺寸、門的位置、主角、守軍站位、機械和可走的地方一起換。 */
 export function applyStage(n) {
@@ -47,9 +49,9 @@ export const postY = p => p.side ? wallTop() : p.y;
 const HOLE = [8.4, 9.9], CH = [21, 21.7], stairY = z => { const W = wallTop(); return clamp(W * (1 + (z + 5.5) / LAY.run), 0, W); };
 const box = (B, x, z) => B.some(b => abs(x - b[0]) < b[2] && abs(z - b[1]) < b[3]);
 const BLOCK = [
-  [[0, -25.5, 3.4, 4.7], [-12, -20, 2, 2.6], [-16.5, -16, 2, 2.4], [14, -20, 2.6, 2], [-6, -17, 1.2, 1.2]],
-  [[-17.5, -20, 3, 4], [0, -25.5, 4.4, 6.2], [15.5, -12.5, 2.7, 2.6], [15, -22, 2, 2.4]],
-  [[-17.5, -20, 3.2, 5], [0, -25.5, 5, 7], [-5.4, -22.5, 2.2, 2.2], [17.6, -22, 3.2, 4.5], [15.5, -12.5, 2.7, 2.6]]].map(b => [...b, [7.5, -14, 1.3, 1.3], [LAY.flag.x, LAY.flag.z, 1.3, 1.3]]);
+  [[0, -25.5, 3.4, 4.7], [-12, -20, 2, 2.6], [-16.5, -16, 2, 2.4], [-6, -17, 1.2, 1.2]],
+  [[-17.5, -20, 3, 4], [0, -25.5, 4.4, 6.2], [9.8, -21.8, 2.7, 2.6]],
+  [[-17.5, -20, 3.2, 5], [0, -25.5, 5, 7], [-5.4, -22.5, 2.2, 2.2], [17.6, -22, 3.2, 4.5], [9.8, -21.8, 2.7, 2.6]]].map(b => [...b, [MED.x, MED.z, MED.r, MED.r * 1.3], [7.5, -14, 1.3, 1.3], [LAY.flag.x, LAY.flag.z, 1.3, 1.3]]);
 export function floors(x, z) {
   const st = LAY.stage, a = abs(x), s = x < 0 ? 'L' : 'R', o = [], W = wallTop(), foot = -5.5 - LAY.run, onStair = abs(a - LAY.stairX) < .8 && z > foot - .15 && z < -5.1, wide = z > -5.05 && z < -3.75;
   if (a > [2.7, 5.75, 11.1, 11.1][st] && a < (st > 2 ? 20 : 22.6) && z > -5.25 && z < -3.65) o.push([W, s, 'w' + s]);
@@ -68,7 +70,7 @@ export function floors(x, z) {
 }
 /** 路點網：[名稱, x, y, z, 分區]，左右對稱的寫一次。 */
 export function navOf() {
-  const st = LAY.stage, W = wallTop(), N = { door: [0, 0, LAY.doorZ - 2.5, 'yard'], yard: [0, 0, -11, 'yard'], flag: [3.6, 0, -13.6, 'yard'] }, E = [['door', 'yard'], ['yard', 'flag']], foot = -5.5 - LAY.run - .5;
+  const st = LAY.stage, W = wallTop(), N = { door: [0, 0, LAY.doorZ - 2.5, 'yard'], yard: [0, 0, -11, 'yard'], flag: [3.6, 0, -13.6, 'yard'], med: [13.85, 0, -12.6, 'yard'] }, E = [['door', 'yard'], ['yard', 'flag'], ['med', 'fR'], ['med', 'eR']], foot = -5.5 - LAY.run - .5;
   const both = (P, L) => { for (const [k, s] of [['L', -1], ['R', 1]]) { for (const [n, a, y, z, r] of P) N[n + k] = [s * a, y, z, r === 'roof' || r === 'yard' ? r : r + k]; for (const [a, b] of L) E.push([N[a] ? a : a + k, N[b] ? b : b + k]); } };
   const R = [[0, 4.4, -4.4], [0, 8, -2.6], [0, 9.4, -1.8]][min(st, 2)]; N.roof = [...R, 'roof'];
   both([['d', 12.6, W, -4.6, 'w'], ['e', 12.6, 0, foot, 'yard'], ['f', 6, 0, -11, 'yard'], ['g', 15.5, W, -4.6, 'w'], ['h', 17.5, W, -4.6, 'w'], ['i', 19.3, W, -4.6, 'w']], [['d', 'e'], ['e', 'f'], ['f', 'yard'], ['f', 'door'], ['d', 'g'], ['g', 'h'], ['h', 'i']]);

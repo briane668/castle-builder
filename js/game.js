@@ -2,6 +2,7 @@
 import { LAY, TOWERH, wallTop, POSTS, HERO, MACH, SLOTS, postY, applyStage } from './layout.js';
 import { pose, hitActor, shieldOf } from './pose.js';
 import { helmOf, doff, disarm, splitShield, ragdoll, stepProps } from './react.js';
+import * as M from './medic.js';
 import { newScars, breach, gapAt, crest, lodge, stick, settle, recall, mend, finish, watchDoor } from './scars.js';
 
 export const GRAV = 11, KEY = 'castle2';
@@ -40,8 +41,8 @@ export const waveOf = n => { return WAVES[Math.min(n, WAVES.length - 1)]; };
 
 const NAMES = '老周 阿福 石頭 小林 趙四 馬奎 陳九 大牛 柳青 丁山 賀勇 孫七 阿虎 田光 羅成 魏五 杜鐵 何平 沈舟 關寧 高遠 許田 江浩 蕭木 常勝 段石 雷小 方正 宋明 秦川'.split(' ');
 export const S = {}, G = {};
-const newName = () => { const u = NAMES.filter(n => !(S.men || []).some(m => m.name === n)); return u[Math.random() * u.length | 0] || '新丁'; };
-const fresh = () => ({ v: 2, stage: 0, wave: 0, gold: 150, up: Object.fromEntries(Object.keys(UP).map(k => [k, 0])), men: [], eng: {}, scars: newScars(), kills: 0, heads: 0 });
+const newName = () => { const u = NAMES.filter(n => ![...(S.men || []), ...(S.hurt || []), ...(G.bodies || [])].some(m => m.name === n)); return u[Math.random() * u.length | 0] || '新丁'; };
+const fresh = () => ({ v: 2, stage: 0, wave: 0, gold: 150, up: Object.fromEntries(Object.keys(UP).map(k => [k, 0])), men: [], hurt: [], eng: {}, scars: newScars(), kills: 0, heads: 0 });
 export const hooks = { fx() { }, sfx() { }, say() { }, dawn() { }, over() { }, rebuild() { }, bark() { }, mended() { } };
 const { random, hypot, sin, cos, atan2, min, max, abs, PI } = Math, r2 = v => (random() - .5) * 2 * v, rnd = (a, b) => a + random() * (b - a), gauss = () => (random() + random() + random() + random() - 2) * 1.0, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const turn = (a, b, k) => { let d = (b - a) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return a + clamp(d, -k, k); }, angDiff = (a, b) => abs(((a - b) % (2 * PI) + 3 * PI) % (2 * PI) - PI);
@@ -53,7 +54,7 @@ export function save() { try { localStorage.setItem(KEY, JSON.stringify({ ...S, 
 export function load(reset) {
   let d = null; if (!reset) try { d = JSON.parse(localStorage.getItem(KEY)); } catch (_) { }
   const f = fresh(); for (const k in S) delete S[k]; Object.assign(S, f, d && d.v === 2 ? d : {}); S.up = { ...f.up, ...S.up }; S.eng = { ...S.eng }; S.scars = { ...newScars(), ...S.scars }; recall(); applyStage(S.stage); S.men = S.men.filter(m => POSTS.some(p => p.id === m.post) && KIND[m.kind]).map(m => mkMan(m.kind, m.post, m));
-  if (!d) { S.men.push(mkMan('archer', 'C1'), mkMan('sword', 'Y1')); }
+  S.hurt = S.hurt.filter(m => POSTS.some(p => p.id === m.post) && KIND[m.kind]); if (!d) { S.men.push(mkMan('archer', 'C1'), mkMan('sword', 'Y1')); }
   day();
 }
 const manHp = k => KIND[k].hp * (k === 'sword' && S.up && S.up.barracks ? 1.3 : 1) * (1 + .2 * (S.stage || 0)); // 每升一階，守軍裝備更好
@@ -68,22 +69,24 @@ export const RANK = ['新兵', '老兵', '精銳'];
 function day() { // 回到白天：整補、修門
   Object.assign(G, { day: true, over: false, foes: [], arrows: [], teams: [], ladders: [], planks: [], stones: [], spawn: [], stuck: G.stuck || [], bodies: [], props: G.props || [], t: G.t || 0, bridge: 0, bridgeWant: 0, bridgeHp: 160, port: 0, portWant: 0, portHp: maxPort(), doorHp: maxDoor(), flag: 100, shake: 0, murderCd: 0, slow: 0, rout: 0, lull: 0 });
   LAY.barr = S.up.barracks; G.boulders = []; G.crewDid = {}; engines();
-  for (const m of S.men) { m.job = null; m.away = 0; m.hp = m.max = manHp(m.kind); if (m.tier !== S.stage) { m.tier = S.stage; m.look = null; } m.st = 'look'; m.target = null; m.crouch = 0; place(m); pose(m); }
+  M.ward(); for (const m of S.men) { m.job = null; m.away = 0; m.med = null; m.knee = 0; m.hp = m.max = manHp(m.kind); if (m.tier !== S.stage) { m.tier = S.stage; m.look = null; } m.st = 'look'; m.target = null; m.crouch = 0; place(m); pose(m); }
   G.hero = { ...HERO, mine: 1, hero: 1, act: 'bow', yaw: .25, pitch: 0, draw: 0, raise: 0, reach: 0, hp: 100, seed: .3, t: 0, hold: 0, cool: 0, down: 0 }; pose(G.hero);
 }
-export function buy(k) { const u = UP[k], l = S.up[k]; if (!G.day || l >= u.max || S.gold < u.cost[l] || S.stage < u.st || S.stage > (u.to ?? 9)) return false; S.gold -= u.cost[l]; S.up[k]++; if (k === 'door') S.scars.door = S.scars.boards = 0; LAY.barr = S.up.barracks; G.portHp = maxPort(); G.doorHp = maxDoor(); for (const m of S.men) place(m); hooks.rebuild(k); save(); return true; }
+export function buy(k) { const u = UP[k], l = S.up[k]; if (!G.day || l >= u.max || S.gold < u.cost[l] || S.stage < u.st || S.stage > (u.to ?? 9)) return false; S.gold -= u.cost[l]; S.up[k]++; if (k === 'door') S.scars.door = S.scars.boards = 0; LAY.barr = S.up.barracks; G.portHp = maxPort(); G.doorHp = maxDoor(); for (const m of S.men) place(m); if (M.rejoin().length) M.ward(); hooks.rebuild(k); save(); return true; }
 export function ascend() { // 升階：城堡整座換樣
   const n = STAGES[S.stage + 1]; if (!G.day || !n || !n.cost || S.gold < n.cost) return false; S.gold -= n.cost; setStage(S.stage + 1);
-  for (const p of [0, ['L1', 'R1'], ['L2', 'R2', 'R3'], ['TL1', 'TR1', 'TR2']][S.stage]) if (!S.men.some(m => m.post === p)) S.men.push(mkMan(p === 'R2' || p === 'TR2' ? 'xbow' : 'archer', p)); // 新城落成，有人來投奔
-  save(); return true;
+  for (const p of [0, ['L1', 'R1'], ['L2', 'R2', 'R3'], ['TL1', 'TR1', 'TR2']][S.stage]) if (!taken(p)) S.men.push(mkMan(p === 'R2' || p === 'TR2' ? 'xbow' : 'archer', p)); // 新城落成，有人來投奔
+  if (M.rejoin().length) M.ward(); save(); return true;
 }
+const taken = id => S.men.some(m => m.post === id) || S.hurt.some(m => m.post === id);
+M.setup(mkMan, h => { const ok = p => postOpen(p) && !S.men.some(m => m.post === p.id), p = POSTS.find(p => p.id === h.post); return p && ok(p) ? p.id : (POSTS.find(p => ok(p) && !S.hurt.some(q => q !== h && q.post === p.id) && (p.kind === 'sword') === (h.kind === 'sword')) || {}).id; });
 export function build(slot, kind) { // 在槽位架設或換掉器具
   const s = SLOTS[slot]; if (!G.day || !MACH[slot] || !s || S.gold < ENG[kind].cost || S.eng[slot] === kind || (s.only && s.only !== kind)) return false; if (S.eng[slot]) S.gold += ENG[S.eng[slot]].cost >> 1; S.gold -= ENG[kind].cost; S.eng[slot] = kind; engines(); hooks.rebuild(slot); save(); return true;
 }
 function engines() { G.eng = Object.keys(S.eng).filter(k => MACH[k]).map(id => ({ id, kind: S.eng[id], x: SLOTS[id].at[0], y: SLOTS[id].at[1], z: SLOTS[id].at[2], yaw: 0, pitch: 0, load: 0, swing: 0 })); }
 export function setStage(n) { S.stage = n; S.scars = newScars(); G.stuck = []; G.props = []; applyStage(n); day(); }
 export function hire(kind, post) { const p = POSTS.find(p => p.id === post); if (!G.day || !p || !postOpen(p) || S.gold < KIND[kind].cost || S.men.some(m => m.post === post) || (p.kind === 'sword') !== (kind === 'sword')) return null; S.gold -= KIND[kind].cost; const m = mkMan(kind, post); S.men.push(m); save(); return m; }
-export function dismiss(m) { if (!G.day) return; S.men.splice(S.men.indexOf(m), 1); S.gold += KIND[m.kind].cost >> 1; save(); }
+export function dismiss(m) { if (!G.day) return; S.men.splice(S.men.indexOf(m), 1); S.gold += KIND[m.kind].cost >> 1; if (M.rejoin().length) M.ward(); save(); }
 
 export function startWave() {
   if (!G.day || S.wave >= WAVES.length) return; finish(); save(); G.day = false; G.props = []; const w = waveOf(S.wave), q = G.spawn; G.t0 = G.t; G.waveKills = 0; let t = 1;
@@ -128,7 +131,7 @@ function stepArrow(a, dt) {
     } else for (const m of [G.hero, ...S.men]) {
       if (m.dead || m.down > 0) continue; const r = hitActor(m, x, y, z, a.x, a.y, a.z); if (!r) continue;
       if (m.zone !== 'yard' && (a.y < m.y + 1.2 && !((m.zone === 'L' || m.zone === 'R') && gapAt(m.x)) || (m.crouch || 0) > .55) || r.part === 'shield' || (S.up.hoard && S.stage < 3 && (m.zone === 'L' || m.zone === 'R') && random() < .5)) { hooks.sfx('stone', a); m.scare = 1; return true; }
-      hurtMan(m, a.dmg * (r.part === 'head' ? 2 : 1), a.by); hooks.fx('blood', a.x, a.y, a.z); hooks.sfx('hit', a); return true;
+      hurtMan(m, a.dmg * (r.part === 'head' ? 2 : 1), a.by, r.part === 'head'); hooks.fx('blood', a.x, a.y, a.z); hooks.sfx('hit', a); return true;
     }
     const hit = a.by.mine ? solid : (x, y, z) => solid(x, y, z) || crest(x, y, z);
     if (a.age > .1 && hit(a.x, a.y, a.z)) { hooks.sfx('stone', a); hooks.fx('chip', a.x, a.y, a.z); if (!a.by.mine) scare(a); lodge(a, x, y, z, hit); return true; }
@@ -160,7 +163,7 @@ export function killFoe(f, by, part) {
   hooks.say(f, (by && by.hero && part === 'head' ? '爆頭 ' : '') + '+' + f.gold, 'gold'); hooks.sfx('die', f); if (f.team) f.team.crew = f.team.crew.filter(c => c !== f); f.team = null; if (f.zone === 'climb') { f.vy = 0; f.falling = 1; f.vz = 1.6; }
 }
 export const hurtFoe = (f, d, by) => { if (f.dead) return; f.hp -= d; f.stag = max(f.stag || 0, .3); f.stagDir = 1; if (by && !f.team) { const dx = f.x - by.x, dz = f.z - by.z, q = hypot(dx, dz); if (q < 3) f.imp = { part: 'torso', b: 1, x: dx / (q || 1) * 3, y: .8, z: dz / (q || 1) * 3 }; } if (f.hp <= 0) { f.fallDir = -1; killFoe(f, by); } };
-function hurtMan(m, d, by) { if (m.dead) return; m.hp -= d; m.stag = .35; m.stagDir = 1; if (m.hero) { hooks.say(m, by ? '中箭！' : '受傷！', 'hot'); G.heroHurt = 1; if (m.hp <= 0) { m.down = 6; m.hp = 60; m.draw = 0; hooks.say(m, '倒地，稍候起身', 'hot'); } } else if (m.hp <= 0) { m.dead = true; m.fall = .01; m.fallDir = -1; m.deadT = 0; G.bodies.push(m); S.men.splice(S.men.indexOf(m), 1); hooks.say(m, m.name + ' 陣亡', 'hot'); hooks.sfx('die', m); } else m.scare = .7; }
+export function hurtMan(m, d, by, head) { if (m.dead) return; m.hp -= d; m.stag = .35; m.stagDir = 1; if (m.hero) { hooks.say(m, by ? '中箭！' : '受傷！', 'hot'); G.heroHurt = 1; if (m.hp <= 0) { m.down = 6; m.hp = 60; m.draw = 0; hooks.say(m, '倒地，稍候起身', 'hot'); } } else if (m.hp <= 0) { m.dead = true; m.fall = .01; m.fallDir = -1; m.deadT = 0; G.bodies.push(m); S.men.splice(S.men.indexOf(m), 1); M.letGo(m); if (M.survive(head)) M.wound(m); hooks.say(m, m.name + (m.wound ? ' 重傷' : ' 陣亡'), 'hot'); hooks.sfx('die', m); } else m.scare = .7; }
 
 // ---- 守軍：弓箭手與弩手 ----
 const canSee = f => !f.dead && !(LAY.stage > 0 && abs(f.x) < 2.3 && f.z < .5 && f.z > LAY.gate.back) && f.z < 60;
@@ -333,12 +336,12 @@ function hero(h, dt) {
 export function step(dt) {
   G.t += dt; (G.lord && !G.day ? G.lord : hero)(G.hero, dt); gate(dt); if (G.plan) G.plan(dt);
   for (const m of [...S.men]) { m.t += dt; m.stag = max(0, (m.stag || 0) - dt); if (m.swing && m.kind !== 'sword' && !m.away) { m.swing += dt * 2; if (m.swing > 1) m.swing = 0; } if (G.crew && G.crew(m, dt)) { pose(m); continue; } if (!G.day || m.kind !== 'sword') m.kind === 'sword' ? footman(m, dt) : shooter(m, dt); pose(m); }
-  for (const m of G.bodies) { m.deadT += dt; ragdoll(m, dt); } stepProps(dt);
+  for (const m of G.bodies) { m.deadT += dt; if (!M.patient(m, dt)) ragdoll(m, dt); } M.restWard(dt); stepProps(dt);
   if (G.day) return mend(dt); watchDoor(); const wt = G.t - G.t0;
   while (G.spawn.length && G.spawn[0].t <= wt) { const s = G.spawn.shift(); if (s.team) mkTeam(s); else { const f = mkFoe(s.kind, s.x, LAY.spawnZ); if (f.goal === 'gate' && random() < (G.bridgeWant ? .75 : .4) && (G.teams.some(t => t.kind === 'ladder') || G.ladders.some(l => !l.gone))) f.goal = 'climb'; } }
   G.teams = G.teams.filter(t => !team(t, dt)); for (const f of G.foes) { foe(f, dt); if (f.y > -4) pose(f); } G.foes = G.foes.filter(f => !(f.dead && f.deadT > 18));
   G.arrows = G.arrows.filter(a => !stepArrow(a, dt));
   if (!G.spawn.length) { const L = G.foes.filter(f => !f.dead); const sig = L.length + '/' + S.men.length + '/' + (G.doorHp + G.portHp + G.flag | 0); G.lull = sig === G.sig ? (G.lull || 0) + dt : 0; G.sig = sig; // 四十秒沒有進展就退兵
     G.rout = L.length && L.length < 4 && L.every(f => f.zone === 'field') ? (G.rout || 0) + dt : 0; if (G.rout > 7 || G.lull > 40) { G.rout = G.lull = 0; for (const f of L) { if (f.goal === 'flee' || f.zone !== 'field') continue; if (f.team) { f.team.crew = []; f.team = null; } f.goal = 'flee'; hooks.say(f, '快逃！', 'dim'); } } } // 剩兩三個人就潰逃，不會一個人敲門敲到底
-  if (!G.over && !G.spawn.length && !G.foes.some(f => !f.dead)) { G.endT = (G.endT || 0) + dt; if (G.endT > 2) { G.endT = 0; G.bridgeBroke = 0; const b = 60 + S.wave * 14; S.gold += b; S.wave++; const k = G.waveKills, fallen = G.bodies.length, did = G.crewDid; settle(); day(); save(); hooks.dawn({ bonus: b, kills: k, fallen, did }); } }
+  if (!G.over && !G.spawn.length && !G.foes.some(f => !f.dead)) { G.endT = (G.endT || 0) + dt; if (G.endT > 2) { G.endT = 0; G.bridgeBroke = 0; const b = 60 + S.wave * 14; S.gold += b; S.wave++; const k = G.waveKills, fallen = G.bodies.filter(m => !m.wound).length, did = G.crewDid, med = M.dayBreak(); settle(); day(); save(); hooks.dawn({ bonus: b, kills: k, fallen, did, ...med }); } }
 }

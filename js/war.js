@@ -20,6 +20,7 @@ function drawTags() {
   }
   const h = G.hero, L = []; if (MACH.stone && S.up.murder) L.push(['stone', G.murderCd > 0 ? `石頭 ${Math.ceil(G.murderCd)} 秒` : '投石口']); if (MACH.winch) L.push(['winch', G.portHp <= 0 ? '閘門已毀' : G.portWant ? '閘門已放下' : '閘門絞盤'], ['crank', G.bridgeBroke ? '吊橋鐵鍊斷了' : G.bridgeWant ? '吊橋已拉起' : '吊橋絞盤']); for (const e of G.eng) L.push([e.id, ENG[e.kind].n + (e.load < 1 ? '・上弦中' : '')]); L.push(['door', G.doorHp > 0 ? '城門' : '城門破了']);
   for (const [k, t] of L) { const m = MACH[k], p = at(m.x, m.y + .2, m.z - .9); if (hypot(h.x - m.x, h.z - m.z) > 20 || p[0] < 50 || p[0] > W - 50 || used.some(u => abs(u[0] - p[0]) < 70 && abs(u[1] - p[1]) < 26)) continue; tag('m' + k, 'mk', t).style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,0)`; }
+  for (const b of G.bodies) { const w = b.wound; if (!w || w.done) continue; const p = at(b.j[0], b.j[1] + 1.5, b.j[2]); if (p[0] < 40 || p[0] > W - 40 || p[1] < 60 || p[1] > H - 20) continue; tag('w' + b.name, 'mk hurt', w.lay ? w.tend ? `${b.name}・包紮中` : `${b.name}・等人包紮` : `${b.name}・${w.by ? '拖回帳篷' : '重傷'} ${Math.ceil(w.t)} 秒`).style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-100%)`; }
   for (const [k, e] of tags) if (!e.live) { e.remove(); tags.delete(k); }
   const s = h.shoot, q = $('#aim'); if (s) { const j = s.f.j, i = { head: 6, torso: 3, leg: 33 }[s.part], p = at(j[i], j[i + 1], j[i + 2]); q.style.display = 'block'; q.style.transform = `translate(${p[0]}px,${p[1]}px) scale(${1.5 - .7 * h.draw})`; } else q.style.display = 'none';
 }
@@ -48,7 +49,7 @@ return {
   end() { letGo(); document.body.classList.remove('war'); for (const [k, e] of tags) { e.remove(); tags.delete(k); } for (const b of talk) b.e.remove(); talk.length = 0; $('#aim').style.display = 'none'; me.visible = false; for (const k in spots) spots[k].visible = false; },
   input() { if (!G.day && !open()) input(); else letGo(); },
   camera() { const h = G.hero; Object.assign(to, { x: h.x * .94 + (h.vx || 0) * .3, y: h.y * .8, z: h.z + (h.z > -8 ? 5.5 : 2.5), a: PI - .16, e: .93 + (h.zone === 'yard' ? min(1, max(0, (-10 - h.z) / 5)) * .3 : 0), d: 47 * max(1, 1.35 / cam.aspect) ** .75 / fit() }); },
-  hero(crowd) { const h = G.hero, sw = h.swing; if (!G.day) h.swing = h.drawSwing || 0; crowd.person(h); h.swing = sw; if (!G.day) { crowd.xray(h, BLUE); for (const m of S.men) if (m.away) crowd.xray(m, BLUE); } },
+  hero(crowd) { const h = G.hero, sw = h.swing; if (!G.day) h.swing = h.drawSwing || 0; crowd.person(h); h.swing = sw; if (!G.day) { crowd.xray(h, BLUE); for (const m of S.men) if (m.away) crowd.xray(m, BLUE); for (const b of G.bodies) if (b.wound) crowd.xray(b, BLUE); } },
   draw(dt) {
     if (G.day) return; const h = G.hero, c = can(), on = c.k === 'eng' ? c.e.id : c.k; me.visible = true; me.position.set(h.x, h.y + .07, h.z);
     for (const k in spots) { const o = spots[k], m = MACH[k]; o.visible = !!m && (k !== 'stone' || !!S.up.murder) && (k[0] !== 'E' || !!S.eng[k]); if (!o.visible) continue; o.position.set(m.x, m.y + .06, m.z); o.material.opacity = k === on ? .95 : .4; o.material.color.set(k === on ? 0xffb347 : 0xffffff); o.scale.setScalar(k === on ? 1.1 + sin(G.t * 7) * .06 : 1); }

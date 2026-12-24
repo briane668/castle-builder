@@ -6,7 +6,7 @@ export const PARTS = [ // 名稱、骨頭起訖、半徑
   ['head', 2, 2, .155], ['torso', 0, 1, .2], ['arm', 3, 5, .075], ['arm', 4, 6, .075], ['arm', 5, 7, .065], ['arm', 6, 8, .065],
   ['leg', 9, 11, .1], ['leg', 10, 12, .1], ['leg', 11, 13, .08], ['leg', 12, 14, .08]];
 export const PART_NAME = { head: '頭部', torso: '身體', arm: '手臂', leg: '腿部', shield: '盾牌' };
-const mix = (a, b, t) => a + (b - a) * t, L = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
+const { sin, cos } = Math, mix = (a, b, t) => a + (b - a) * t, L = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
 
 function ik(a, b, l, px, py, pz) { // 兩段等長的關節，彎向 (px,py,pz)
   let dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], d = Math.hypot(dx, dy, dz) || .001;
@@ -23,7 +23,7 @@ export function pose(A) {
   const knee = A.knee || 0, c = A.crouch || 0, sit = act === 'sit', climb = act === 'climb';
   let lean = (A.lean || 0) + mv * .08 - st * .35 * (A.stagDir || 1) + c * .35 + knee * .3, tw = (A.jolt || 0) * Math.min(1, st * 2.5);
   const limp = A.limp ? Math.max(0, Math.sin(ph)) * .1 : 0, breath = Math.sin((A.t || 0) * 1.7 + (A.seed || 0) * 9) * .006;
-  if (act === 'push') lean += .4;
+  if (act === 'push') lean += .4; if (act === 'drag') lean += .62; if (act === 'tend') lean += .25;
   const aim = act === 'bow' ? A.raise || 0 : 0;
   if (aim) tw = 1.15 * aim;
   const pel = [0, sit ? .5 : .93 - c * .36 - limp - knee * .4 + Math.abs(Math.cos(ph)) * .025 * mv, 0], sl = Math.sin(lean), cl = Math.cos(lean);
@@ -52,11 +52,14 @@ export function pose(A) {
     else haR = w ? L([-.3, sc[1] + .32, -.1], [-.02, sc[1] - .3, .52], Math.min(1, w * 2.2)) : [-.28, sc[1] - .3, .28];
   } else if (act === 'carry') { haL = [.24, sc[1] + .16, .1]; haR = [-.24, sc[1] + .16, .1]; }
   else if (act === 'push') { haL = [.17, sc[1] - .12, sc[2] + .42]; haR = [-.17, sc[1] - .12, sc[2] + .42]; }
+  else if (act === 'drag') { haL = [.17, .52, .5]; haR = [-.17, .52, .5]; }
+  else if (act === 'tend') { const q = (A.t || 0) * 5; haL = [.13, .42 + sin(q) * .05, .5]; haR = [-.1 + cos(q) * .08, .45 + cos(q) * .07, .48 + sin(q) * .05]; }
   else if (climb) { haL = [.17, sc[1] + .12 + Math.max(0, -s) * .3, .3]; haR = [-.17, sc[1] + .12 + Math.max(0, s) * .3, .3]; }
   else if (sit) { haL = [.17, .86, .4]; haR = [-.17, .86, .38]; }
-  if (knee && !A.shield) haL = L(haL, [.13, .55, .3], knee); // 一手撐著腿
-  if (A.shield && !climb && act !== 'carry' && act !== 'push') { const u = A.guard || 0; haL = L([.27, sc[1] - .3, .22], [.12, sc[1] - .06 + (A.pitchUp || 0) * .1, .38], u); }
-  if (fall) { const f = fall; haL = L(haL, [.5, sc[1] + .22, .1], f * .8); haR = L(haR, [-.42, sc[1] - .1, .16], f * .8); foL = L(foL, [.24, .1, .05], f); foR = L(foR, [-.13, .16, .12], f); }
+  if (knee && !A.shield && act !== 'tend') haL = L(haL, [.13, .55, .3], knee); // 一手撐著腿
+  if (A.shield && !climb && act !== 'carry' && act !== 'push' && act !== 'drag' && act !== 'tend') { const u = A.guard || 0; haL = L([.27, sc[1] - .3, .22], [.12, sc[1] - .06 + (A.pitchUp || 0) * .1, .38], u); }
+  if (act === 'lie') { const b = .05 * sin((A.t || 0) * 1.6); haL = [.16, 1.12, .2 + b]; haR = [-.3, .82, .08]; foL = [.13, .06, .04]; foR = [-.15, A.seed > .5 ? .2 : .06, .02]; }
+  else if (fall) { const f = fall; haL = L(haL, [.5, sc[1] + .22, .1], f * .8); haR = L(haR, [-.42, sc[1] - .1, .16], f * .8); foL = L(foL, [.24, .1, .05], f); foR = L(foR, [-.13, .16, .12], f); }
   const hiL = [.1, pel[1], 0], hiR = [-.1, pel[1], 0], kn = sit ? [0, 1, .3] : [0, .1, 1];
   const elL = ik(shL, haL, .29, ...poleL), elR = ik(shR, haR, .29, ...poleR), knL = ik(hiL, foL, .46, ...kn), knR = ik(hiR, foR, .46, ...kn);
   const pts = [pel, neck, head, shL, shR, elL, elR, haL, haR, hiL, hiR, knL, knR, foL, foR], j = A.j || (A.j = new Float32Array(45));
