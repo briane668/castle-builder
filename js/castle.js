@@ -2,6 +2,7 @@
 import * as T from '../lib/three.module.min.js';
 import { rand, noise } from './tex.js';
 import { gapW } from './scars.js';
+import { toRoad } from './village.js';
 import { LAY, TOWERH, CORNERH, WATCHH, MACH, SLOTS, wallTop, MED } from './layout.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z), smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -107,13 +108,13 @@ function drum(B, cx, cz, r, h, cut, o = {}) { // 圓塔：厚牆、樓板、屋�
     }
   }
 }
-function barrel(B, x, y, z) { B.cyl('wood', x, y, z, .36, .44, .5, 12); B.cyl('wood', x, y + .5, z, .44, .36, .5, 12); B.cyl('iron', x, y + .2, z, .425, .43, .07, 12); B.cyl('iron', x, y + .75, z, .43, .42, .07, 12); }
+export function barrel(B, x, y, z) { B.cyl('wood', x, y, z, .36, .44, .5, 12); B.cyl('wood', x, y + .5, z, .44, .36, .5, 12); B.cyl('iron', x, y + .2, z, .425, .43, .07, 12); B.cyl('iron', x, y + .75, z, .43, .42, .07, 12); }
 export function ladder(B, a, b, w = .4, k = 'log') {
   const d = b.clone().sub(a), side = V(d.z, 0, -d.x); if (side.lengthSq() < .01) side.set(1, 0, 0); side.normalize().multiplyScalar(w); const n = Math.round(d.length() / .55);
   B.beam(k, a.clone().add(side), b.clone().add(side), .07, 6); B.beam(k, a.clone().sub(side), b.clone().sub(side), .07, 6);
   for (let i = 1; i < n; i++) { const p = a.clone().lerp(b, i / n); B.beam(k, p.clone().add(side), p.clone().sub(side), .045, 5); }
 }
-function house(B, x, z, w, d, h, ry, k = 'plaster', roof = 'roof') {
+export function house(B, x, z, w, d, h, ry, k = 'plaster', roof = 'roof') {
   const M = new T.Matrix4().makeRotationY(ry).setPosition(x, 0, z), C = new Batch(), rh = w * .55;
   C.box('rubble', 0, 0, 0, w + .15, .7, d + .15); C.box(k, 0, .7, 0, w, h - .7, d);
   if (k === 'plaster') for (const sx of [-1, 1]) { for (let i = 0; i <= 3; i++) C.box('dark', sx * (w / 2 + .02), .7, -d / 2 + .1 + i * (d - .2) / 3, .12, h - .7, .2); C.box('dark', sx * (w / 2 + .02), h * .55, 0, .12, .18, d); for (const sz of [-1, 1]) { C.box('dark', sx * (w / 2 - .1), .7, sz * (d / 2 + .02), .2, h - .7, .12); } }
@@ -279,27 +280,29 @@ export function updateGate(P, S, t) {
 
 // ---- 地形 ----
 const sd = (x, z) => { const cx = Math.abs(x) - 22.5, cz = Math.abs(z + 17) - 12.5; return Math.hypot(Math.max(cx, 0), Math.max(cz, 0)) + Math.min(Math.max(cx, cz), 0) - 5; };
+/** 家鄉那塊地是平的。1 是村子裡，0 是村外。 */
+const home = (x, z) => 1 - smooth(0, 16, Math.hypot(Math.max(24 - x, x - 76, 0), Math.max(-64 - z, z - 8, 0)));
 export function ground(x, z) {
   const d = sd(x, z); let h = 0;
-  const far = smooth(34, 90, Math.max(Math.abs(x) * 1.05, z < 0 ? -z - 8 : z - 42)); h += far * (noise(x * .028 + 5, z * .028 + 9) * 15 - 4.5) + smooth(11, 26, d) * (noise(x * .16, z * .16) - .5) * .5; return h;
+  const far = smooth(34, 90, Math.max(Math.abs(x) * 1.05, z < 0 ? -z - 8 : z - 42)); h += far * (noise(x * .028 + 5, z * .028 + 9) * 15 - 4.5) + smooth(11, 26, d) * (noise(x * .16, z * .16) - .5) * .5; return h * (1 - home(x, z));
 }
 export function buildTerrain(mats) {
   const G = new T.Group(), n = 230, geo = new T.PlaneGeometry(2, 2, n, n), p = geo.attributes.position, uv = geo.attributes.uv, col = new Float32Array(p.count * 3), c = new T.Color(), m = v => Math.sign(v) * (Math.abs(v) * 78 + Math.abs(v) ** 5 * 130);
   for (let i = 0; i < p.count; i++) {
     const x = m(p.getX(i)), z = m(p.getY(i)) + 6, y = ground(x, z), d = sd(x, z), a = noise(x * .11, z * .11), b = noise(x * .5 + 7, z * .5); p.setXYZ(i, x, y, z); uv.setXY(i, x, z);
     const road = 1 - smooth(1.9, 3.8, Math.abs(x - Math.sin(Math.max(0, z - 20) * .06) * 2.4) + (b - .5) * 1.6), yard = 1 - smooth(-2, 1.4, d + b * 1.2), worn = (1 - smooth(1, 7, d + a * 3)) * .75; // 牆腳被踩禿的泥地
-    c.setRGB(.2 + a * .13, .29 + a * .1, .085 + b * .04); const mud = new T.Color(.33 + b * .07, .25 + b * .05, .15); c.lerp(mud, worn); if (z > -2) c.lerp(mud, road * .9); c.lerp(new T.Color(.37 + b * .08, .31 + b * .06, .21), yard); col.set([c.r, c.g, c.b], i * 3);
+    c.setRGB(.2 + a * .13, .29 + a * .1, .085 + b * .04); const mud = new T.Color(.33 + b * .07, .25 + b * .05, .15); c.lerp(mud, worn); if (z > -2) c.lerp(mud, road * .9); c.lerp(mud, (1 - smooth(1, 2.6, toRoad(x, z) + (b - .5) * 1.4)) * .85); c.lerp(new T.Color(.37 + b * .08, .31 + b * .06, .21), yard); col.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new T.BufferAttribute(col, 3)); const ix = geo.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; } geo.computeVertexNormals();
   const mesh = new T.Mesh(geo, mats.ground); mesh.receiveShadow = true; G.add(mesh);
   const R = rand(5), M = new T.Matrix4(), Q = new T.Quaternion(), inst = (g, mat, list, sh = true) => { const I = new T.InstancedMesh(g, mat, list.length); list.forEach((o, i) => { I.setMatrixAt(i, M.compose(V(o.x, o.y, o.z), Q.setFromEuler(new T.Euler(0, o.r, 0)), V(o.s, o.s * (o.h || 1), o.s))); if (o.c) I.setColorAt(i, o.c); }); I.castShadow = sh; I.receiveShadow = true; G.add(I); return I; };
   // 草叢、石頭
   const bl = [];  for (let k = 0; k < 6; k++) { const a = k * 1.05, r = .16, x = Math.cos(a) * r, z = Math.sin(a) * r, w = .05; { const A = [x - w * Math.sin(a), 0, z + w * Math.cos(a)], B = [x + w * Math.sin(a), 0, z - w * Math.cos(a)], T3 = [x * 2.6, .42 + (k % 3) * .1, z * 2.6]; bl.push(...A, ...B, ...T3, ...B, ...A, ...T3); } }
-  const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(bl, 3)); gg.setAttribute('normal', new T.Float32BufferAttribute(bl.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); const tufts = []; while (tufts.length < 2600) { const x = (R() - .5) * 120, z = R() * 110 - 48; if (sd(x, z) < 1.5 + noise(x * .3, z * .3) * 4 || Math.abs(x) < 3.6 || noise(x * .13, z * .13) < .38) continue; tufts.push({ x, y: ground(x, z), z, r: R() * 6, s: .7 + R() * .9, c: new T.Color(.27 + R() * .14, .36 + R() * .12, .1) }); }
+  const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(bl, 3)); gg.setAttribute('normal', new T.Float32BufferAttribute(bl.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); const tufts = []; while (tufts.length < 2600) { const x = (R() - .5) * 120, z = R() * 110 - 48; if (sd(x, z) < 1.5 + noise(x * .3, z * .3) * 4 || Math.abs(x) < 3.6 || noise(x * .13, z * .13) < .38 || toRoad(x, z) < 2.4) continue; tufts.push({ x, y: ground(x, z), z, r: R() * 6, s: .7 + R() * .9, c: new T.Color(.27 + R() * .14, .36 + R() * .12, .1) }); }
   inst(gg, new T.MeshLambertMaterial({ side: T.FrontSide }), tufts, false);
-  const rocks = []; for (let i = 0; i < 90; i++) { const x = (R() - .5) * 110, z = R() * 95 - 40; if (sd(x, z) < 6 || Math.abs(x) < 4) continue; rocks.push({ x, y: ground(x, z) - .1, z, r: R() * 6, s: .2 + R() ** 3 * 1.1, h: .7 }); } inst(new T.DodecahedronGeometry(1, 0), new T.MeshStandardMaterial({ color: 0x837d70, roughness: 1, flatShading: true }), rocks);
+  const rocks = []; for (let i = 0; i < 90; i++) { const x = (R() - .5) * 110, z = R() * 95 - 40; if (sd(x, z) < 6 || Math.abs(x) < 4 || home(x, z) > .9) continue; rocks.push({ x, y: ground(x, z) - .1, z, r: R() * 6, s: .2 + R() ** 3 * 1.1, h: .7 }); } inst(new T.DodecahedronGeometry(1, 0), new T.MeshStandardMaterial({ color: 0x837d70, roughness: 1, flatShading: true }), rocks);
   // 樹：樹幹加幾團葉子
-  const tr = [], ev = []; for (let i = 0; i < 1500 && tr.length + ev.length < 330; i++) { const x = (R() - .5) * 230, z = R() * 220 - 115, d = sd(x, z); if (d < 17 || (Math.abs(x) < 31 && z > 0 && z < 96) || noise(x * .05 + 3, z * .05) < .42) continue; (noise(x * .03, z * .03 + 40) > .5 ? ev : tr).push({ x, y: ground(x, z) - .2, z, r: R() * 6, s: .8 + R() * .7, c: new T.Color().setHSL(.21 + R() * .07, .34 + R() * .1, .29 + R() * .1) }); }
+  const tr = [], ev = []; for (let i = 0; i < 1500 && tr.length + ev.length < 330; i++) { const x = (R() - .5) * 230, z = R() * 220 - 115, d = sd(x, z); if (d < 17 || (Math.abs(x) < 31 && z > 0 && z < 96) || noise(x * .05 + 3, z * .05) < .42 || (home(x, z) > .6 && !(z < -57 && x < 50))) continue; (noise(x * .03, z * .03 + 40) > .5 ? ev : tr).push({ x, y: ground(x, z) - .2, z, r: R() * 6, s: .8 + R() * .7, c: new T.Color().setHSL(.21 + R() * .07, .34 + R() * .1, .29 + R() * .1) }); }
   const blob = B => { const g = []; for (const [x, y, z, r] of B) { const q = new T.IcosahedronGeometry(r, 2), a = q.attributes.position; for (let i = 0; i < a.count; i++) { const k = .78 + noise(a.getX(i) * 2.6 + x * 9 + 40, a.getY(i) * 2.6 + a.getZ(i) * 2.1 + 40) * .5; a.setXYZ(i, a.getX(i) * k + x, a.getY(i) * k + y, a.getZ(i) * k + z); } q.computeVertexNormals(); g.push(q); } return g; };
   const join = L => { const C = new Batch(); for (const q of L) C.geo('a', q); const a = C.m.a, g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(a.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(a.n, 3)); return g; };
   const leaf = new T.MeshStandardMaterial({ roughness: 1, flatShading: true }), bark = new T.MeshStandardMaterial({ color: 0x5b4632, roughness: 1 }), trunk = new T.CylinderGeometry(.14, .3, 3, 7); trunk.translate(0, 1.5, 0);

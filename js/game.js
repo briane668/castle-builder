@@ -17,8 +17,8 @@ export const ENG = {
   cat: { n: '投石車', cost: 320, d: '上弦慢，拋出大石越過城牆，砸倒一整群人和攻城槌。' },
 };
 export const FOE = {
-  militia: { n: '民兵', hp: 46, sp: 2.2, dmg: 11, gold: 5 }, shield: { n: '盾兵', hp: 72, sp: 1.9, dmg: 13, gold: 7, shield: 1 },
-  knight: { n: '重甲兵', hp: 135, sp: 1.6, dmg: 24, gold: 12, armor: 1 }, bow: { n: '敵弓手', hp: 36, sp: 2, dmg: 8, gold: 7 },
+  militia: { n: '民兵', hp: 46, sp: 2.2, dmg: 11, gold: 4 }, shield: { n: '盾兵', hp: 72, sp: 1.9, dmg: 13, gold: 5, shield: 1 },
+  knight: { n: '重甲兵', hp: 135, sp: 1.6, dmg: 24, gold: 7, armor: 1 }, bow: { n: '敵弓手', hp: 36, sp: 2, dmg: 8, gold: 5 },
 };
 /** 城堡階段。每一階都要換輪廓，也要給新的打法。 */
 export const STAGES = [
@@ -32,6 +32,18 @@ export const UP = { // 每一項都要在城堡上看得見。st 是需要的階
   door: { n: '城門包鐵', max: 2, cost: [45, 80], st: 0, d: '門板釘上鐵條，再包滿鐵皮，每級更耐撞。' }, bow: { n: '主角裝備', max: 3, cost: [50, 95, 150], st: 0, d: '換上更好的弓和披風，拉弓更快，箭和劍都更痛。' },
   barracks: { n: '兵舍', max: 1, cost: [80], st: 1, d: '內院蓋起兵舍，能多帶四個人，步兵更耐打。' }, port: { n: '全鐵閘門', max: 1, cost: [70], st: 1, d: '木柵閘門換成全鐵打造，耐久多 200。' }, murder: { n: '殺人孔', max: 1, cost: [75], st: 1, d: '城門上方加蓋投石間，你和守軍都能往通道砸石頭。' },
 };
+/** 家鄉：每一項都是村子裡的建築。gold 是每守住一波的收成。 */
+Object.assign(UP, {
+  farm: { n: '麥田', max: 3, cost: [40, 60, 90], st: 0, home: 1, d: '開一塊麥田，每波收成 26 金。第二級加穀倉，第三級加糧垛。' }, homes: { n: '民居', max: 3, cost: [45, 65, 95], st: 0, home: 1, d: '每級多兩戶人家，每波繳稅 28 金，也能多帶兩個守軍。' },
+  mill: { n: '風車磨坊', max: 1, cost: [60], st: 0, home: 1, d: '麥子磨成麵粉再賣，麥田收成多一半。' }, lumber: { n: '伐木場', max: 2, cost: [45, 80], st: 0, home: 1, d: '自己供應木料，城堡強化和器具每級便宜 15%。' },
+  quarry: { n: '採石場', max: 2, cost: [60, 90], st: 1, home: 1, d: '自己開採石料，城堡升階每級便宜 15%。' }, smithy: { n: '鐵匠鋪', max: 2, cost: [70, 110], st: 1, home: 1, d: '回收戰場上的兵器。每擊倒 10 人，每級多賺 5 金。' },
+  market: { n: '市集', max: 2, cost: [80, 130], st: 1, home: 1, d: '商人來做買賣，麥田和民居的收入每級多 25%。' },
+});
+/** 實際價格：採石場讓升階便宜，伐木場讓城堡強化和器具便宜。 */
+export const price = k => { const u = UP[k]; return u ? u.home ? u.cost[S.up[k]] : off(u.cost[S.up[k]]) : off(ENG[k].cost); }, stagePrice = n => Math.round(STAGES[n].cost * (1 - .15 * S.up.quarry));
+const off = c => Math.round(c * (1 - .15 * S.up.lumber));
+/** 家鄉每波的收成，kills 是這一波擊倒的人數。回傳 [[設施, 金額], …]。 */
+export function harvest(kills = 0) { const u = S.up, k = 1 + .25 * u.market; return [['farm', Math.round(26 * u.farm * (1 + .5 * u.mill) * k)], ['homes', Math.round(28 * u.homes * k)], ['smithy', Math.round(kills * .5 * u.smithy)]].filter(a => a[1]); }
 export const WAVES = [
   { m: 8, tip: '一小隊民兵盯上了你的木寨。' }, { m: 12, b: 2, l: 1, tip: '第一架雲梯。跑過去推倒它。' }, { m: 14, s: 4, b: 2, l: 1, tip: '敵弓手會在遠處壓制牆上的人。' },
   { m: 15, s: 5, b: 3, l: 2, tip: '雲梯會同時攻東西兩面牆。' }, { m: 16, s: 7, b: 4, l: 1, r: 1, tip: '攻城槌來了，直衝城門。' }, { m: 20, s: 8, b: 5, k: 2, l: 3, tip: '重甲兵混在人群裡，擋得住一般的箭。' },
@@ -51,8 +63,8 @@ export const postOf = m => m.spot || m.pt;
 const spotOf = (at, face = 0) => { const s = standAt(at), side = at.g[0] === 'w' ? at.g[1] : null; return { x: at.x, y: s ? s[0] : 0, z: at.z, face, side, yard: at.g === 'yard' ? 1 : 0, zone: at.g === 'yard' ? 'yard' : side || 'top' }; };
 /** 瞭望台只能爬梯子，上面的人整場待在那裡。 */
 export const perch = m => m.at.g[0] === 'k' && LAY.stage < 3;
-/** 人數上限：階段加兵舍。休養中的人也佔名額，回來才有位子。 */
-export const cap = () => [14, 18, 22, 26][S.stage] + (S.up.barracks ? 4 : 0);
+/** 人數上限：階段加兵舍加民居。休養中的人也佔名額，回來才有位子。 */
+export const cap = () => [14, 18, 22, 26][S.stage] + (S.up.barracks ? 4 : 0) + 2 * S.up.homes;
 export const force = () => S.men.length + S.hurt.length;
 const presetAt = p => ({ x: p.x, z: p.z, g: groupOf(p) }), hold = (at, r = .5) => S.men.some(m => m.at.g === at.g && hypot(m.at.x - at.x, m.at.z - at.z) < r);
 export const openPosts = sword => POSTS.filter(p => postOpen(p) && (p.kind === 'sword') === sword && !hold(presetAt(p), .8)).map(p => spotOf(presetAt(p)));
@@ -88,15 +100,15 @@ function day() { // 回到白天：整補、修門
   M.ward(); for (const m of S.men) { m.job = null; m.away = 0; m.med = null; m.knee = 0; m.hp = m.max = manHp(m.kind); if (m.tier !== S.stage) { m.tier = S.stage; m.look = null; } m.st = 'look'; m.target = null; m.crouch = 0; m.blind = 0; place(m); pose(m); }
   G.hero = { ...HERO, mine: 1, hero: 1, act: 'bow', yaw: .25, pitch: 0, draw: 0, raise: 0, reach: 0, hp: 100, seed: .3, t: 0, hold: 0, cool: 0, down: 0 }; pose(G.hero);
 }
-export function buy(k) { const u = UP[k], l = S.up[k]; if (!G.day || l >= u.max || S.gold < u.cost[l] || S.stage < u.st || S.stage > (u.to ?? 9)) return false; S.gold -= u.cost[l]; S.up[k]++; if (k === 'door') S.scars.door = S.scars.boards = 0; arrange(); G.portHp = maxPort(); G.doorHp = maxDoor(); if (M.rejoin().length) M.ward(); hooks.rebuild(k); save(); return true; }
+export function buy(k) { const u = UP[k], l = S.up[k]; if (!G.day || l >= u.max || S.gold < price(k) || S.stage < u.st || S.stage > (u.to ?? 9)) return false; S.gold -= price(k); S.up[k]++; if (u.home) { hooks.rebuild(k); save(); return true; } if (k === 'door') S.scars.door = S.scars.boards = 0; arrange(); G.portHp = maxPort(); G.doorHp = maxDoor(); if (M.rejoin().length) M.ward(); hooks.rebuild(k); save(); return true; }
 export function ascend() { // 升階：城堡整座換樣
-  const n = STAGES[S.stage + 1]; if (!G.day || !n || !n.cost || S.gold < n.cost) return false; S.gold -= n.cost; setStage(S.stage + 1); arrange(true);
+  const n = STAGES[S.stage + 1]; if (!G.day || !n || !n.cost || S.gold < stagePrice(S.stage + 1)) return false; S.gold -= stagePrice(S.stage + 1); setStage(S.stage + 1); arrange(true);
   for (const p of [0, ['L1', 'R1'], ['L2', 'R2', 'R3'], ['TL1', 'TR1', 'TR2']][S.stage]) if (force() < cap()) S.men.push(mkMan(p === 'R2' || p === 'TR2' ? 'xbow' : 'archer', fit(presetAt(POSTS.find(q => q.id === p)), S.men.map(m => m.at)))); // 新城落成，有人來投奔
   if (M.rejoin().length) M.ward(); save(); return true;
 }
 M.setup(mkMan, h => fit(h.at, S.men.map(m => m.at)));
 export function build(slot, kind) { // 在槽位架設或換掉器具
-  const s = SLOTS[slot]; if (!G.day || !MACH[slot] || !s || S.gold < ENG[kind].cost || S.eng[slot] === kind || (s.only && s.only !== kind)) return false; if (S.eng[slot]) S.gold += ENG[S.eng[slot]].cost >> 1; S.gold -= ENG[kind].cost; S.eng[slot] = kind; engines(); hooks.rebuild(slot); save(); return true;
+  const s = SLOTS[slot]; if (!G.day || !MACH[slot] || !s || S.gold < price(kind) || S.eng[slot] === kind || (s.only && s.only !== kind)) return false; if (S.eng[slot]) S.gold += ENG[S.eng[slot]].cost >> 1; S.gold -= price(kind); S.eng[slot] = kind; engines(); hooks.rebuild(slot); save(); return true;
 }
 function engines() { G.eng = Object.keys(S.eng).filter(k => MACH[k]).map(id => ({ id, kind: S.eng[id], x: SLOTS[id].at[0], y: SLOTS[id].at[1], z: SLOTS[id].at[2], yaw: 0, pitch: 0, load: 0, swing: 0 })); }
 export function setStage(n) { S.stage = n; S.scars = newScars(); G.stuck = []; G.props = []; applyStage(n); day(); }
@@ -358,5 +370,5 @@ export function step(dt) {
   G.arrows = G.arrows.filter(a => !stepArrow(a, dt));
   if (!G.spawn.length) { const L = G.foes.filter(f => !f.dead); const sig = L.length + '/' + S.men.length + '/' + (G.doorHp + G.portHp + G.flag | 0); G.lull = sig === G.sig ? (G.lull || 0) + dt : 0; G.sig = sig; // 四十秒沒有進展就退兵
     G.rout = L.length && L.length < 4 && L.every(f => f.zone === 'field') ? (G.rout || 0) + dt : 0; if (G.rout > 7 || G.lull > 40) { G.rout = G.lull = 0; for (const f of L) { if (f.goal === 'flee' || f.zone !== 'field') continue; if (f.team) { f.team.crew = []; f.team = null; } f.goal = 'flee'; hooks.say(f, '快逃！', 'dim'); } } } // 剩兩三個人就潰逃，不會一個人敲門敲到底
-  if (!G.over && !G.spawn.length && !G.foes.some(f => !f.dead)) { G.endT = (G.endT || 0) + dt; if (G.endT > 2) { G.endT = 0; const b = 60 + S.wave * 14; S.gold += b; S.wave++; const k = G.waveKills, fallen = G.bodies.filter(m => !m.wound).length, did = G.crewDid, med = M.dayBreak(); settle(); day(); save(); hooks.dawn({ bonus: b, kills: k, fallen, did, ...med }); } }
+  if (!G.over && !G.spawn.length && !G.foes.some(f => !f.dead)) { G.endT = (G.endT || 0) + dt; if (G.endT > 2) { G.endT = 0; const b = 60 + S.wave * 14, crop = harvest(G.waveKills); S.gold += b + crop.reduce((a, c) => a + c[1], 0); S.wave++; const k = G.waveKills, fallen = G.bodies.filter(m => !m.wound).length, did = G.crewDid, med = M.dayBreak(); settle(); day(); save(); hooks.dawn({ bonus: b, crop, kills: k, fallen, did, ...med }); } }
 }

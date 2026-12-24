@@ -17,14 +17,16 @@ module.exports = (X, Q, K, LAY) => {
   }
   const ORDER = [['C2 SR1 SL1 WL2 WR2', 'stakes watchL watchR hoard'], ['C2 SR1 SL1 WL2 WR2 Y2', 'murder door bow WL1 WR1 barracks port'], ['C2 SR1 SL1 WL2 WR2 Y2 Y3', 'murder door bow barracks port Y4 WL1 WR1 bow door SL2 SR2 bow'], ['C2 SR1 SL1 WL2 WR2 Y2 Y3', 'murder ER:bal EL:cat EY:cat door bow WL1 WR1 bow barracks SL2 SR2 Y4 TL2 port door Y5 Y6 bow WL3 WR3']];
   const kind = p => p[0] === 'S' || p[0] === 'Y' ? 'sword' : /[12]$/.test(p) && S.stage > 1 && p[0] !== 'C' ? 'xbow' : 'archer';
-  function shop(save = true) {
-    for (let i = 0; i < 3; i++) { const [a, b] = ORDER[S.stage]; for (const p of a.split(' ')) X.hire(kind(p), p); if (save && S.stage < 3 && X.ascend()) continue; const next = X.STAGES[S.stage + 1]; if (save && next && S.wave >= [1, 3, 6][S.stage] && S.gold > next.cost * .35) return; for (const k of b.split(' ')) k.includes(':') ? X.build(...k.split(':')) : X.UP[k] ? X.buy(k) : X.hire(kind(k), k); return; }
+  const HOME = 'farm homes quarry farm homes mill lumber smithy quarry farm market homes smithy market lumber'.split(' ');
+  function village() { let n = 0; const nx = S.stage < 3 && X.stagePrice(S.stage + 1); if (nx && S.gold >= nx) return; for (const k of HOME) { const u = X.UP[k]; if (S.wave < 9 && n < 1 + (S.wave > 2) && S.up[k] < u.max && S.stage >= u.st && HOME.slice(0, HOME.indexOf(k, 0)).every(q => S.up[q] > 0 || S.stage < X.UP[q].st) && X.buy(k)) n++; } }
+  function shop(save = true, home = true) {
+    for (let i = 0; i < 3; i++) { const [a, b] = ORDER[S.stage]; for (const p of a.split(' ')) X.hire(kind(p), p); if (!i && home) village(); if (save && S.stage < 3 && X.ascend()) continue; const next = X.STAGES[S.stage + 1]; if (save && next && S.wave >= [1, 3, 6][S.stage] && S.gold > next.cost * .35) return; for (const k of b.split(' ')) k.includes(':') ? X.build(...k.split(':')) : X.UP[k] ? X.buy(k) : X.hire(kind(k), k); if (S.stage > 2) { for (const k of ['xbow', 'sword', 'xbow', 'xbow']) if (S.gold > 200) X.hire(k); X.muster(); } return; }
   }
   /** 玩整局。smart：城主會救火；否則站著不動。 */
-  function campaign(smart, crew = true, onStep) {
+  function campaign(smart, crew = true, onStep, home = true) {
     X.load(true); Q.start(crew); const notes = []; let time = 0, stuck = false;
     while (S.wave < X.WAVES.length) {
-      const g0 = S.gold; shop(); const n = S.men.length, w = S.wave, B = mk(); let t = 0; X.startWave();
+      const g0 = S.gold; shop(true, home); const n = S.men.length, w = S.wave, B = mk(); let t = 0; X.startWave();
       for (; !G.day && !G.over; t++) { if (t > 30 * 420) { stuck = true; break; } if (smart) fight(B); X.step(dt); if (onStep) onStep(); }
       rel(); time += t / 30; notes.push(`  波${w + 1} 階${S.stage} 金${g0}>${S.gold} 人${n}>${S.men.length} ${t / 30 | 0}秒 門${G.doorHp | 0} 旗${G.flag | 0}${G.over ? ' 輸' : ''}`); if (G.over || stuck) break;
     } return { win: S.wave >= X.WAVES.length, wave: S.wave, stage: S.stage, time, stuck, notes };
