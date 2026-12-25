@@ -10,7 +10,7 @@ import { rescues, rescue, reach, letGo } from './medic.js';
 import { stoneK, tally } from './estate.js';
 import { pose } from './pose.js';
 import { blow, gash } from './react.js';
-const { G, S, hooks } = X, { hypot, atan2, min, max, abs, sin, cos, random } = Math;
+const { G, S, hooks } = X, { hypot, atan2, min, max, abs, sin, cos, random, ceil, round } = Math;
 
 // ---- 路線：路點連成網，守軍和測試機器人共用。換階段就重建 ----
 export const N = {}; let LINK = {}, memo = {}, built = '';
@@ -32,10 +32,21 @@ function stride(m, x, z, sp, dt) { // 朝一點走，順著樓梯上下
   const dx = x - m.x, dz = z - m.z, d = hypot(dx, dz); if (d < .12) return true; const k = min(1, sp / (m.steep || 1) * dt / d), mx = dx * k, mz = dz * k; m.x += mx; m.z += mz; m.yaw = turn(m.yaw, atan2(dx, dz), dt * 10); m.mv = min(1, (m.mv || 0) + dt * 6); m.phase += dt * sp * 2.2;
   let b = null; for (const f of floors(m.x, m.z)) if (abs(f[0] - m.y) < .8 && (!b || f[0] > b[0])) b = f; if (b) { m.steep = 1 + abs(b[0] - m.y) / (hypot(mx, mz) || 1) * .55; m.y = b[0]; m.zone = b[1]; } return false;
 }
-/** 院子裡兩點之間有沒有水井、房子擋著。最後一小段不算，因為床和器具本身就在障礙旁邊。 */
-function clear(a, x, z) { const dx = x - a.x, dz = z - a.z, d = hypot(dx, dz), n = max(0, d - 1.5) / .5 | 0; for (let i = 2; i <= n; i++) if (!floors(a.x + dx * i * .5 / d, a.z + dz * i * .5 / d).some(f => abs(f[0]) < .6)) return false; return true; }
-function detour(m, p) { // 找看得到的路點繞過去
-  let b = null, s = 1e9; for (const k in N) if (N[k][3] === 'yard' && clear(m, N[k][0], N[k][2])) for (const e in N) if (N[e][3] === 'yard' && clear({ x: N[e][0], z: N[e][2] }, p.x, p.z)) { const q = hypot(N[k][0] - m.x, N[k][2] - m.z) + route(k, e).d + hypot(N[e][0] - p.x, N[e][2] - p.z); if (q < s) { s = q; b = [k, e]; } } return b && route(...b).path.every(k => N[k][3] === 'yard') ? route(...b).path.slice() : null;
+/** 同一片地面上直線走不通時，用小格子找路：繞開水井、房子、樓梯腳和牆頂內緣。腳下最高的那片地面要還是同一片，才算走得過去。 */
+const CELL = .4, seen = new Map(); let seenKey = '';
+const on = (r, y, x, z) => { let b = null; for (const f of floors(x, z)) if (abs(f[0] - y) < .8 && (!b || f[0] > b[0])) b = f; return !!b && b[2] === r; };
+const open = (r, y, i, j) => { const k = r + i + ',' + j; let v = seen.get(k); if (v === undefined) seen.set(k, v = [[0, 0], [.18, 0], [-.18, 0], [0, .18], [0, -.18]].every(o => on(r, y, i * CELL + o[0], j * CELL + o[1]))); return v; };
+const direct = (r, y, ax, az, bx, bz) => { // 中段左右各留出肩膀的寬度
+  const d = hypot(bx - ax, bz - az), n = ceil(d / .1), sx = (bz - az) / d * .15, sz = (ax - bx) / d * .15; for (let i = 1; i < n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, e = min(i, n - i) * d / n; if (!on(r, y, x, z) || e > .4 && !(on(r, y, x + sx, z + sz) && on(r, y, x - sx, z - sz))) return false; } return true;
+};
+function gridWay(m, p) {
+  if (m.y > 7.5 && LAY.stage) return null; // 塔頂有樓梯口，由 viaHole 繞
+  const r = regOf(m), y = m.y, key = [built, LAY.barr, LAY.bays.length].join(); if (key !== seenKey) { seen.clear(); seenKey = key; } if (direct(r, y, m.x, m.z, p.x, p.z)) return null;
+  const cell = q => { const a = round(q.x / CELL), b = round(q.z / CELL); let o = null, d = 1e9; for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) if (open(r, y, a + i, b + j)) { const e = hypot((a + i) * CELL - q.x, (b + j) * CELL - q.z); if (e < d) { d = e; o = [a + i, b + j]; } } return o; };
+  const a = cell(m), b = cell(p); if (!a || !b) return null; const from = new Map([[b + '', null]]), Q = [b]; // 從終點往回找，每格就知道下一步
+  for (let h = 0; h < Q.length && !from.has(a + ''); h++) { const [i, j] = Q[h]; for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const n = [i + u, j + v]; if (!from.has(n + '') && open(r, y, ...n) && (!u || !v || open(r, y, i + u, j) && open(r, y, i, j + v))) { from.set(n + '', Q[h]); Q.push(n); } } }
+  if (!from.has(a + '')) return null; const way = []; for (let c = a; c; c = from.get(c + '')) way.push([c[0] * CELL, 0, c[1] * CELL]);
+  const out = [way[0]]; for (let i = 0; i < way.length - 1;) { let k = way.length - 1; while (k > i + 1 && !direct(r, y, way[i][0], way[i][2], way[k][0], way[k][2])) k--; out.push(way[i = k]); } if (out[1] && direct(r, y, m.x, m.z, out[1][0], out[1][2])) out.shift(); return out; // 拉直，不走鋸齒
 }
 /** 外城牆：直線會越過垛口時，先回到牆頂中線再走。 */
 function viaLane(m, p) {
@@ -44,10 +55,11 @@ function viaLane(m, p) {
 }
 export function travel(m, p, dt, r = .15, sp = 3.9) {
   if (LAY.bays.length) { const v = viaBay(m, p); if (v && (bayOf(m) !== null || same(m, p))) { m.goal = null; m.way = null; stride(m, v.x, v.z, sp, dt); return false; } }
-  if (same(m, p)) { const v = viaLane(m, p); if (v) { stride(m, v.x, v.z, sp, dt); return false; } const g = (p.x | 0) + ',' + (p.z | 0); if (m.goal !== g) { m.goal = g; m.way = m.zone === 'yard' && !clear(m, p.x, p.z) ? detour(m, p) : null; }
-    if (m.way && m.way.length) { const n = N[m.way[0]]; if (stride(m, n[0], n[2], sp, dt)) m.way.shift(); return false; } m.way = null; if (hypot(m.x - p.x, m.z - p.z) < r) { m.mv = max(0, (m.mv || 0) - dt * 6); return true; } stride(m, p.x, p.z, sp, dt); return false; }
-  if (m.goal) { m.goal = null; m.way = null; } const to = nearNode(p.x, p.y, p.z, regOf(p)); if (!m.way || m.wayTo !== to) { m.wayTo = to; m.way = route(from(m), to).path.slice(); const [a, b] = m.way; if (b && !regOf(m).includes('>') && N[a][3] === N[b][3] && hypot(m.x - N[b][0], m.z - N[b][2]) < len(a, b)) m.way.shift(); }
-  if (!m.way.length) { m.way = null; stride(m, p.x, p.z, sp, dt); return false; } const n = N[m.way[0]]; if (stride(m, n[0], n[2], sp, dt)) m.way.shift(); return false;
+  if (same(m, p)) { const v = viaLane(m, p); if (v) { stride(m, v.x, v.z, sp, dt); return false; } const g = (p.x | 0) + ',' + (p.z | 0); if (m.goal !== g) { m.goal = g; m.way = gridWay(m, p); }
+    if (m.way && m.way.length) { const n = m.way[0]; if (stride(m, n[0], n[2], sp, dt)) m.way.shift(); return false; } m.way = null; if (hypot(m.x - p.x, m.z - p.z) < r) { m.mv = max(0, (m.mv || 0) - dt * 6); return true; } stride(m, p.x, p.z, sp, dt); return false; }
+  if (m.goal) { m.goal = null; m.way = null; } const to = nearNode(p.x, p.y, p.z, regOf(p)); if (!m.way || m.wayTo !== to) { m.wayTo = to; m.way = route(from(m), to).path.slice(); const [a, b] = m.way; if (b && !regOf(m).includes('>') && N[a][3] === N[b][3] && hypot(m.x - N[b][0], m.z - N[b][2]) < len(a, b)) m.way.shift();
+    const t = N[m.way[0]]; if (t && regOf(m) === t[3]) m.way.unshift(...gridWay(m, { x: t[0], y: t[1], z: t[2] }) || []); }
+  if (!m.way.length) { m.way = null; stride(m, p.x, p.z, sp, dt); return false; } const w = m.way[0], n = N[w] || w; if (stride(m, n[0], n[2], sp, dt)) m.way.shift(); return false;
 }
 
 // ---- 工作單 ----
@@ -154,7 +166,7 @@ const BR0 = 3.1; // 落石波及的半徑，石料坊的大石更廣
 function catapult(b, o, dt, k) { // 找人最多的一團，算好他們走到哪裡
   const BR = BR0 * (.5 + stoneK() / 2);
   b.load = min(1, b.load + dt / (6.5 * k)); b.pick = (b.pick || 0) - dt; const ok = f => alive(f) && f.z > 13 && f.z < 58;
-  if (!b.f || !ok(b.f) || b.pick < 0) { b.pick = .8; let s0 = 0; b.f = null; for (const f of G.foes) if (ok(f)) { let s = f.team && f.team.kind === 'ram' ? 3 : 0; for (const q of G.foes) if (ok(q) && hypot(q.x - f.x, q.z - f.z) < BR) s += q.armor ? 1.6 : 1; if (s > s0) { s0 = s; b.f = f; } } }
+  if (!b.f || !ok(b.f) || b.pick < 0) { b.pick = .8; let s0 = 0; b.f = null; for (const f of G.foes) if (ok(f)) { let s = f.team && f.team.kind === 'ram' ? 3 : f.team && f.team.kind === 'treb' ? 6 : 0; for (const q of G.foes) if (ok(q) && hypot(q.x - f.x, q.z - f.z) < BR) s += q.armor ? 1.6 : 1; if (s > s0) { s0 = s; b.f = f; } } }
   if (!b.f) return; const T = 2.6, x = b.f.x + b.f.vx * T, z = b.f.z + b.f.vz * T, yaw = atan2(x - b.x, z - b.z); b.yaw = turn(b.yaw, yaw, dt * 1.1);
   if (b.load >= 1 && abs(b.yaw - yaw) < .04) { b.load = 0; b.swing = 1; const y0 = b.y + 4, ox = b.x + sin(yaw), oz = b.z + cos(yaw), e = () => (random() + random() - 1) * (o === G.hero ? .5 : 1.1); G.boulders.push({ x: ox, y: y0, z: oz, vx: (x + e() - ox) / T, vz: (z + e() - oz) / T, vy: (X.GRAV * T * T / 2 - y0) / T, by: o, r: .52 * stoneK() }); hooks.sfx('catapult'); count(o, 'cat'); }
 }
@@ -165,7 +177,7 @@ function boulders(dt) {
     if (b.done) { b.done += dt; b.x += b.vx * dt; b.z += b.vz * dt; b.vx *= 1 - dt * 3; b.vz *= 1 - dt * 3; return b.done < 9; } b.vy -= X.GRAV * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.y > .5) return true;
     b.y = b.r * .8; b.done = .01; b.vx *= .12; b.vz *= .12; let n = 0; hooks.fx('dust', b.x, .2, b.z); hooks.fx('chips', b.x, .4, b.z); hooks.sfx('crash', b); G.shakeHit = max(G.shakeHit || 0, .16);
     for (const f of G.foes) if (alive(f)) { const d = hypot(f.x - b.x, f.z - b.z); if (d > BR || f.y > 3) continue; X.hurtFoe(f, (d < 1.3 ? 150 : 82) * K * (f.armor && d > 1.3 ? .8 : 1), b.by); if (f.dead) { n++; tally('stone'); f.falling = 1; f.imp = null; f.vy = 3.5 + random() * 3; f.vx = (f.x - b.x) / (d || 1) * 3.5; f.vz = (f.z - b.z) / (d || 1) * 3.5 + 1.2; } else if (!f.team) floor(f, b); else f.stag = .8; }
-    for (const f of G.foes) if (alive(f) && !f.team && !f.kd && f.y < 3 && f.zone !== 'climb' && hypot(f.x - b.x, f.z - b.z) < BR + 1.6) floor(f, b); for (const t of G.teams) if (t.kind === 'ram' && hypot(t.x - b.x, t.z - b.z) < BR + 1) t.hp -= 130;
+    for (const f of G.foes) if (alive(f) && !f.team && !f.kd && f.y < 3 && f.zone !== 'climb' && hypot(f.x - b.x, f.z - b.z) < BR + 1.6) floor(f, b); for (const t of G.teams) if (t.kind !== 'ladder' && hypot(t.x - b.x, t.z - b.z) < BR + 1) t.hp -= 130;
     if (n > 1) {
       G.shakeHit = max(G.shakeHit || 0, .38);
       hooks.sfx('impact', b);

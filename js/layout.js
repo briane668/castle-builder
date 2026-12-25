@@ -117,7 +117,7 @@ export function floors(x, z) {
 const KEEP = ['roof', 'tL', 'tR'];
 export function stands(x, z) {
   const o = [], st = LAY.stage, s = x < 0 ? 'L' : 'R', a = abs(x);
-  for (const [y, , r] of floors(x, z)) { if (r.includes('>') || r[0] === 'k' && abs(a - LAY.wallOut) < 1.6 && abs(z + 4.1) < 1.8) continue; o.push([y, KEEP.includes(r) ? 'top' : r]); }
+  const F = floors(x, z); for (const [y, , r] of F) { if (F.some(f => f[0] > y && f[0] - y < .8)) continue; /* 樓梯腳疊著的地方，站了會被墊高 */ if (r.includes('>') || r[0] === 'k' && abs(a - LAY.wallOut) < 1.6 && abs(z + 4.1) < 1.8) continue; o.push([y, KEEP.includes(r) ? 'top' : r]); }
   if (st < 3 && LAY.watch && LAY.watch[s] && abs(a - LAY.wallOut) < 1.15 && abs(z - LAY.wallZ - .2) < .75) o.push([WATCHH, 'k' + s]);
   if (st > 2 && z > -20.5 && z < -19.9 && [-2, 0, 2].some(p => abs(x - p) < .3)) o.push([KEEPH, 'donjon']); return o;
 }

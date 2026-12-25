@@ -14,6 +14,8 @@ import { USES, GUESTS, choose, invite, guestFee, mercs, using, foodHp, bread } f
 import { doorLv, sites } from './scars.js';
 import { Crowd } from './people.js';
 import { makeGear, fx, drawBits } from './props.js';
+import { trebs } from './camp.js';
+import { makeCamp, campTags } from './campview.js';
 import { pose } from './pose.js';
 import { PLOTS, PLOT_LIMIT, LAY, MACH, SLOTS, wallTop, applyStage, floors, stands, tiles } from './layout.js';
 import * as X from './game.js';
@@ -116,7 +118,7 @@ $('#pan').addEventListener('focusin', e => { const t = e.target.closest('[data-p
 
 let tour = false; const setTour = v => { tour = v; document.body.classList.toggle('cine', v); if (v) { sel = tab = null; panel(); Object.assign(to, { x: 0, y: 4, z: -9, d: 74, e: .36 }); hooks.alert('點一下畫面結束欣賞'); } else Object.assign(to, VIEW.day()); };
 
-const drawGear = makeGear(scene, mats); hooks.fx = fx;
+const drawGear = makeGear(scene, mats), foeCamp = makeCamp(scene, mats); hooks.fx = fx;
 
 // ---- 飄字 ----
 const floats = []; hooks.say = (o, text, cls = '') => { const e = document.createElement('div'); e.className = 'fl ' + cls; e.textContent = text; $('#pins').append(e); floats.push({ e, x: o.x, y: (o.y || 0) + 2.9, z: o.z, t: 0 }); if (floats.length > 26) floats.shift().e.remove(); };
@@ -128,7 +130,7 @@ const VIEW = { home: () => ({ x: 0, y: 2, z: -23, d: 76, a: .02, e: 1.14 }), war
 const fit = () => max(1, 1.5 / cam.aspect) ** .8;
 const calm = matchMedia('(prefers-reduced-motion: reduce)'); // 系統設定減少動態的人，畫面不晃
 function camera(dt) { const k = 1 - Math.exp(-dt * (G.day ? 7 : war.fresh() ? 2.6 : 6)); if (G.shakeHit) { shakeT = G.shakeHit; G.shakeHit = 0; } for (const q in C) C[q] += (to[q] - C[q]) * k; const d = C.d * fit(), s = shakeT > 0 ? (shakeT -= dt, calm.matches ? 0 : max(0, min(.45, shakeT)) * d * .011) : 0, sx = (Math.random() - .5) * s, X0 = C.x + cos(C.a) * sx, Y0 = C.y + (Math.random() - .5) * s, Z0 = C.z - sin(C.a) * sx; cam.position.set(X0 + sin(C.a) * cos(C.e) * d, Y0 + sin(C.e) * d, Z0 + cos(C.a) * cos(C.e) * d); cam.lookAt(X0, Y0, Z0); cam.updateMatrixWorld(); }
-const clampCam = () => { to.d = min(S.stage > 3 ? 190 : 130, max(24, to.d)); to.e = min(1.35, max(.32, to.e)); to.x = min(G.day ? 74 : 34, max(-34, to.x)); to.z = min(56, max(to.x > 24 ? -62 : -34, to.z)); };
+const clampCam = () => { to.d = min(S.stage > 3 ? 190 : 130, max(24, to.d)); to.e = min(1.35, max(.32, to.e)); to.x = min(G.day ? 74 : 34, max(-34, to.x)); to.z = min(G.day ? 108 : 56, max(to.x > 24 ? -62 : -34, to.z)); };
 const pan = (dx, dy) => { const k = to.d * fit() * .00085; to.x -= (cos(to.a) * dx + sin(to.a) * dy / sin(to.e)) * k; to.z -= (-sin(to.a) * dx + cos(to.a) * dy / sin(to.e)) * k; clampCam(); };
 function resize() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); } addEventListener('resize', resize); resize();
 
@@ -166,17 +168,18 @@ function tap(e) { ndc.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerH
     const i = PLOTS.findIndex(([x,z],n) => (n < X.plotLimit() || S.plots[n]) && Math.abs(h.point.x-x)<2.95 && Math.abs(h.point.z-z)<2.95);
     if (i >= 0) return selectPlot(i);
   }
+  if (h && S.wave < X.lastWave() && Math.abs(h.point.x) < 33 && h.point.z > LAY.spawnZ - 12 && h.point.z < LAY.spawnZ + 30) { sel = null; tab = 'scout'; panel(); return lookCamp(); }
   if (h && S.stage && Math.abs(h.point.x) < 5 && h.point.z < -20.6 && h.point.z > -31) return openKeep();
   const l = h && near(h.point.x, h.point.z);
   if (l && X.UP[l[0]]?.home) return selectPlot(Math.max(0,S.plots.indexOf(l[0])));
   if (l) { sel = null; tab = l; } else { sel = null; tab = null; } panel(); }
 /** 議事廳：後面兩波的軍情。 */
-const ahead = w => `<p class="fore"><b>斥候回報 · 第 ${w.n + 1} 波 ${w.name}</b><br>${[['步卒', w.militia], ['盾兵', w.shields], ['重甲', w.knights], ['弓手', w.bows], ['雲梯', w.ladders], ['攻城槌', w.r]].filter(q => q[1]).map(q => q.join(' ')).join('、')}</p>`;
+const ahead = w => `<p class="fore"><b>斥候回報 · 第 ${w.n + 1} 波 ${w.name}</b><br>${[['步卒', w.militia], ['盾兵', w.shields], ['重甲', w.knights], ['弓手', w.bows], ['雲梯', w.ladders], ['攻城槌', w.r], ['投石車', trebs(w.n)]].filter(q => q[1]).map(q => q.join(' ')).join('、')}</p>`;
 function briefing() {
   const w = X.waveOf(S.wave), slots = S.stage + 1 - S.paths.length;
   const available = slots && S.gold >= X.pathCost;
   let h = `<h2>第 ${S.wave + 1} 波 · ${w.name}</h2>
-    <div class="scout"><button id="enemy" aria-label="切換敵軍">${S.orcs ? '獸人' : '人類'} ⇄</button>${[[S.orcs ? '掠奪者' : '民兵', w.militia], [S.orcs ? '盾衛' : '盾兵', w.shields], [S.orcs ? '勇士' : '重甲兵', w.knights], [S.orcs ? '獵手' : '弓手', w.bows], ['雲梯', w.ladders], ['攻城槌', w.r]].filter(([, n]) => n).map(([label, n]) => '<span>' + label + ' ' + n + '</span>').join(' ')}<p>${w.tip}</p>${D.forecast().map(ahead).join('')}</div>
+    <div class="scout"><button id="enemy" aria-label="切換敵軍">${S.orcs ? '獸人' : '人類'} ⇄</button>${[[S.orcs ? '掠奪者' : '民兵', w.militia], [S.orcs ? '盾衛' : '盾兵', w.shields], [S.orcs ? '勇士' : '重甲兵', w.knights], [S.orcs ? '獵手' : '弓手', w.bows], ['雲梯', w.ladders], ['攻城槌', w.r], ['投石車', trebs(S.wave)]].filter(([, n]) => n).map(([label, n]) => '<span>' + label + ' ' + n + '</span>').join(' ')}<p>${w.tip}</p>${D.forecast().map(ahead).join('')}</div>
     <h2>城堡專長 · 餘 ${slots} 格</h2>
     <p class="nt">每階一格，可混搭或累加，選定後本局不能更換。${slots ? '' : S.stage < 3 ? '升階後再選。' : '已選滿。'}</p>`;
   for (const [key, path] of Object.entries(X.paths)) {
@@ -278,10 +281,19 @@ function openCodex() { const on = tab === 'codex'; wipe(); if (cut) { cut = fals
 function codexMenu() {
   return `<h2>構造圖鑑</h2><p class="nt">你的城現在有這些構造。點名稱或畫面上的標籤，看它的真實用途。</p>` + book().map(c => `<div class="it codex${page === c ? ' on' : ''}"><button data-page="${c.k}" aria-expanded="${page === c}">${c.n}</button>${page === c ? `<p>${c.use}</p>${c.myth ? `<p class="nt">${c.myth}</p>` : ''}<p class="perk">現在：${escapeText(c.now())}</p>` : ''}</div>`).join('');
 }
+/** 打開軍情，鏡頭從城牆上望向敵營。面板擋住的那一側讓開。 */
+const lookCamp = () => { Object.assign(to, { x: 0, y: 2, z: LAY.spawnZ + 7, d: 104, a: PI + .25, e: .5 }); const w = $('#pan').offsetWidth; if (w < innerWidth * .6) pan(-w / 2, 0); else if (innerHeight > innerWidth) { to.d = 74; to.e = .9; to.a = PI; pan(0, innerHeight * .2); } }; // 直式手機：營地擺在面板下方
+let gaze = 0; /** 手機的面板會蓋住營地：關掉後先看四秒，再飛回城。 */
+function gazeCamp() { sel = tab = null; gaze = 1; Object.assign(to, { x: 0, y: 2, z: LAY.spawnZ + 5, d: innerHeight > innerWidth ? 74 : 104, a: PI, e: .6 }); clearTimeout(gazeCamp.t); gazeCamp.t = setTimeout(() => { if (gaze && free() && !tab && !sel && to.z > 58) Object.assign(to, VIEW.day()); gaze = 0; pinsUp(); }, 4000); }
+function campPins() {
+  for (const [id, e] of pins) if (id.startsWith('camp')) { e.remove(); pins.delete(id); } if (tab) gaze = 0; if (tab !== 'scout' && !gaze || !free()) return;
+  for (const [i, [t, x, y, z]] of campTags().entries()) { const e = document.createElement('div'); e.className = 'mk'; e.textContent = t; e.p = { x, y, z }; $('#pins').append(e); pins.set('camp' + i, e); }
+}
 function codexPins() {
   for (const c of CODEX) { const id = 'cx' + c.k, on = tab === 'codex' && free() && c.has(); let e = pins.get(id); if (!on) { if (e) e.style.display = 'none'; continue; } if (!e) { e = document.createElement('button'); e.textContent = c.n; e.onclick = () => turnTo(c.k); $('#pins').append(e); pins.set(id, e); } const [x, y, z] = c.at(); e.p = { x, y: y - 1.1, z }; e.style.display = !page || page === c || page.inside && c.inside ? '' : 'none'; e.className = 'pin tagged' + (page === c ? ' sel' : ''); }
 }
 function panel() {
+  if (G.day && to.z > 58 && tab && tab !== 'scout' && tab !== 'codex') Object.assign(to, VIEW.day()); // 看完營地要買東西，鏡頭回城
   if (tab || !G.day) peek = false; if (cut === 'keep' && (tab !== 'keep' || !rooms || !G.day)) { cut = false; rebuild(); }
   const p = $('#pan'); if (pv && !tab && !(sel && sel.slot)) preview(); if (!G.day || blue || (!sel && !tab)) { p.style.display = 'none'; pinsUp(); return; } p.style.display = tab === 'scout' ? '' : 'block'; let h = '<button class="x" aria-label="關閉">✕</button>'; p.className = tab === 'all' || tab === 'home' || tab === 'keep' || tab === 'codex' ? '' : 'fit';
   if (sel && sel.slot) { const k0 = S.eng[sel.slot], s = SLOTS[sel.slot]; h += `<h2>${s.n}的器具槽位</h2>${k0 ? `<p>現在架著${X.ENG[k0].n}。換掉會退回一半的錢。</p>` : '<p>守軍會自己上去操作，你站上去就由你接手。</p>'}`; for (const k in X.ENG) { if (s.only && s.only !== k) continue; const q = X.ENG[k]; h += `<div class="it pv" data-pv="${sel.slot}:${k}"><b>${q.n}</b><p>${q.d}</p><button data-eng="${k}" ${k === k0 || S.gold < X.price(k) ? 'disabled' : ''}>${k === k0 ? '已架設' : X.price(k) + ' 金'}</button></div>`; } }
@@ -333,7 +345,7 @@ $('#pan').addEventListener('click', e => { const b = e.target.closest('button');
     hooks.alert(d.guest ? (d.guest === 'merc' ? `${mercs()} 名傭兵答應幫這一波，開戰時上崗` : '工匠到了，今天第一次拆房全額退款') : using('farm', 'store') && k === 'farm' ? `留糧：守軍體力多 ${Math.round((foodHp() - 1) * 100)}%${bread() ? '，傷兵當晚歸隊' : ''}` : USES[k][d.use].n + '：' + USES[k][d.use].d);
     panel(); hud(); return;
   }
-  if (d.buy || d.eng) wipe(); if (b.id === 'enemy') { if (X.toggleEnemy()) hooks.alert(S.orcs ? '獸人來襲' : '人類來襲'); } else if (d.path) choosePath(d.path); else if (d.hire) { if (X.hire(d.hire)) play('coin'); } else if (d.buy) { if (X.buy(d.buy, tab === 'home' ? plot : undefined)) { removing = false; admire(d.buy); } } else if (d.eng) { const id = sel.slot; if (X.build(id, d.eng)) { sel = null; admire(id); } } else if (d.fire) { X.dismiss(sel.man); sel = null; } else { if (tab === 'home' || tab === 'keep' || tab === 'codex') Object.assign(to, VIEW.day()); sel = tab = null; } panel(); hud(); });
+  if (d.buy || d.eng) wipe(); if (b.id === 'enemy') { if (X.toggleEnemy()) hooks.alert(S.orcs ? '獸人來襲' : '人類來襲'); } else if (d.path) choosePath(d.path); else if (d.hire) { if (X.hire(d.hire)) play('coin'); } else if (d.buy) { if (X.buy(d.buy, tab === 'home' ? plot : undefined)) { removing = false; admire(d.buy); } } else if (d.eng) { const id = sel.slot; if (X.build(id, d.eng)) { sel = null; admire(id); } } else if (d.fire) { X.dismiss(sel.man); sel = null; } else if (tab === 'scout' && $('#pan').offsetWidth >= innerWidth * .6) gazeCamp(); else { if (tab === 'home' || tab === 'keep' || tab === 'codex' || tab === 'scout') Object.assign(to, VIEW.day()); sel = tab = null; } panel(); hud(); });
 const homeView = () => {
   const v = VIEW.home(), width = $('#pan').getBoundingClientRect().left;
   // 以面板左側的可見寬度框住整排地塊。
@@ -357,7 +369,7 @@ const lotPins = PLOTS.map(([x,z],i) => {
   $('#pins').append(e); pins.set('lot'+i,e); return e;
 });
 function pinsUp() {
-  codexPins();
+  codexPins(); campPins();
   lotPins.forEach((e,i) => {
     const key = S.plots[i];
     e.style.display = free() && tab === 'home' && (i < X.plotLimit() || key) ? '' : 'none';
@@ -400,12 +412,12 @@ let hudKey = '', botKey = ''; function hud() {
   $('#tip').textContent = G.day ? (pv ? pv.t : cut ? '拖曳移動，右鍵或雙指旋轉，滾輪或雙指縮放。' : S.men.some(m => m.raw) ? '把黃圈的新兵拖到城牆、塔頂或城門上。' : S.wave < last ? X.waveOf(S.wave).name + '｜' + X.waveOf(S.wave).tip : '城堡已經守住，可以繼續建造和欣賞。') : ''; $('#tip').style.display = G.day && tab !== 'scout' && tab !== 'home' && tab !== 'keep' && tab !== 'codex' ? '' : 'none';
   if (G.day) $('#tip').style.bottom = (innerHeight - $('#bot').getBoundingClientRect().top + 9) + 'px';
 }
-$('#bot').addEventListener('click', e => { unlock(); const id = e.target.id; if (id === 'scout') { wipe(); sel = null; tab = tab === 'scout' ? null : 'scout'; Object.assign(to, VIEW.day()); panel(); } if (id === 'all') { sel = null; tab = tab === 'all' ? null : 'all'; panel(); } if (id === 'hir') { sel = null; tab = tab === 'hire' ? null : 'hire'; panel(); } if (id === 'hom') { sel = null; const on = tab === 'home'; wipe(); if (cut) { cut = false; rebuild(); } if (!on) return selectPlot(Math.max(0, X.freePlot())); tab = null; panel(); Object.assign(to, on ? VIEW.day() : homeView()); } if (id === 'kee') { if (tab === 'keep') { tab = null; panel(); Object.assign(to, VIEW.day()); } else openKeep(); } if (id === 'aut') { X.muster(); play('build'); } if (id === 'cut' && S.stage < 2) { const on = !peek; wipe(); sel = tab = null; panel(); peek = on; Object.assign(to, on ? GATEVIEW() : VIEW.day()); hud(); } else if (id === 'cut') { wipe(); cut = !cut; sel = tab = null; Object.assign(to, cut ? { x: 1, z: -4, d: 47, a: .72, e: .72 } : VIEW.day()); rebuild(); panel(); } if (id === 'go') battle(); if (id === 'blu') openBlue(); if (id === 'tou') { wipe(); if (cut) { cut = false; rebuild(); } setTour(true); } if (id === 'fin') { X.load(true); back(); } hud(); });
+$('#bot').addEventListener('click', e => { unlock(); const id = e.target.id; if (id === 'scout') { wipe(); sel = null; tab = tab === 'scout' ? null : 'scout'; if (tab && cut) { cut = false; rebuild(); } if (!tab) Object.assign(to, VIEW.day()); panel(); if (tab) lookCamp(); } if (id === 'all') { sel = null; tab = tab === 'all' ? null : 'all'; panel(); } if (id === 'hir') { sel = null; tab = tab === 'hire' ? null : 'hire'; panel(); } if (id === 'hom') { sel = null; const on = tab === 'home'; wipe(); if (cut) { cut = false; rebuild(); } if (!on) return selectPlot(Math.max(0, X.freePlot())); tab = null; panel(); Object.assign(to, on ? VIEW.day() : homeView()); } if (id === 'kee') { if (tab === 'keep') { tab = null; panel(); Object.assign(to, VIEW.day()); } else openKeep(); } if (id === 'aut') { X.muster(); play('build'); } if (id === 'cut' && S.stage < 2) { const on = !peek; wipe(); sel = tab = null; panel(); peek = on; Object.assign(to, on ? GATEVIEW() : VIEW.day()); hud(); } else if (id === 'cut') { wipe(); cut = !cut; sel = tab = null; Object.assign(to, cut ? { x: 1, z: -4, d: 47, a: .72, e: .72 } : VIEW.day()); rebuild(); panel(); } if (id === 'go') battle(); if (id === 'blu') openBlue(); if (id === 'tou') { wipe(); if (cut) { cut = false; rebuild(); } setTour(true); } if (id === 'fin') { X.load(true); back(); } hud(); });
 function battle() { wipe(); clearTimeout(admire.t); if (cut) { cut = false; rebuild(); } sel = tab = null; X.startWave(); panel(); Object.assign(to, VIEW.war()); war.begin(); hooks.alert(X.waveOf(S.wave).tip); hud(); }
 function dialog(h) { const d = $('#dlg'); d.firstElementChild.innerHTML = h; d.style.display = 'flex'; } $('#dlg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; unlock(); $('#dlg').style.display = 'none'; if (b.id === 'retry') { const n = D.retry(); back(); if (n) { play('coin'); hooks.alert(`地窖裡藏著 ${n} 金，重整旗鼓`); } } if (b.id === 'reset') { X.load(true); back(); } if (b.id === 'next') openBlue(); if (b.id === 'tour') setTour(true); });
 function back() { wipe(); cut = false; drag = null; sel = tab = null; war.end(); rebuild(); Object.assign(to, VIEW.day()); panel(); hud(); }
 const hurtText = () => { const n = S.scars.wall.filter(g => g.fix < 1).length, d = ['', '門板裂開', '門板被撞斷幾片', '門板破了大洞', '城門被撞倒'][doorLv()], t = [n && `牆頂 ${n} 處缺口`, d].filter(Boolean).join('，'); return t ? `<p>${t}。工人已經開始修補。</p>` : ''; };
-hooks.dawn = r => { const c = r.did; r.did = c.push || c.stone || c.drop || c.bal || c.cat || c.med ? `<p>守軍${[c.push && `推倒雲梯 ${c.push} 架`, c.stone && `丟石頭 ${c.stone} 次`, c.drop && `從牆頂丟石頭 ${c.drop} 次`, c.bal && `弩砲發射 ${c.bal} 次`, c.cat && `投石車發射 ${c.cat} 次`, c.med && `救回傷兵 ${c.med} 人`].filter(Boolean).join('、')}。</p>` : ''; back(); play('victory'); const end = S.wave >= X.lastWave(), nx = X.STAGES[S.stage + 1], can = nx && S.gold >= X.stagePrice(S.stage + 1), crop = r.crop.reduce((a, c) => a + c[1], 0); r.crop.forEach(([k, n]) => hooks.say({ x: estateSite(k)[0], y: 4, z: estateSite(k)[2] }, '+' + n, 'gold'));
+hooks.dawn = r => { const c = r.did; r.did = c.push || c.stone || c.drop || c.bal || c.cat || c.med || c.treb ? `<p>守軍${[c.push && `推倒雲梯 ${c.push} 架`, c.stone && `丟石頭 ${c.stone} 次`, c.drop && `從牆頂丟石頭 ${c.drop} 次`, c.bal && `弩砲發射 ${c.bal} 次`, c.cat && `投石車發射 ${c.cat} 次`, c.treb && `打垮敵方投石車 ${c.treb} 台`, c.med && `救回傷兵 ${c.med} 人`].filter(Boolean).join('、')}。</p>` : ''; back(); play('victory'); const end = S.wave >= X.lastWave(), nx = X.STAGES[S.stage + 1], can = nx && S.gold >= X.stagePrice(S.stage + 1), crop = r.crop.reduce((a, c) => a + c[1], 0); r.crop.forEach(([k, n]) => hooks.say({ x: estateSite(k)[0], y: 4, z: estateSite(k)[2] }, '+' + n, 'gold'));
   const news = (r.promoted.length ? `<p>晉升 · ${r.promoted.join('、')}</p>` : '') + (r.lost.length ? `<p>追念 · ${r.lost.join('、')}</p>` : '');
   const best = end ? [...S.men, ...S.hurt, ...S.memorial].filter(m => m.kills).sort((a,b) => b.kills - a.kills).slice(0,3) : [];
   const helped = r.houses.length ? `<p class="helped"><b>建築的功勞</b>　${r.houses.map(([k, t]) => `${X.UP[k].n}：${t}`).join('。')}。</p>` : '';
@@ -423,7 +435,7 @@ const HOT = new T.Color(4, 5, 5); let night = 0; function frame(dt, sim = true) 
   const paused = $('#dlg').style.display === 'flex'; if (sim && !paused && !cine) { let q = dt; if (G.stop > 0) { G.stop -= dt; q *= .05; } else if (G.slow > 0) { G.slow -= dt; q *= .25; } war.input(); while (q > 1e-4) { const s = min(q, 1 / 40); X.step(s); q -= s; } }
   if (tour) to.a += dt * .16; keyCam(dt); camera(dt); if (G.heroHurt) { G.heroHurt = 0; shakeT = .5; const h = $('#hurt'); h.style.opacity = 1; setTimeout(() => h.style.opacity = 0, 120); }
   night += ((G.day ? 0 : 1) - night) * min(1, dt * .8); const sx = G.day ? min(48, max(0, Math.round(C.x / 12) * 12)) : 0, sz = G.day && sx ? 9 - Math.round(sx / 12) * 8 : 9; sun.target.position.set(sx, 0, sz); sun.position.set(sx - 46 - night * 12, 74 - night * 16, sz + 46); sun.color.setRGB(1, .9 - night * .08, .74 - night * .16); sky.intensity = 2.1;
-  fade(dt); updateGate(gate, G, G.t); drawGear(); crowd.begin(); if (cine) cineTick(dt); scarTick(dt); vill.draw(dt, crowd, G.day && !cine && !blue);
+  fade(dt); updateGate(gate, G, G.t); drawGear(); crowd.begin(); if (cine) cineTick(dt); scarTick(dt); vill.draw(dt, crowd, G.day && !cine && !blue); foeCamp.draw(dt, crowd, !cine && !blue && !cut);
   for (const g of engs) aimEngine(g.head, g.e); if (!cine && !blue) { for (const m of S.men) if (!(cut === true && m.at.g === 'top')) { crowd.person(m, X.isCaptain(m)); if (m.rock) held(m); } if (cut !== true) war.hero(crowd); if (cut) for (const g of [...(cut === true ? guests : []), ...lodgers()]) { g.t += dt; pose(g); crowd.person(g); } } if (!cine && !blue && (glass > 0 || cut === true)) for (const o of G.warders) { pose(o); crowd.person(o); if (o.rock) held(o); } if (!cine && !blue && cut !== 'keep') for (const o of G.porters) if (!o.gone) { pose(o); crowd.person(o); } if (!cine && !blue && cut !== 'keep' && !cut) for (const o of [...G.towners, ...G.watch, ...G.masons, ...G.bowmen]) if (!o.gone) { pose(o); crowd.person(o); if (o.rock) held(o); if (o.load) { const j = o.j, c = Math.cos(o.yaw), q = Math.sin(o.yaw); for (let i = 0; i < 5; i++) crowd.arrow((j[21] + j[24]) / 2 + c * .7, (j[22] + j[25]) / 2 + (i % 3) * .08, (j[23] + j[26]) / 2 - q * .7 + (i >> 1) * .07, c, .04 * (i - 2), -q, 1.7); } } for (const m of G.bodies) crowd.person(m); for (const m of G.aides) crowd.person(m); if (!cine && !blue) for (const m of G.ward) crowd.person(m);
   for (const f of G.foes) if (f.y > -3) { crowd.person(f); if (!f.dead && f.z < .5 && !(glass > .5 && W.inHall(f))) crowd.xray(f, Math.abs(f.x) < 2.3 && f.z < 1 ? HOT : undefined); }
   for (const a of G.arrows) { const l = hypot(a.vx, a.vy, a.vz); crowd.arrow(a.x, a.y, a.z, a.vx / l, a.vy / l, a.vz / l, a.big ? 2.8 : 1.9, a.by.mine && !a.pierce && using('smithy', 'arrow') ? STEEL : undefined); } streak(dt); for (const a of G.stuck) crowd.arrow(a.x + a.dx * .15, a.y + a.dy * .15, a.z + a.dz * .15, a.dx, a.dy, a.dz, a.big ? 2.1 : 1);

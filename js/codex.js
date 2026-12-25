@@ -1,5 +1,5 @@
 // 構造圖鑑：真實用途、常見誤會、現在誰在用。史實參考維基百科 Castle、Murder hole、Portcullis、Arrowslit、Hoarding 等條目。
-import { S, isCaptain } from './game.js';
+import { S, G, isCaptain } from './game.js';
 import { CITY, BARB, LAY, wallTop, bayOf } from './layout.js';
 const who = (f, none) => { const L = S.men.filter(f); return L.length ? `${L.slice(0, 3).map(m => m.name).join('、')}${L.length > 3 ? ` 等 ${L.length} 人` : ''}` : none; };
 const dropping = () => who(m => bayOf(m.at.g[0] === 'w' ? m : { z: -9 }) !== null, '開戰後，牆邊的守軍會自己進去丟石頭');
@@ -20,5 +20,6 @@ export const CODEX = [
   { k: 'tower', n: '雙塔城門', has: () => S.stage > 1, at: () => [-LAY.gate.tx, 12.6, LAY.gate.tz], use: '城門正前方原本是死角。兩座塔往前突出，就能從側面射擊撞門的人。', now: () => who(m => m.at.g === 'top', '塔頂還沒有人') },
   { k: 'corner', n: '角塔', has: () => S.stage > 2, at: () => [LAY.wallOut, 10.6, LAY.wallZ], use: '突出牆外的塔，能沿著牆面掃射，爬牆的敵人兩側都會中箭。', now: () => who(m => m.at.g[0] === 'k', '還沒有人駐守角塔') },
   { k: 'keep', n: '主塔', has: () => S.stage > 0, at: () => [0, [0, 6, 10, 15, 15][S.stage], LAY.keep.front + 1], use: '領主的家，也是外圍失守後的最後據點。大廳用來宴客、議事和審判。', myth: '中世紀的人叫它 donjon，「keep」是十六世紀才有的說法。', now: () => who(m => isCaptain(m), '領主就是你。還沒任命隊長') },
+  { k: 'camp', n: '攻城營地', has: () => !!G.camp && G.camp.on, at: () => [0, 4, LAY.spawnZ + 6], use: '圍城的人住在射程外，雲梯、攻城槌和投石車多半在現場組裝。守軍從牆頭數帳篷和器具，就猜得出對方要怎麼打。', myth: '電影常演成一到就衝，真正的圍城更多是在等，有時等上好幾個月。', now: () => G.camp.gear.length ? `他們備好了 ${G.camp.gear.length} 件器具，出發前還在敲敲打打` : '還沒有攻城器具，只有幾頂帳篷' },
   { k: 'well', n: '水井', has: () => true, at: () => [7.5, 2.6, -14], use: '圍城比的常是誰先撐不住。有水有糧，小小一支守軍也能撐上好幾個月。', now: () => '村民每天來打水' },
 ];

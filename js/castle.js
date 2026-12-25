@@ -353,8 +353,6 @@ export function buildTerrain(mats) {
   const leaf = new T.MeshStandardMaterial({ roughness: 1, flatShading: true }), bark = new T.MeshStandardMaterial({ color: 0x5b4632, roughness: 1 }), trunk = new T.CylinderGeometry(.14, .3, 3, 7); trunk.translate(0, 1.5, 0);
   inst(join(blob([[0, 4.2, 0, 1.9], [1.1, 3.5, .5, 1.3], [-1.1, 3.6, .3, 1.35], [.1, 3.4, -1.1, 1.3], [.2, 5.3, .1, 1.2]])), leaf, tr); inst(trunk, bark, [...tr, ...ev].map(o => ({ ...o, c: null })));
   const cones = [0, 1, 2, 3].map(i => { const g = new T.ConeGeometry(1.75 - i * .38, 2.3, 9); g.translate(0, 2.3 + i * 1.25, 0); return g; }); inst(join(cones), leaf, ev.map(o => ({ ...o, c: o.c.clone().offsetHSL(.06, 0, -.06) })));
-  // 敵營帳篷
-  const B = new Batch(); for (const [x, z, s] of [[-17, 76, 1.2], [-8, 82, 1], [9, 80, 1.3], [19, 75, 1], [0, 87, 1.6]]) { const y = ground(x, z) - .2; B.cyl('canvas', x, y, z, 2.6 * s, 2.5 * s, 1.5 * s, 9); B.cyl('canvas', x, y + 1.5 * s, z, 2.9 * s, .05, 2.3 * s, 9); B.beam('log', V(x, y + 3.5 * s, z), V(x, y + 5 * s, z), .06); } G.add(B.build(mats));
   return G;
 }
 
@@ -396,7 +394,7 @@ function aimBallista(g, b) {
   g.rotation.set(-b.pitch, b.yaw, 0, 'YXZ'); const z = .75 - b.load * 1.6; g.string.forEach((m, i) => { const p = V((i ? 1 : -1) * 1.5, .04, .75), q = V(0, .14, z), d = q.clone().sub(p); m.position.copy(p).add(q).multiplyScalar(.5); m.scale.y = d.length(); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); }); g.bolt.visible = b.load > .35; g.bolt.position.z = z + .2;
 }
 /** 投石車：木架固定，拋臂繞橫軸甩動。整台朝 +z。 */
-function buildCatapult(mats) {
+export function buildCatapult(mats) {
   const part = f => { const B = new Batch(); f(B); return B.build(mats); }, g = part(B => { for (const s of [-1, 1]) { B.box('dark', s * .75, .1, 0, .26, .34, 3.6); B.beam('log', V(s * .75, .4, -1), V(s * .75, 2.35, .25), .11); B.beam('log', V(s * .75, .4, 1.4), V(s * .75, 2.35, .25), .11); for (const z of [-1.3, 1.3]) B.geo('wood', new T.CylinderGeometry(.42, .42, .16, 14).rotateZ(Math.PI / 2).translate(s * .98, .42, z)); } for (const z of [-1.6, 1.6]) B.box('dark', 0, .1, z, 1.7, .3, .24); B.beam('dark', V(-.95, 2.3, .25), V(.95, 2.3, .25), .16, 9); B.beam('straw', V(-.6, .5, .3), V(.6, .5, .3), .22, 10); });
   g.arm = part(B => { B.beam('log', V(0, -1, 0), V(0, 3.1, 0), .12, 8); B.cyl('dark', 0, 3.1, .12, .3, .42, .22, 10); B.box('rubble', 0, -1.7, 0, 1.1, 1, .9); for (const s of [-1, 1]) B.box('dark', s * .58, -1.75, 0, .08, 1.1, 1); }); g.arm.position.set(0, 2.3, .25); g.add(g.arm); g.rock = new T.Mesh(new T.DodecahedronGeometry(.44, 0), mats.rubble); g.rock.position.set(0, 3.45, .12); g.rock.castShadow = true; g.arm.add(g.rock); return g;
 }
