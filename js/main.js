@@ -4,6 +4,8 @@ import { court, maxBarb } from './outer.js';
 import { maxCity } from './city.js';
 import { CODEX } from './codex.js';
 import { keepFolk, buildKeepScar } from './donjon.js';
+import * as U from './troops.js';
+import { icon, badge } from './icons.js';
 import { setupLedger } from './ledger.js';
 // 畫面、鏡頭、輸入與介面。規則都在 game.js。
 import * as T from '../lib/three.module.min.js';
@@ -174,12 +176,12 @@ function tap(e) { ndc.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerH
   if (l && X.UP[l[0]]?.home) return selectPlot(Math.max(0,S.plots.indexOf(l[0])));
   if (l) { sel = null; tab = l; } else { sel = null; tab = null; } panel(); }
 /** 議事廳：後面兩波的軍情。 */
-const ahead = w => `<p class="fore"><b>斥候回報 · 第 ${w.n + 1} 波 ${w.name}</b><br>${[['步卒', w.militia], ['盾兵', w.shields], ['重甲', w.knights], ['弓手', w.bows], ['雲梯', w.ladders], ['攻城槌', w.r], ['投石車', trebs(w.n)]].filter(q => q[1]).map(q => q.join(' ')).join('、')}</p>`;
+const ahead = w => `<p class="fore"><b>斥候回報 · 第 ${w.n + 1} 波 ${w.name}</b><br>${[['步卒', w.militia, 'militia'], ['盾兵', w.shields, 'shields'], ['重甲', w.knights, 'knights'], ['弓手', w.bows, 'bows'], ['雲梯', w.ladders, 'ladder'], ['攻城槌', w.r, 'ram'], ['投石車', trebs(w.n), 'treb']].filter(q => q[1]).map(q => `<span class="foe" title="${q[0]}">${badge(q[2])}<b>${q[1]}</b></span>`).join('')}</p>`;
 function briefing() {
   const w = X.waveOf(S.wave), slots = S.stage + 1 - S.paths.length;
   const available = slots && S.gold >= X.pathCost;
   let h = `<h2>第 ${S.wave + 1} 波 · ${w.name}</h2>
-    <div class="scout"><button id="enemy" aria-label="切換敵軍">${S.orcs ? '獸人' : '人類'} ⇄</button>${[[S.orcs ? '掠奪者' : '民兵', w.militia], [S.orcs ? '盾衛' : '盾兵', w.shields], [S.orcs ? '勇士' : '重甲兵', w.knights], [S.orcs ? '獵手' : '弓手', w.bows], ['雲梯', w.ladders], ['攻城槌', w.r], ['投石車', trebs(S.wave)]].filter(([, n]) => n).map(([label, n]) => '<span>' + label + ' ' + n + '</span>').join(' ')}<p>${w.tip}</p>${D.forecast().map(ahead).join('')}</div>
+    <div class="scout"><button id="enemy" aria-label="切換敵軍">${icon(S.orcs ? 'orc' : 'foe')}${S.orcs ? '獸人' : '人類'} ⇄</button>${[[S.orcs ? '掠奪者' : '民兵', w.militia, 'militia'], [S.orcs ? '盾衛' : '盾兵', w.shields, 'shields'], [S.orcs ? '勇士' : '重甲兵', w.knights, 'knights'], [S.orcs ? '獵手' : '弓手', w.bows, 'bows'], ['雲梯', w.ladders, 'ladder'], ['攻城槌', w.r, 'ram'], ['投石車', trebs(S.wave), 'treb']].filter(([, n]) => n).map(([label, n, k]) => `<span class="foe" title="${label}">${badge(k)}<b>${n}</b><small>${label}</small></span>`).join('')}<p>${w.tip}</p>${D.forecast().map(ahead).join('')}</div>
     <h2>城堡專長 · 餘 ${slots} 格</h2>
     <p class="nt">每階一格，可混搭或累加，選定後本局不能更換。${slots ? '' : S.stage < 3 ? '升階後再選。' : '已選滿。'}</p>`;
   for (const [key, path] of Object.entries(X.paths)) {
@@ -189,17 +191,17 @@ function briefing() {
       arrow: '駐塔連射 · 間隔 ' + X.volleyDelay(level).toFixed(2) + ' 秒',
       trade: '商街 · 基地建設省 ' + X.tradeDiscount() + '%'
     }[key];
-    h += `<div class="it"><b>${path.name} <small>× ${level}</small></b><p>每格${path.effect}<br><span class="perk">${detail}</span></p>
-      <button data-path="${key}" ${available ? '' : 'disabled'}>${slots ? X.pathCost + ' 金' : '已滿'}</button></div>`;
+    h += `<div class="it">${badge(key)}<b>${path.name} ${pips(level, S.stage + 1)}</b><p>每格${path.effect}<br><span class="perk">${detail}</span></p>
+      <button data-path="${key}" ${available ? '' : 'disabled'}>${slots ? gold(X.pathCost) : '已滿'}</button></div>`;
   }
   return h;
 }
 /** 這棟房子今天的選擇：穀倉、鐵匠鋪和市集。 */
 function usesOf(k) {
-  const row = (n, d, attr, on, off, label) => `<div class="it"><b>${n}</b><p>${d}</p><button ${attr} aria-pressed="${on}" class="${on ? 'pri' : ''}" ${off ? 'disabled' : ''}>${label}</button></div>`;
+  const row = (n, d, attr, on, off, label) => `<div class="it">${badge(/"(\w+)"/.exec(attr)[1])}<b>${n}</b><p>${d}</p><button ${attr} aria-pressed="${on}" class="${on ? 'pri' : ''}" ${off ? 'disabled' : ''}>${label}</button></div>`;
   if (USES[k]) return '<p class="nt">這一波要怎麼用？開戰前都能改。</p>' + Object.entries(USES[k]).map(([v, u]) => row(u.n, u.d, `data-use="${v}"`, using(k, v), using(k, v), using(k, v) ? '使用中' : '選這個')).join('');
   if (k !== 'market') return '';
-  return '<p class="nt">今天的客人，只能請一位，請了不能換。</p>' + Object.entries(GUESTS).map(([v, u]) => { const on = S.guest === v || v === 'mason' && S.guest === 'done', fee = guestFee(v); return row(u.n + (v === 'merc' ? ` <small>${mercs()} 人</small>` : ''), u.d, `data-guest="${v}"`, on, S.guest || S.gold < fee, on ? (S.guest === 'done' ? '已完工' : '已請來') : fee ? fee + ' 金' : '免費'); }).join('');
+  return '<p class="nt">今天的客人，只能請一位，請了不能換。</p>' + Object.entries(GUESTS).map(([v, u]) => { const on = S.guest === v || v === 'mason' && S.guest === 'done', fee = guestFee(v); return row(u.n + (v === 'merc' ? ` <small>${mercs()} 人</small>` : ''), u.d, `data-guest="${v}"`, on, S.guest || S.gold < fee, on ? (S.guest === 'done' ? '已完工' : '已請來') : fee ? gold(fee) : '免費'); }).join('');
 }
 let plot = 0, removing = false;
 function estateSite(k) {
@@ -224,15 +226,15 @@ function estateMenu() {
     <div class="lots">`;
   S.plots.forEach((key,i) => {
     if (i >= limit && !key) return;
-    h += `<button data-plot="${i}" aria-pressed="${i===plot}">${i+1} ${key ? X.UP[key].n : '＋空地'}</button>`;
+    h += `<button data-plot="${i}" aria-pressed="${i===plot}">${key ? icon(key) + X.UP[key].n : icon('plus') + '空地'}</button>`;
   });
   h += '</div>';
   if (!k) h += '<p class="nt">選一格空地再建造。同類限一座，升級不占新地。</p>';
   for (const id of k ? [k] : X.estates.filter(id => !S.up[id])) {
     const u = X.UP[id], level = S.up[id], lock = S.stage < u.st, full = level === u.max;
     h += `<div class="it${lock ? '' : ' pv'}" ${lock ? '' : 'data-pv="'+id+'"'}>
-      <b>${u.n} <small>${level}/${u.max}</small></b><p>${u.d}</p>
-      <button data-buy="${id}" ${lock || full || S.gold<X.price(id) ? 'disabled' : ''}>${lock ? X.STAGES[u.st].n+'開放' : full ? '已滿級' : (level ? '升級 ' : '')+X.price(id)+' 金'}</button></div>`;
+      ${badge(id)}<b>${u.n} ${pips(level, u.max)}</b><p>${u.d}</p>
+      <button data-buy="${id}" ${lock || full || S.gold<X.price(id) ? 'disabled' : ''}>${lock ? icon('lock') + X.STAGES[u.st].n : full ? icon('ok') + '滿級' : (level ? icon('up') : '')+gold(X.price(id))}</button></div>`;
   }
   if (k) {
     h += usesOf(k);
@@ -261,14 +263,14 @@ function keepMenu() {
   if (!rooms) {
     h += '<p class="nt">強化主塔和所有守軍。每升一階多開放一級。</p>';
     for (const k of D.WORKS) { const u = X.UP[k], l = S.up[k], full = l >= u.max, wait = !full && l >= X.keepCap(k);
-      h += `<div class="it${full || wait ? '' : ' pv'}" ${full || wait ? '' : `data-pv="${k}"`}><b>${u.n} <small>${l}/${u.max}</small></b><p>${u.d}</p><button data-buy="${k}" ${full || wait || S.gold < X.price(k) ? 'disabled' : ''}>${full ? '完成' : wait ? X.STAGES[l + 1].n + '開放' : X.price(k) + ' 金'}</button></div>`; }
+      h += `<div class="it${full || wait ? '' : ' pv'}" ${full || wait ? '' : `data-pv="${k}"`}>${badge(k)}<b>${u.n} ${pips(l, u.max)}</b><p>${u.d}</p><button data-buy="${k}" ${full || wait || S.gold < X.price(k) ? 'disabled' : ''}>${full ? icon('ok') + '完成' : wait ? icon('lock') + X.STAGES[l + 1].n : gold(X.price(k))}</button></div>`; }
     return h;
   }
   h += '<p class="nt">每升一階多一層，每層二選一。選定不用花錢，但本局不能換。</p>';
   for (const f of [...D.FLOORS].reverse()) {
     const now = S.rooms[f.k], lock = f.st > S.stage; h += `<h3 class="floor">${f.n}${lock ? ` <small>${X.STAGES[f.st].n}開放</small>` : ''}</h3>`; if (lock) { h += `<p class="nt">${Object.values(f.rooms).map(o => o.n).join('或')}</p>`; continue; }
     for (const [r, o] of Object.entries(f.rooms)) { if (now && now !== r) continue; const ask = asking === r;
-      h += `<div class="it"><b>${o.n}</b><p>${o.d}</p><button data-room="${f.k}:${r}" class="${ask ? 'pri' : ''}" ${now ? 'disabled' : ''}>${now ? '已選定' : ask ? '確定？' : '選這間'}</button></div>`; }
+      h += `<div class="it">${badge(r)}<b>${o.n}</b><p>${o.d}</p><button data-room="${f.k}:${r}" class="${ask ? 'pri' : ''}" ${now ? 'disabled' : ''}>${now ? '已選定' : ask ? '確定？' : '選這間'}</button></div>`; }
   }
   return h + `<p class="nt">${S.stage > 2 ? '塔頂走道有三個射擊位置，把弓箭手或弩手拖上去。敵弓手射不到他們，適合支援兩翼；正前方有城門塔擋著，他們也不會下來幫忙。' : '蓋成完整城堡後，塔頂能站三名弓弩手。'}</p>`;
 }
@@ -279,7 +281,7 @@ function turnTo(k) {
 }
 function openCodex() { const on = tab === 'codex'; wipe(); if (cut) { cut = false; rebuild(); } sel = null; tab = on ? null : 'codex'; turnTo(null); }
 function codexMenu() {
-  return `<h2>構造圖鑑</h2><p class="nt">你的城現在有這些構造。點名稱或畫面上的標籤，看它的真實用途。</p>` + book().map(c => `<div class="it codex${page === c ? ' on' : ''}"><button data-page="${c.k}" aria-expanded="${page === c}">${c.n}</button>${page === c ? `<p>${c.use}</p>${c.myth ? `<p class="nt">${c.myth}</p>` : ''}<p class="perk">現在：${escapeText(c.now())}</p>` : ''}</div>`).join('');
+  return `<h2>構造圖鑑</h2><p class="nt">你的城現在有這些構造。點名稱或畫面上的標籤，看它的真實用途。</p>` + book().map(c => `<div class="it codex${page === c ? ' on' : ''}"><button data-page="${c.k}" aria-expanded="${page === c}">${icon({ city: 'cgate', talus: 'cwall', crenel: 'wall', gallery: 'hoard', machic: 'hoard', tower: 'cgate', corner: 'kloop', camp: 'barracks' }[c.k] || c.k)}${c.n}</button>${page === c ? `<p>${c.use}</p>${c.myth ? `<p class="nt">${c.myth}</p>` : ''}<p class="perk">現在：${escapeText(c.now())}</p>` : ''}</div>`).join('');
 }
 /** 打開軍情，鏡頭從城牆上望向敵營。面板擋住的那一側讓開。 */
 const lookCamp = () => { Object.assign(to, { x: 0, y: 2, z: LAY.spawnZ + 7, d: 104, a: PI + .25, e: .5 }); const w = $('#pan').offsetWidth; if (w < innerWidth * .6) pan(-w / 2, 0); else if (innerHeight > innerWidth) { to.d = 74; to.e = .9; to.a = PI; pan(0, innerHeight * .2); } }; // 直式手機：營地擺在面板下方
@@ -292,24 +294,41 @@ function campPins() {
 function codexPins() {
   for (const c of CODEX) { const id = 'cx' + c.k, on = tab === 'codex' && free() && c.has(); let e = pins.get(id); if (!on) { if (e) e.style.display = 'none'; continue; } if (!e) { e = document.createElement('button'); e.textContent = c.n; e.onclick = () => turnTo(c.k); $('#pins').append(e); pins.set(id, e); } const [x, y, z] = c.at(); e.p = { x, y: y - 1.1, z }; e.style.display = !page || page === c || page.inside && c.inside ? '' : 'none'; e.className = 'pin tagged' + (page === c ? ' sel' : ''); }
 }
+// ---- 兵種：能力用圖示加格子表示，不用讀說明也比得出高下 ----
+const gold = n => `<span class="g">${icon('coin')}${n}</span>`, pips = (n, max) => `<span class="pips" aria-label="${n}/${max}">${Array.from({ length: max }, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</span>`;
+function stats(k) {
+  const c = U.CLASS[k], v = (q, d = 1) => c[q] ?? d, bow = c.kind !== 'sword', base = { archer: [1, 2, 3], xbow: [1, 3, 1], sword: [3, 2, 2] }[c.kind], five = n => max(1, min(6, Math.round(n)));
+  const L = [['hp', '耐打', five(base[0] * v('hp') / v('armor') + v('block', 0) * 3)], ['dmg', '傷害', five(base[1] * v('dmg'))], ['speed', '出手速度', five(base[2] / v('slow'))]]; if (bow) L.push(['range', '射程', five((c.kind === 'xbow' ? 4 : 3) + v('range', 0) / 5)]); if (v('hits') > 1 || v('thru', 0)) L.push(['many', '一次打到幾人', bow ? v('thru', 0) + 1 : v('hits')]);
+  return `<span class="stats">${L.map(([i, n, q]) => `<span title="${n}" aria-label="${n} ${q}">${icon(i)}${pips(q, q)}</span>`).join('')}</span>`;
+}
+function manCard(m) {
+  const k = m.cls || m.kind, c = U.cls(m), r = X.rank(m), next = U.paths(m); let h = `<h2 class="who">${badge(k, c.lv)}<span>${m.name}<small>${X.isCaptain(m) ? icon('star') + '隊長・' : ''}${X.RANK[r]}${c.n}</small></span></h2>${stats(k)}<p class="tally"><span title="擊倒">${icon('foe')}${m.kills}</span><span title="守過幾波">${icon('wave')}${m.served || 0}</span>${m.kind !== 'sword' && m.shots ? `<span title="命中率">${icon('aim')}${Math.round(m.hits / m.shots * 100)}%</span>` : ''}</p>`;
+  if (next.length) h += `<h3 class="floor">晉階</h3>`; for (const n of next) { const q = U.CLASS[n], need = U.NEED[q.lv], ok = U.ripe(m, n, r); h += `<div class="it">${badge(n, q.lv)}<b>${q.n}</b><p>${q.d}${ok ? '' : `<br><span class="need">${icon('lock')}${S.stage < need.stage ? '城堡升到「' + X.STAGES[need.stage].n + '」' : need.n}</span>`}</p>${stats(n)}<button data-pro="${n}" ${X.canPromote(m, n) ? '' : 'disabled'}>${icon('up')}${gold(q.cost)}</button></div>`; }
+  return h + (next.length > 1 ? '<p class="nt">兩條路只能選一條，選定就不能換。</p>' : next.length ? '' : '<p class="nt">已經是最高階的兵種。</p>') + `<p class="nt">按住他拖曳就能換位置。</p><button data-fire="1">遣散，退回 ${gold(X.refundOf(m))}</button>`;
+}
+function hireMenu(full) {
+  const ready = S.men.filter(m => X.nextOf(m).length), row = k => { const c = U.CLASS[k], q = X.KIND[k], cost = U.wage(k, X.KIND), n = S.men.filter(m => (m.cls || m.kind) === k).length; return `<div class="it">${badge(k, c.lv)}<b>${c.n}${n ? ` <small>× ${n}</small>` : ''}</b><p>${q ? q.d : c.d}</p>${stats(k)}<button data-hire="${k}" aria-label="雇用${c.n} ${cost} 金" ${full || S.gold < cost ? 'disabled' : ''}>${gold(cost)}</button></div>`; };
+  const node = k => { const n = S.men.filter(m => (m.cls || m.kind) === k).length; return `<span class="node${n ? ' own' : ''}" title="${U.CLASS[k].d || ''}">${badge(k, U.CLASS[k].lv)}<small>${U.CLASS[k].n}</small></span>`; }, line = b => U.paths({ kind: b }).map(a => `<div class="path">${node(a)}<i>›</i>${node(U.paths({ kind: b, cls: a })[0])}</div>`).join('');
+  return `<h2>守軍 <small>${icon('men')}${X.force()}/${X.cap()}</small></h2>${ready.length ? `<h3 class="floor">${icon('up')}可以晉階</h3><div class="ready">${ready.slice(0, 8).map(m => `<button data-man="${m.seed}">${badge(m.cls || m.kind, U.cls(m).lv)}<span>${m.name}</span></button>`).join('')}</div>` : ''}<h3 class="floor">雇用</h3>${Object.keys(U.CLASS).filter(U.open).map(row).join('')}<h3 class="floor">晉階路線</h3><div class="tree">${Object.keys(X.KIND).map(b => `<div class="root">${node(b)}<div>${line(b)}</div></div>`).join('')}</div><p class="nt">點城裡的守軍就能讓他晉階。城堡越大，越高階的兵種也能直接雇用，但比慢慢培養貴兩成。</p>`;
+}
 function panel() {
   if (G.day && to.z > 58 && tab && tab !== 'scout' && tab !== 'codex') Object.assign(to, VIEW.day()); // 看完營地要買東西，鏡頭回城
   if (tab || !G.day) peek = false; if (cut === 'keep' && (tab !== 'keep' || !rooms || !G.day)) { cut = false; rebuild(); }
   const p = $('#pan'); if (pv && !tab && !(sel && sel.slot)) preview(); if (!G.day || blue || (!sel && !tab)) { p.style.display = 'none'; pinsUp(); return; } p.style.display = tab === 'scout' ? '' : 'block'; let h = '<button class="x" aria-label="關閉">✕</button>'; p.className = tab === 'all' || tab === 'home' || tab === 'keep' || tab === 'codex' ? '' : 'fit';
-  if (sel && sel.slot) { const k0 = S.eng[sel.slot], s = SLOTS[sel.slot]; h += `<h2>${s.n}的器具槽位</h2>${k0 ? `<p>現在架著${X.ENG[k0].n}。換掉會退回一半的錢。</p>` : '<p>守軍會自己上去操作，你站上去就由你接手。</p>'}`; for (const k in X.ENG) { if (s.only && s.only !== k) continue; const q = X.ENG[k]; h += `<div class="it pv" data-pv="${sel.slot}:${k}"><b>${q.n}</b><p>${q.d}</p><button data-eng="${k}" ${k === k0 || S.gold < X.price(k) ? 'disabled' : ''}>${k === k0 ? '已架設' : X.price(k) + ' 金'}</button></div>`; } }
+  if (sel && sel.slot) { const k0 = S.eng[sel.slot], s = SLOTS[sel.slot]; h += `<h2>${s.n}的器具槽位</h2>${k0 ? `<p>現在架著${X.ENG[k0].n}。換掉會退回一半的錢。</p>` : '<p>守軍會自己上去操作，你站上去就由你接手。</p>'}`; for (const k in X.ENG) { if (s.only && s.only !== k) continue; const q = X.ENG[k]; h += `<div class="it pv" data-pv="${sel.slot}:${k}">${badge(k)}<b>${q.n}</b><p>${q.d}</p><button data-eng="${k}" ${k === k0 || S.gold < X.price(k) ? 'disabled' : ''}>${k === k0 ? '已架設' : gold(X.price(k))}</button></div>`; } }
   else if (sel) {
-    const m = sel.man, k = X.KIND[m.kind]; h += `<h2>${X.isCaptain(m) ? "★ 隊長 " : ""}${m.name}</h2><p>${X.RANK[X.rank(m)]}${k.n}</p><p>擊倒 ${m.kills} 人${m.kind !== 'sword' && m.shots ? `，${m.shots} 箭命中 ${Math.round(m.hits / m.shots * 100)}%` : ''}</p><p style="font-size:13px;color:#5d4a35">按住他拖曳就能換位置。擊倒 5 人升老兵，15 人升精銳，會更準更穩。</p><button data-fire="1">遣散，退回 ${k.cost >> 1} 金</button>`;
+    h += manCard(sel.man);
   } else if (tab === 'scout') { h += briefing();
   } else if (tab === 'hire') {
-    const full = X.force() >= X.cap(); h += `<h2>雇用守軍 <small>${X.force()}/${X.cap()}</small></h2><p style="font-size:13px;color:#5d4a35">新兵先到內院集合，再把他拖到城牆、塔頂或城門上。開打後他們會自己戰鬥。</p>`; for (const k in X.KIND) { const q = X.KIND[k]; h += `<div class="it"><b>${q.n} <small>${S.men.filter(m => m.kind === k).length} 人</small></b><p>${q.d}</p><button data-hire="${k}" ${full || S.gold < q.cost ? 'disabled' : ''}>${q.cost} 金</button></div>`; } if (full) h += `<p>人數滿了。${S.stage < 3 ? '升級城堡' : ''}${S.stage < 3 && S.stage && !S.up.barracks ? '或' : ''}${S.stage && !S.up.barracks ? '蓋兵舍' : ''}${S.up.homes < 3 ? (S.stage < 3 || !S.up.barracks ? '或' : '') + '在基地蓋民居' : ''}${S.stage < 3 || !S.up.barracks || S.up.homes < 3 ? '能帶更多人。' : ''}</p>`;
+    const full = X.force() >= X.cap(); h += hireMenu(full); if (full) h += `<p>人數滿了。${S.stage < 3 ? '升級城堡' : ''}${S.stage < 3 && S.stage && !S.up.barracks ? '或' : ''}${S.stage && !S.up.barracks ? '蓋兵舍' : ''}${S.up.homes < 3 ? (S.stage < 3 || !S.up.barracks ? '或' : '') + '在基地蓋民居' : ''}${S.stage < 3 || !S.up.barracks || S.up.homes < 3 ? '能帶更多人。' : ''}</p>`;
   } else if (tab === 'home') h += estateMenu();
   else if (tab === 'keep') h += keepMenu();
   else if (tab === 'codex') h += codexMenu();
   else {
     const all = tab === 'all';
     h += `<h2>${all ? '建造與強化' : '強化這裡'}</h2><p class="nt">${touchy ? '點項目' : '游標移到項目上'}就能看到預覽。</p>`;
-    for (const k of all ? Object.keys(X.UP).filter(k => !X.UP[k].home && !X.UP[k].keep).sort((a, b) => (X.UP[b].city || 0) - (X.UP[a].city || 0)) : tab) { if (S.stage > (X.UP[k].to ?? 9) || X.UP[k].city && S.stage < 4) continue; const u = X.UP[k], l = S.up[k], full = l >= u.max, lock = S.stage < X.needOf(k); h += `<div class="it pv" data-pv="${k}"><b>${X.nameOf(k)} <small>${u.max > 1 ? l + '/' + u.max : ''}</small></b><p>${lock ? '升到「' + X.STAGES[X.needOf(k)].n + '」後開放。' : X.descOf(k)}</p><button data-buy="${k}" ${full || lock || S.gold < X.price(k) ? 'disabled' : ''}>${full ? '完成' : X.price(k) + ' 金'}</button></div>`; } }
-  if (tab === 'all') h += S.stage > 2 ? '<p>弩砲和投石車：點角塔和內院的 ⚙ 槽位架設。</p>' : '<p>弩砲和投石車：蓋好「完整城堡」的石牆後開放。</p>';
+    for (const k of all ? Object.keys(X.UP).filter(k => !X.UP[k].home && !X.UP[k].keep).sort((a, b) => (X.UP[b].city || 0) - (X.UP[a].city || 0)) : tab) { if (S.stage > (X.UP[k].to ?? 9) || X.UP[k].city && S.stage < 4) continue; const u = X.UP[k], l = S.up[k], full = l >= u.max, lock = S.stage < X.needOf(k); h += `<div class="it pv" data-pv="${k}">${badge(k)}<b>${X.nameOf(k)} ${u.max > 1 ? pips(l, u.max) : ''}</b><p>${lock ? '升到「' + X.STAGES[X.needOf(k)].n + '」後開放。' : X.descOf(k)}</p><button data-buy="${k}" ${full || lock || S.gold < X.price(k) ? 'disabled' : ''}>${full ? icon('ok') + '完成' : lock ? icon('lock') : gold(X.price(k))}</button></div>`; } }
+  if (tab === 'all') h += S.stage > 2 ? `<p>弩砲和投石車：點角塔和內院的 ${icon('eng')} 槽位架設。</p>` : '<p>弩砲和投石車：蓋好「完整城堡」的石牆後開放。</p>';
   p.classList.toggle('briefing', tab === 'scout');
   p.innerHTML = h; pinsUp();
 }
@@ -345,7 +364,7 @@ $('#pan').addEventListener('click', e => { const b = e.target.closest('button');
     hooks.alert(d.guest ? (d.guest === 'merc' ? `${mercs()} 名傭兵答應幫這一波，開戰時上崗` : '工匠到了，今天第一次拆房全額退款') : using('farm', 'store') && k === 'farm' ? `留糧：守軍體力多 ${Math.round((foodHp() - 1) * 100)}%${bread() ? '，傷兵當晚歸隊' : ''}` : USES[k][d.use].n + '：' + USES[k][d.use].d);
     panel(); hud(); return;
   }
-  if (d.buy || d.eng) wipe(); if (b.id === 'enemy') { if (X.toggleEnemy()) hooks.alert(S.orcs ? '獸人來襲' : '人類來襲'); } else if (d.path) choosePath(d.path); else if (d.hire) { if (X.hire(d.hire)) play('coin'); } else if (d.buy) { if (X.buy(d.buy, tab === 'home' ? plot : undefined)) { removing = false; admire(d.buy); } } else if (d.eng) { const id = sel.slot; if (X.build(id, d.eng)) { sel = null; admire(id); } } else if (d.fire) { X.dismiss(sel.man); sel = null; } else if (tab === 'scout' && $('#pan').offsetWidth >= innerWidth * .6) gazeCamp(); else { if (tab === 'home' || tab === 'keep' || tab === 'codex' || tab === 'scout') Object.assign(to, VIEW.day()); sel = tab = null; } panel(); hud(); });
+  if (d.buy || d.eng) wipe(); if (b.id === 'enemy') { if (X.toggleEnemy()) hooks.alert(S.orcs ? '獸人來襲' : '人類來襲'); } else if (d.path) choosePath(d.path); else if (d.hire) { if (X.hire(d.hire)) play('coin'); } else if (d.buy) { if (X.buy(d.buy, tab === 'home' ? plot : undefined)) { removing = false; admire(d.buy); } } else if (d.eng) { const id = sel.slot; if (X.build(id, d.eng)) { sel = null; admire(id); } } else if (d.pro) { const m = sel.man; if (X.promote(m, d.pro)) { play('build'); play('coin'); hooks.fx('spark', m.x, m.y + 1.8, m.z); hooks.alert(`${m.name}晉階為${U.cls(m).n}`); Object.assign(to, { x: m.x, y: m.y + 1, z: m.z, d: 24 }); if (innerWidth > 700) pan(-$('#pan').offsetWidth / 2, 0); } } else if (d.man) { const m = S.men.find(m => String(m.seed) === d.man); if (m) { sel = { man: m }; tab = null; Object.assign(to, { x: m.x, y: m.y + 1, z: m.z, d: 30 }); } } else if (d.fire) { X.dismiss(sel.man); sel = null; } else if (tab === 'scout' && $('#pan').offsetWidth >= innerWidth * .6) gazeCamp(); else { if (tab === 'home' || tab === 'keep' || tab === 'codex' || tab === 'scout') Object.assign(to, VIEW.day()); sel = tab = null; } panel(); hud(); });
 const homeView = () => {
   const v = VIEW.home(), width = $('#pan').getBoundingClientRect().left;
   // 以面板左側的可見寬度框住整排地塊。
@@ -373,11 +392,11 @@ function pinsUp() {
   lotPins.forEach((e,i) => {
     const key = S.plots[i];
     e.style.display = free() && tab === 'home' && (i < X.plotLimit() || key) ? '' : 'none';
-    e.p.y = key ? 3.3 : 0; e.innerHTML = `${i + 1}${key ? ` <b>${X.UP[key].n}</b>` : ''}`; e.classList.toggle('named', !!key);
+    e.p.y = key ? 3.3 : 0; e.innerHTML = key ? `${icon(key)} <b>${X.UP[key].n}</b>` : icon('plus'); e.classList.toggle('named', !!key);
     e.classList.toggle('chosen', plot === i);
     e.setAttribute('aria-label', (i+1)+'號地 '+(key ? X.UP[key].n : '空地'));
   });
-   for (const p of PINS) { let e = pins.get(p.id); if (!free() || tab === 'home' || tab === 'codex' || !MACH[p.slot]) { if (e) e.style.display = 'none'; continue; } if (!e) { e = document.createElement('button'); e.onclick = () => { unlock(); sel = p; tab = null; panel(); }; e.textContent = '⚙'; e.setAttribute('aria-label', SLOTS[p.slot].n + '器具槽位'); $('#pins').append(e); pins.set(p.id, e); } e.style.display = ''; e.className = 'pin eng' + (S.eng[p.slot] ? ' on' : '') + (sel === p ? ' sel' : ''); e.p = p; } }
+   for (const p of PINS) { let e = pins.get(p.id); if (!free() || tab === 'home' || tab === 'codex' || !MACH[p.slot]) { if (e) e.style.display = 'none'; continue; } if (!e) { e = document.createElement('button'); e.onclick = () => { unlock(); sel = p; tab = null; panel(); }; e.setAttribute('aria-label', SLOTS[p.slot].n + '器具槽位'); $('#pins').append(e); pins.set(p.id, e); } e.style.display = ''; e.className = 'pin eng' + (S.eng[p.slot] ? ' on' : '') + (sel === p ? ' sel' : ''); const ek = S.eng[p.slot] || 'eng'; if (e.k !== ek) e.innerHTML = icon(e.k = ek); e.p = p; } }
 
 // ---- 箭的尾跡：我方亮白、城主金色、敵箭橘紅。粗細跟著鏡頭距離，拉遠了也看得到 ----
 const tg = new T.CylinderGeometry(1, 1, 1, 5, 1, true).translate(0, .5, 0), trail = new T.InstancedMesh(tg, new T.MeshBasicMaterial({ transparent: true, opacity: .92, depthWrite: false, toneMapped: false, fog: false }), 1400), TC = { me: new T.Color(0xffd23d), our: new T.Color(0xfffbe8), foe: new T.Color(0xff6a3a) }; trail.setColorAt(0, TC.me); trail.frustumCulled = false; trail.count = 0; scene.add(trail);
@@ -393,7 +412,8 @@ function markMen() {
   discs.count = 0; if (free()) for (const m of S.men) { const i = discs.count++, k = m.raw ? 1 + .14 * sin(performance.now() / 160) : 1; discs.setMatrixAt(i, M4.makeScale(k, 1, k).setPosition(m.x, m.y + .06, m.z)); discs.setColorAt(i, drag && drag.m === m || sel && sel.man === m ? COL.sel : m.raw ? COL.raw : COL.set); } discs.instanceMatrix.needsUpdate = discs.instanceColor.needsUpdate = true;
   area.visible = !!(drag && drag.go); if (area.visible && area.list !== tiles()) { const L = area.list = tiles(); area.count = min(L.length, 9000); L.slice(0, 9000).forEach(([x, y, z], i) => { area.setMatrixAt(i, M4.makeTranslation(x, y + .05, z)); area.setColorAt(i, COL.tile); }); area.instanceMatrix.needsUpdate = area.instanceColor.needsUpdate = true; }
 }
-const btn = (id, t, c = '', dis = false) => `<button id="${id}" class="${c}" ${dis ? 'disabled' : ''}>${t}</button>`, bar = (n, v, c) => `<span class="bar">${n}<i style="--v:${max(0, min(100, v)) | 0}%;--c:${c}"></i></span>`;
+const btn = (id, t, c = '', dis = false) => `<button id="${id}" class="${c}" ${dis ? 'disabled' : ''}>${icon(id)}<span>${t}</span></button>`, bar = (n, v, c, k) => `<span class="bar" title="${n}">${icon(k)}<small>${n}</small><i style="--v:${max(0, min(100, v)) | 0}%;--c:${c}"></i></span>`;
+const chip = (k, t, n) => `<span class="chip" title="${n}" aria-label="${n} ${t}">${icon(k)}${t}</span>`;
 const escapeText = s => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const openBook = setupLedger(() => {
   paintFlag(); hud(); play('build');
@@ -407,12 +427,12 @@ $('#top').onclick = e => {
   wipe(); sel = tab = null; if (cut) { cut = false; rebuild(); } panel(); openBook();
 };
 let hudKey = '', botKey = ''; function hud() {
-  const nx = X.STAGES[S.stage + 1], cost = nx && X.stagePrice(S.stage + 1), last = X.lastWave(), t = (G.day ? `<button id="book" aria-label="城誌與守軍名冊" style="background:${X.banners[S.banner].color}">${X.banners[S.banner].sign} ${escapeText(S.castleName)} · 城誌</button><b>${X.STAGES[S.stage].n}</b>` : '') + `<span>第 ${min(last, S.wave + 1)}/${last} 波</span>` + (G.day ? (nx ? bar(nx.n, S.gold / cost * 100, '#c8922e') : '') + `<span>金 ${S.gold}</span>` : '') + `<span>守軍 ${G.day ? X.force() + '/' + X.cap() : S.men.length}</span>` + (S.hurt.length ? `<span>休養 ${S.hurt.length}</span>` : '') + (G.day ? '' : `<span>敵 ${G.foes.filter(f => !f.dead).length + G.spawn.reduce((a, s) => a + (s.team ? 4 : 1), 0)}</span>` + (S.stage ? bar('閘門', G.portHp / X.maxPort() * 100, '#77797c') : '') + (G.inner > 0 && G.innerHp > 0 ? bar('內閘', G.innerHp / W.maxInner() * 100, '#5d5f63') : '') + (LAY.city ? bar('外城門', G.cityHp / maxCity() * 100, '#b58a4a') : '') + (LAY.barb && !(G.cityHp > 0) ? bar('外門', G.barbHp / maxBarb() * 100, '#a2703a') : '') + bar('城門', G.doorHp / X.maxDoor() * 100, '#8a5a2c') + bar('主塔', G.keepHp / D.maxKeep() * 100, '#27477c') + bar('你', G.hero.hp, '#3f7a3c')); if (t !== hudKey) $('#top').innerHTML = hudKey = t;
-  const b = G.day ? (S.wave < last ? btn('scout', S.paths.length <= S.stage ? '軍情・專長 +' : '軍情・專長', 'scout') : '') + btn('hir', '雇用') + (S.men.some(m => m.raw) ? btn('aut', '新兵自動就位') : '') + btn('all', '建造') + btn('hom', '基地') + (S.stage ? btn('kee', D.openFloors().length ? '主塔 +' : '主塔') : '') + (nx ? btn('blu', (S.gold >= cost ? '升階：' : '藍圖：') + nx.n, S.gold >= cost ? 'gold' : '') : '') + (S.stage ? btn('cut', cut || peek ? '合上城堡' : '剖面') : '') + btn('tou', '欣賞') + (S.wave < last ? btn('go', '敵襲，開戰', 'pri') : btn('fin', '重新建一座', 'pri')) : ''; if (b !== botKey) { $('#bot').innerHTML = botKey = b; }
+  const nx = X.STAGES[S.stage + 1], cost = nx && X.stagePrice(S.stage + 1), last = X.lastWave(), t = (G.day ? `<button id="book" aria-label="城誌與守軍名冊" style="background:${X.banners[S.banner].color}">${X.banners[S.banner].sign} ${escapeText(S.castleName)} · 城誌</button><b>${X.STAGES[S.stage].n}</b>` : '') + chip('wave', `${min(last, S.wave + 1)}/${last}`, '第幾波') + (G.day ? (nx ? bar(nx.n, S.gold / cost * 100, '#c8922e', 'blu') : '') + chip('coin', S.gold, '金幣') : '') + chip('men', G.day ? X.force() + '/' + X.cap() : S.men.length, '守軍') + (S.hurt.length ? chip('hurt', S.hurt.length, '休養中的傷兵') : '') + (G.day ? '' : chip(S.orcs ? 'orc' : 'foe', G.foes.filter(f => !f.dead).length + G.spawn.reduce((a, s) => a + (s.team ? 4 : 1), 0), '剩下的敵人') + (S.stage ? bar('閘門', G.portHp / X.maxPort() * 100, '#77797c', 'port') : '') + (G.inner > 0 && G.innerHp > 0 ? bar('內閘', G.innerHp / W.maxInner() * 100, '#5d5f63', 'inner') : '') + (LAY.city ? bar('外城門', G.cityHp / maxCity() * 100, '#b58a4a', 'cgate') : '') + (LAY.barb && !(G.cityHp > 0) ? bar('外門', G.barbHp / maxBarb() * 100, '#a2703a', 'barb') : '') + bar('城門', G.doorHp / X.maxDoor() * 100, '#8a5a2c', 'door') + bar('主塔', G.keepHp / D.maxKeep() * 100, '#27477c', 'kee') + bar('你', G.hero.hp, '#3f7a3c', 'hp')); if (t !== hudKey) $('#top').innerHTML = hudKey = t;
+  const b = G.day ? (S.wave < last ? btn('scout', '軍情・專長', 'scout' + (S.paths.length <= S.stage ? ' dot' : '')) : '') + btn('hir', '守軍', S.men.some(m => X.nextOf(m).length) ? 'dot' : '') + (S.men.some(m => m.raw) ? btn('aut', '新兵自動就位') : '') + btn('all', '建造') + btn('hom', '基地') + (S.stage ? btn('kee', '主塔', D.openFloors().length ? 'dot' : '') : '') + (nx ? btn('blu', nx.n, S.gold >= cost ? 'gold' : '') : '') + (S.stage ? btn('cut', cut || peek ? '合上城堡' : '剖面') : '') + btn('tou', '欣賞') + (S.wave < last ? btn('go', '敵襲，開戰', 'pri') : btn('fin', '重新建一座', 'pri')) : ''; if (b !== botKey) { $('#bot').innerHTML = botKey = b; }
   $('#tip').textContent = G.day ? (pv ? pv.t : cut ? '拖曳移動，右鍵或雙指旋轉，滾輪或雙指縮放。' : S.men.some(m => m.raw) ? '把黃圈的新兵拖到城牆、塔頂或城門上。' : S.wave < last ? X.waveOf(S.wave).name + '｜' + X.waveOf(S.wave).tip : '城堡已經守住，可以繼續建造和欣賞。') : ''; $('#tip').style.display = G.day && tab !== 'scout' && tab !== 'home' && tab !== 'keep' && tab !== 'codex' ? '' : 'none';
   if (G.day) $('#tip').style.bottom = (innerHeight - $('#bot').getBoundingClientRect().top + 9) + 'px';
 }
-$('#bot').addEventListener('click', e => { unlock(); const id = e.target.id; if (id === 'scout') { wipe(); sel = null; tab = tab === 'scout' ? null : 'scout'; if (tab && cut) { cut = false; rebuild(); } if (!tab) Object.assign(to, VIEW.day()); panel(); if (tab) lookCamp(); } if (id === 'all') { sel = null; tab = tab === 'all' ? null : 'all'; panel(); } if (id === 'hir') { sel = null; tab = tab === 'hire' ? null : 'hire'; panel(); } if (id === 'hom') { sel = null; const on = tab === 'home'; wipe(); if (cut) { cut = false; rebuild(); } if (!on) return selectPlot(Math.max(0, X.freePlot())); tab = null; panel(); Object.assign(to, on ? VIEW.day() : homeView()); } if (id === 'kee') { if (tab === 'keep') { tab = null; panel(); Object.assign(to, VIEW.day()); } else openKeep(); } if (id === 'aut') { X.muster(); play('build'); } if (id === 'cut' && S.stage < 2) { const on = !peek; wipe(); sel = tab = null; panel(); peek = on; Object.assign(to, on ? GATEVIEW() : VIEW.day()); hud(); } else if (id === 'cut') { wipe(); cut = !cut; sel = tab = null; Object.assign(to, cut ? { x: 1, z: -4, d: 47, a: .72, e: .72 } : VIEW.day()); rebuild(); panel(); } if (id === 'go') battle(); if (id === 'blu') openBlue(); if (id === 'tou') { wipe(); if (cut) { cut = false; rebuild(); } setTour(true); } if (id === 'fin') { X.load(true); back(); } hud(); });
+$('#bot').addEventListener('click', e => { unlock(); const id = e.target.closest('button')?.id; if (id === 'scout') { wipe(); sel = null; tab = tab === 'scout' ? null : 'scout'; if (tab && cut) { cut = false; rebuild(); } if (!tab) Object.assign(to, VIEW.day()); panel(); if (tab) lookCamp(); } if (id === 'all') { sel = null; tab = tab === 'all' ? null : 'all'; panel(); } if (id === 'hir') { sel = null; tab = tab === 'hire' ? null : 'hire'; panel(); } if (id === 'hom') { sel = null; const on = tab === 'home'; wipe(); if (cut) { cut = false; rebuild(); } if (!on) return selectPlot(Math.max(0, X.freePlot())); tab = null; panel(); Object.assign(to, on ? VIEW.day() : homeView()); } if (id === 'kee') { if (tab === 'keep') { tab = null; panel(); Object.assign(to, VIEW.day()); } else openKeep(); } if (id === 'aut') { X.muster(); play('build'); } if (id === 'cut' && S.stage < 2) { const on = !peek; wipe(); sel = tab = null; panel(); peek = on; Object.assign(to, on ? GATEVIEW() : VIEW.day()); hud(); } else if (id === 'cut') { wipe(); cut = !cut; sel = tab = null; Object.assign(to, cut ? { x: 1, z: -4, d: 47, a: .72, e: .72 } : VIEW.day()); rebuild(); panel(); } if (id === 'go') battle(); if (id === 'blu') openBlue(); if (id === 'tou') { wipe(); if (cut) { cut = false; rebuild(); } setTour(true); } if (id === 'fin') { X.load(true); back(); } hud(); });
 function battle() { wipe(); clearTimeout(admire.t); if (cut) { cut = false; rebuild(); } sel = tab = null; X.startWave(); panel(); Object.assign(to, VIEW.war()); war.begin(); hooks.alert(X.waveOf(S.wave).tip); hud(); }
 function dialog(h) { const d = $('#dlg'); d.firstElementChild.innerHTML = h; d.style.display = 'flex'; } $('#dlg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; unlock(); $('#dlg').style.display = 'none'; if (b.id === 'retry') { const n = D.retry(); back(); if (n) { play('coin'); hooks.alert(`地窖裡藏著 ${n} 金，重整旗鼓`); } } if (b.id === 'reset') { X.load(true); back(); } if (b.id === 'next') openBlue(); if (b.id === 'tour') setTour(true); });
 function back() { wipe(); cut = false; drag = null; sel = tab = null; war.end(); rebuild(); Object.assign(to, VIEW.day()); panel(); hud(); }
@@ -421,10 +441,10 @@ hooks.dawn = r => { const c = r.did; r.did = c.push || c.stone || c.drop || c.ba
   const news = (r.promoted.length ? `<p>晉升 · ${r.promoted.join('、')}</p>` : '') + (r.lost.length ? `<p>追念 · ${r.lost.join('、')}</p>` : '');
   const best = end ? [...S.men, ...S.hurt, ...S.memorial].filter(m => m.kills).sort((a,b) => b.kills - a.kills).slice(0,3) : [];
   const helped = r.houses.length ? `<p class="helped"><b>建築的功勞</b>　${r.houses.map(([k, t]) => `${X.UP[k].n}：${t}`).join('。')}。</p>` : '';
-  dialog(end ? `<h1>${escapeText(S.castleName)}守住了</h1>${news}${best.length ? `<p>守城功臣 · ${best.map(m => m.name + '（擊倒 ' + m.kills + ' 人）').join('、')}</p>` : ''}<p>你從一圈木柵開始，帶著守軍把它蓋成了「${X.STAGES[S.stage].n}」。一共擊倒 ${S.kills} 人。</p>${nx && S.stage === 3 ? `<p><b>${can ? '金幣夠把它擴建成「王城」。敵軍主力還會再來三波。' : `再有 ${X.stagePrice(4) - S.gold} 金，就能擴建成「王城」。`}</b></p>` : ''}<button id="tour" class="pri">欣賞我的城堡</button>${nx ? '<button id="next">看看下一座城</button>' : ''}` : `<h1>第 ${S.wave} 波守住了</h1><p>擊倒 ${r.kills} 人，獎金 ${r.bonus} 金。${crop ? `基地送來 ${crop} 金（${r.crop.map(([k, n]) => X.UP[k].n + ' ' + n).join('、')}）。` : ''}${r.fallen ? `陣亡 ${r.fallen} 人。` : r.hurt.length ? '沒有人陣亡。' : '守軍全員平安。'}${r.hurt.length ? `重傷 ${r.hurt.length} 人（${r.hurt.join('、')}），在帳篷休養一波。` : ''}${r.back.length ? `${r.back.join('、')}傷好歸隊。` : ''}${r.joined ? `${r.joined}在宴會上決定留下，正在內院等你安排。` : ''}</p>${news}${r.did}${helped}${hurtText()}${nx ? `<p><b>${can ? `金幣夠了，可以蓋「${nx.n}」。` : `距離「${nx.n}」還差 ${X.stagePrice(S.stage + 1) - S.gold} 金。`}</b></p>` : ''}<button class="pri">回到城堡</button>`); };
+  dialog(end ? `<h1>${escapeText(S.castleName)}守住了</h1>${news}${best.length ? `<p>守城功臣 · ${best.map(m => m.name + '（擊倒 ' + m.kills + ' 人）').join('、')}</p>` : ''}<p>你從一圈木柵開始，帶著守軍把它蓋成了「${X.STAGES[S.stage].n}」。一共擊倒 ${S.kills} 人。</p>${nx && S.stage === 3 ? `<p><b>${can ? '金幣夠把它擴建成「王城」。敵軍主力還會再來三波。' : `再有 ${X.stagePrice(4) - S.gold} 金，就能擴建成「王城」。`}</b></p>` : ''}<button id="tour" class="pri">欣賞我的城堡</button>${nx ? '<button id="next">看看下一座城</button>' : ''}` : `<h1>第 ${S.wave} 波守住了</h1><p><span class="sum">${chip(S.orcs ? 'orc' : 'foe', r.kills, '擊倒')}${chip('coin', '+' + (r.bonus + crop), '收入')}${r.hurt.length ? chip('hurt', r.hurt.length, '重傷') : ''}</span>獎金 ${r.bonus} 金。${crop ? `基地送來 ${crop} 金（${r.crop.map(([k, n]) => X.UP[k].n + ' ' + n).join('、')}）。` : ''}${r.fallen ? `陣亡 ${r.fallen} 人。` : r.hurt.length ? '沒有人陣亡。' : '守軍全員平安。'}${r.hurt.length ? `重傷 ${r.hurt.length} 人（${r.hurt.join('、')}），在帳篷休養一波。` : ''}${r.back.length ? `${r.back.join('、')}傷好歸隊。` : ''}${r.joined ? `${r.joined}在宴會上決定留下，正在內院等你安排。` : ''}</p>${news}${r.did}${helped}${hurtText()}${nx ? `<p><b>${can ? `金幣夠了，可以蓋「${nx.n}」。` : `距離「${nx.n}」還差 ${X.stagePrice(S.stage + 1) - S.gold} 金。`}</b></p>` : ''}<button class="pri">回到城堡</button>`); };
 hooks.over = () => { hooks.alert('主塔被攻破'); setTimeout(() => dialog(`<h1>主塔被攻破了</h1><p>撐到第 ${S.wave + 1} 波。可以回到這一波開戰前，調整守軍再試一次。${D.hoard() ? `地窖裡還藏著 ${D.hoard()} 金。` : ''}</p><button id="retry" class="pri">回到開戰前</button><button id="reset">重新開始</button>`), 1200); };
-const helpT = `<h1>築城</h1><p>你只有一圈木柵和兩個人。守住每一波，把賺來的錢蓋成真正的城堡。</p><p><b>城誌</b>　白天按左上城名改旗、查名冊、任命隊長。金色腰帶代表隊長。</p><p><b>敵軍</b>　白天在「軍情・專長」按「獸人 ⇄」可切換成人類，保留進度。</p><p><b>白天</b>　按「雇用」買人，再把人拖到你要的位置，城牆、塔頂、城門上都可以。點「藍圖」看下一座城的樣子。${touchy ? '單指拖曳移動，雙指縮放旋轉。' : '拖曳移動，右鍵旋轉，滾輪縮放。'}</p><p><b>基地</b>　到內院選地蓋房。從兩格擴建到六格，升級不占新地。可拆除改建，退回各級原價總和的一半。穀倉、木材坊和石料坊會在城外開闢產區。</p><p><b>主塔</b>　外牆破了還沒輸，主塔被攻破才算輸。石門起按「主塔」強化塔身、守軍的攻擊、體力和出手速度，每升一階多開一級；「房間」每層二選一，選定後本局不能換。</p><p><b>戰鬥</b>　你看得到整座城，鏡頭照樣能拖曳、旋轉和縮放。頭上有金色記號的就是你。${touchy ? '點地面就會走過去；' : '點地面，或用 WASD 移動；'}點敵人就去打他或射他，點雲梯就去推，點機械就去操作，點警示標記就趕過去處理。${touchy ? '右下大按鈕' : '空白鍵'}對付眼前的敵人，可以按住。${touchy ? '' : '按 F 把鏡頭移到自己身上。'}</p><p><b>守軍</b>　照你擺的位置守著，也會自己分工推雲梯、丟石頭、修門和操作器具。有人重傷倒地時，等附近沒有敵人，同伴會把傷兵拖回帳篷；你先清掉旁邊的敵人，傷兵就有救。你站上去就由你接手，而且做得比他們快。外牆和城門破了，戰鬥還會繼續：敵人會圍攻主塔，守軍和你還能在塔前擋住他們，塔門被攻破才算輸。</p>`;
-$('#codex').onclick = () => { unlock(); if (G.day && !cine && !blue && !tour) openCodex(); }; $('#help').onclick = () => dialog(helpT + '<button class="pri">知道了</button><button id="reset">重新開始</button>'); const sb = () => $('#snd').textContent = snd.on ? '聲音 開' : '聲音 關'; $('#snd').onclick = () => { unlock(); toggle(); sb(); }; sb();
+const helpT = `<h1>築城</h1><p>你只有一圈木柵和兩個人。守住每一波，把賺來的錢蓋成真正的城堡。</p><p><b>城誌</b>　白天按左上城名改旗、查名冊、任命隊長。金色腰帶代表隊長。</p><p><b>敵軍</b>　白天在「軍情・專長」按「獸人 ⇄」可切換成人類，保留進度。</p><p><b>白天</b>　按「守軍」雇人，再把人拖到你要的位置，城牆、塔頂、城門上都可以。守軍升到老兵或守過 3 波，點他就能晉階成長弓手、武裝侍從等兵種，再往上是騎士、戟兵、神射手。點「藍圖」看下一座城的樣子。${touchy ? '單指拖曳移動，雙指縮放旋轉。' : '拖曳移動，右鍵旋轉，滾輪縮放。'}</p><p><b>基地</b>　到內院選地蓋房。從兩格擴建到六格，升級不占新地。可拆除改建，退回各級原價總和的一半。穀倉、木材坊和石料坊會在城外開闢產區。</p><p><b>主塔</b>　外牆破了還沒輸，主塔被攻破才算輸。石門起按「主塔」強化塔身、守軍的攻擊、體力和出手速度，每升一階多開一級；「房間」每層二選一，選定後本局不能換。</p><p><b>戰鬥</b>　你看得到整座城，鏡頭照樣能拖曳、旋轉和縮放。頭上有金色記號的就是你。${touchy ? '點地面就會走過去；' : '點地面，或用 WASD 移動；'}點敵人就去打他或射他，點雲梯就去推，點機械就去操作，點警示標記就趕過去處理。${touchy ? '右下大按鈕' : '空白鍵'}對付眼前的敵人，可以按住。${touchy ? '' : '按 F 把鏡頭移到自己身上。'}</p><p><b>守軍</b>　照你擺的位置守著，也會自己分工推雲梯、丟石頭、修門和操作器具。有人重傷倒地時，等附近沒有敵人，同伴會把傷兵拖回帳篷；你先清掉旁邊的敵人，傷兵就有救。你站上去就由你接手，而且做得比他們快。外牆和城門破了，戰鬥還會繼續：敵人會圍攻主塔，守軍和你還能在塔前擋住他們，塔門被攻破才算輸。</p>`;
+$('#codex').innerHTML = icon('book') + '<span>圖鑑</span>'; $('#help').innerHTML = icon('help'); $('#codex').onclick = () => { unlock(); if (G.day && !cine && !blue && !tour) openCodex(); }; $('#help').onclick = () => dialog(helpT + '<button class="pri">知道了</button><button id="reset">重新開始</button>'); const sb = () => { $('#snd').innerHTML = icon(snd.on ? 'snd' : 'mute'); $('#snd').title = snd.on ? '聲音：開' : '聲音：關'; }; $('#snd').onclick = () => { unlock(); toggle(); sb(); }; sb();
 
 // ---- 主迴圈 ----
 const guests = [[.3 + 1.5 * sin(0), .4 + 1.5, PI], [.3 + 1.5 * sin(2.1), .4 + 1.5 * cos(2.1), -1.04], [.3 + 1.5 * sin(4.2), .4 + 1.5 * cos(4.2), 1.05]].map(([x, z, y], i) => ({ x: -LAY.gate.tx + x, z: LAY.gate.tz + z, y: 0, yaw: y, act: 'sit', mine: 1, kind: 'archer', seed: .21 + i * .27, t: i, tier: 2 }));

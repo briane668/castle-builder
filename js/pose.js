@@ -25,13 +25,15 @@ export function pose(A) {
   const mv = A.mv || 0, ph = A.phase || 0, act = A.act, fall = A.fall || 0, st = A.stag || 0;
   const knee = A.knee || 0, c = A.crouch || 0, sit = act === 'sit', climb = act === 'climb';
   let lean = (A.orc ? .105 : 0) + (A.lean || 0) + mv * .08 - st * .35 * (A.stagDir || 1) + c * .35 + knee * .3, tw = (A.jolt || 0) * Math.min(1, st * 2.5);
+  const oh = fall || sit ? 0 : A.ouch || 0, reel = oh > .85 ? (1 - oh) / .15 : oh / .85, ow = reel * reel * (3 - 2 * reel), od = A.stagDir || 1, op = A.ouchAt; // 中箭：一瞬間仰過去，再慢慢站直
+  lean -= ow * od * (op === 'head' ? .42 : op === 'leg' ? -.3 : .58) * (A.armor ? .55 : 1); if (op === 'arm') tw += ow * (A.jolt > 0 ? 1 : -1) * .9;
   const chop = act === 'melee' ? swingAt(A.swing) : null; if (chop && A.swing && !fall) { const k = A.heavy ? 1.5 : 1; tw += (chop.up * .5 - chop.cut * .45) * k; lean += (chop.cut * .2 - chop.up * .1) * k; }
   const limp = A.limp ? Math.max(0, Math.sin(ph)) * .1 : 0, breath = Math.sin((A.t || 0) * 1.7 + (A.seed || 0) * 9) * .006;
   if (act === 'push') lean += .4; if (act === 'drag') lean += .62; if (act === 'tend') lean += .25;
   const aim = act === 'bow' ? A.raise || 0 : 0;
   if (aim) tw = 1.15 * aim;
-  const pel = [0, sit ? .5 : .93 - c * .36 - limp - knee * .4 + Math.abs(Math.cos(ph)) * .025 * mv, 0], sl = Math.sin(lean), cl = Math.cos(lean);
-  const at = (h, z = 0) => [0, pel[1] + h * cl - z * sl, h * sl + z * cl], neck = at(.5 + breath), head = at(.7 + breath, A.orc ? .085 : .03);
+  const pel = [0, sit ? .5 : .93 - c * .36 - limp - knee * .4 - ow * .1 + Math.abs(Math.cos(ph)) * .025 * mv, 0], sl = Math.sin(lean), cl = Math.cos(lean);
+  const at = (h, z = 0) => [0, pel[1] + h * cl - z * sl, h * sl + z * cl], neck = at(.5 + breath), head = at(.7 + breath, (A.orc ? .085 : .03) - ow * od * (op === 'head' ? .17 : -.07));
   const sc = at(.44 + breath), width = .2 * (A.build || 1), sx = Math.cos(tw) * width, sz = Math.sin(tw) * width, shL = [sx, sc[1], sc[2] + sz], shR = [-sx, sc[1], sc[2] - sz];
   const s = Math.sin(ph), k = Math.cos(ph), sp = aim * .2;
   let foL = [.11 + sp * .2, .06 + Math.max(0, k) * .15 * mv, s * .34 * mv + sp], foR = [-.11 - sp * .2, .06 + Math.max(0, -k) * .15 * mv, -s * .34 * mv - sp];
@@ -52,7 +54,7 @@ export function pose(A) {
     if (w) { const pull = .32 + .3 * Math.abs(Math.sin(w * 9)); haR = [-.13, pull, .3]; haL = [.13, pull, .3]; }
   } else if (act === 'melee') {
     if (A.spear) { haR = [-.2, sc[1] - .24, sc[2] - chop.up * .16 + chop.cut * .46]; haL = A.shield ? haL : [.05, sc[1] - .2, sc[2] + .35 - chop.up * .1 + chop.cut * .22]; }
-    else haR = L(L([-.28, sc[1] - .3, .28], [-.32, sc[1] + .38, -.14], chop.up), [.02, sc[1] - .28, .54], chop.cut);
+    else haR = L(L([-.28, sc[1] - .3, .28], [-.32, sc[1] + .38, -.14], chop.up), [.02, sc[1] - .28, .54], chop.cut); if (A.two) haL = [haR[0] + .2, haR[1] - .26, haR[2] + .1];
   } else if (act === 'carry') { haL = [.24, sc[1] + .16, .1]; haR = [-.24, sc[1] + .16, .1]; }
   else if (act === 'push') { haL = [.17, sc[1] - .12, sc[2] + .42]; haR = [-.17, sc[1] - .12, sc[2] + .42]; }
   else if (act === 'drag') { haL = [.17, .52, .5]; haR = [-.17, .52, .5]; }
@@ -63,6 +65,10 @@ export function pose(A) {
     const lift = Math.sin(A.roar * Math.PI / .75);
     haR = L(haR, [-.42, sc[1] + .49, .08], lift);
     head[2] -= lift * .07;
+  }
+  if (ow && !climb && !A.team) { // 手臂甩開，接著按住傷口
+    const late = oh < .6 ? (.6 - oh) / .6 * ow * 1.6 : 0, wound = op === 'head' ? [-.06, head[1], head[2] + .13] : op === 'leg' ? [.1, pel[1] - .3, .2] : [.04, sc[1] - .16, sc[2] + .17];
+    haR = L(haR, [-.52, sc[1] + .16, sc[2] - .12], ow * .75); if (!A.shield) haL = L(L(haL, [.52, sc[1] + .2, sc[2] - .1], ow * .8), wound, Math.min(1, late));
   }
   if (knee && !A.shield && act !== 'tend') haL = L(haL, [.13, .55, .3], knee); // 一手撐著腿
   if (A.shield && !climb && act !== 'carry' && act !== 'push' && act !== 'drag' && act !== 'tend') { const u = A.guard || 0; haL = L([.27, sc[1] - .3, .22], [.12, sc[1] - .06 + (A.pitchUp || 0) * .1, .38], u); }

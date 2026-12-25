@@ -1,5 +1,7 @@
 // 城誌只顯示當局資料。城名用文字節點，避免玩家輸入被解析成標記。
-import { S, G, KIND, RANK, rank, banners, heraldry, appoint, relieve, isCaptain } from './game.js';
+import { cls } from './troops.js';
+import { badge } from './icons.js';
+import { S, G, RANK, rank, banners, heraldry, appoint, relieve, isCaptain } from './game.js';
 
 export function setupLedger(onSave, onFocus) {
   const book = document.querySelector('#ledger'), get = q => book.querySelector(q);
@@ -14,11 +16,11 @@ export function setupLedger(onSave, onFocus) {
     for (const m of rows) {
       const row = document.createElement('div'), info = document.createElement('div');
       const captain = isCaptain(m), serving = S.men.includes(m);
-      const status = m.wave ? `第 ${m.wave} 波陣亡` : serving ? KIND[m.kind].n : '休養中';
+      const status = m.wave ? `第 ${m.wave} 波陣亡` : serving ? cls(m).n : '休養中';
       const title = document.createElement('b');
       title.textContent = (captain ? '★ 隊長 ' : '') + m.name + ' · ' + RANK[rank(m)];
       info.append(title, document.createElement('br'), `${status}　出戰 ${m.served || 0} 波　擊倒 ${m.kills} 人`);
-      row.append(info);
+      row.innerHTML = badge(m.cls || m.kind, cls(m).lv); row.append(info);
       if (m.wave) row.className = 'fallen';
       function action(text, fn) {
         const b = document.createElement('button');

@@ -100,6 +100,7 @@ function geos() {
     sword: merge([tint(box(.045, .72, .014, 0, .5, 0), 0xc3c7ca), tint(box(.2, .035, .035, 0, .12, 0), 0x6b5524), tint(box(.03, .17, .03, 0, .03, 0), 0x3a2618)]), axe: merge([tint(at(new T.CylinderGeometry(.018, .02, .8, 6), 0, .3, 0), wood), tint(box(.02, .2, .17, 0, .6, .09), iron)]),
     spear: merge([tint(at(new T.CylinderGeometry(.017, .02, 2.1, 6), 0, .35, 0), wood), tint(at(new T.ConeGeometry(.045, .24, 6), 0, 1.5, 0), iron)]), bow: tint(bow, W), xbow: merge([tint(box(.055, .07, .72, 0, 0, .3), wood), tint(at(new T.TorusGeometry(.4, .017, 5, 12, 1.5), 0, 0, .2, Math.PI / 2, 0, 0).rotateY(-.75 - Math.PI / 2 + 1.5).translate(0, .02, .02), 0x55585a), tint(box(.12, .02, .1, 0, 0, .7), iron)]),
     pauldron: merge([1, -1].map(s => at(new T.SphereGeometry(.1, 9, 6, 0, 6.3, 0, 1.9).scale(1.05, 1.5, 1.15), s * .185, .8, 0, 0, 0, -s * .35))), chest: (() => { const g = lathe([[.155, .22], [.17, .4], [.198, .68], [.2, .84], [.13, .97]], 14); g.scale(1, 1, .8); return g; })(),
+    halberd: merge([tint(at(new T.CylinderGeometry(.018, .02, 1.9, 6), 0, .42, 0), wood), tint(at(new T.ConeGeometry(.035, .3, 6), 0, 1.5, 0), 0xc3c7ca), tint(box(.022, .3, .24, 0, 1.18, .13), 0xc3c7ca), tint(box(.022, .06, .16, 0, 1.2, -.1), 0x9aa0a4)]), pavise: merge([box(.5, 1, .05, 0, 0, 0), tint(box(.09, 1.02, .05, 0, 0, .025), 0xe4d9bd), tint(box(.54, .05, .07, 0, .5, 0), iron), tint(box(.54, .05, .07, 0, -.5, 0), iron)]),
     plume: merge([at(new T.ConeGeometry(.045, .34, 7), 0, .27, -.05, -.45), at(new T.ConeGeometry(.034, .24, 6), 0, .2, -.13, -1.1)]),
     band: at(new T.CylinderGeometry(.118, .121, .055, 14), 0, .062, -.004, -.12), sash: at(new T.CylinderGeometry(.185, .18, .17, 14), 0, .62, 0).scale(1, 1, .74),
     quiver: merge([tint(at(new T.CylinderGeometry(.065, .05, .5, 8), 0, 0, 0), 0x6a4527), ...[-.03, 0, .03].map(x => tint(box(.014, .16, .05, x, .31, x), 0xe8e2d2))]), arrow: merge([tint(at(new T.CylinderGeometry(.013, .013, .8, 5), 0, .4, 0), 0xcaa873), tint(at(new T.ConeGeometry(.028, .1, 5), 0, .84, 0), 0x55585a), tint(box(.09, .17, .008, 0, .1, 0), 0xf0ece0), tint(box(.008, .17, .09, 0, .1, 0), 0xc0483a)]),
@@ -149,6 +150,7 @@ export class Crowd {
     if (captain) this.seg('sash', ...pel, ...nk, ...tf, GOLD, S * L.bulk * 1.14);
     if (A.band) { top('band', LINEN); this.seg('sash', ...pel, ...nk, ...tf, LINEN, S * L.bulk); }
     if (L.cape) this.seg('cape', pel[0] - fx * .05 - U[0] * .55, pel[1] - .55 * U[1], pel[2] - fz * .05 - U[2] * .55, nk[0], nk[1], nk[2], fx, fy, fz, L.cape, S * 1.05);
+    if (L.back) { const q = [nk[0] - fx * .3, nk[1] - .55, nk[2] - fz * .3]; this.seg('pavise', ...q, q[0] + U[0], q[1] + U[1], q[2] + U[2], -fx, -fy, -fz, L.back, S * (L.backBig || 1), S * (L.backBig || 1), S * (L.backBig || 1)); }
     if (L.quiver) { const q = [nk[0] - fx * .24 - c * .1, nk[1] - .28 - fy * .24, nk[2] - fz * .24 + s * .1]; this.seg('quiver', ...q, q[0] - c * .25, q[1] + 1, q[2] + s * .25, fx, fy, fz, WHITE, S, S, S); }
     const shield = A.orc ? 'boards' : 'kite', down = A.dead || (A.fall || 0) > .4; if (A.shield) { if (down) { const h = P(7); this.seg(shield, ...h, h[0] + s, h[1] + .1, h[2] + c, 0, 1, 0, L.sh, S, S, S); } else if (['climb', 'push', 'drag', 'tend'].includes(A.act)) this.seg(shield, nk[0] - s * .3, nk[1] - .35, nk[2] - c * .3, nk[0] - s * .3, nk[1] + 1, nk[2] - c * .3, -s, 0, -c, L.sh, S, S, S); else { const h = shieldOf(A); this.seg(shield, h.x, h.y, h.z, h.x, h.y + 1, h.z, s, 0, c, L.sh, S, S, S); if (A.sa) for (const q of A.sa) this.arrow(h.x + q.x * c - s * .05, h.y + q.y, h.z - q.x * s - c * .05, q.d[0] * c + q.d[2] * s, q.d[1], -q.d[0] * s + q.d[2] * c); } }
     const R = P(8), Lh = P(7);
@@ -165,10 +167,19 @@ export class Crowd {
 const GOLD = C(0xffcb42), WHITE = C(0xffffff), STR = C(0xe9e0c8), LINEN = C(0xf1ead8);
 /** 主塔的強化也看得到：兵器換新、肩甲和胸甲、頭上的羽飾。 */
 const EDGE = [null, C(0xd9e4ee), C(1.25, 1.3, 1.4), C(1.5, 1.32, .8)], BOW = [null, C(0x9a5a28), C(0x6e2a1c), C(0xe0b040)], PLATE = [null, C(0x9aa0a6), C(0xc4cad0), C(0xe2b64c)], PLUME = [null, C(0xe9e2cf), C(0xb52a22), C(0xffb52e)];
+/** 晉階兵種的裝束，遠遠就認得出來。騎士是白袍金紋、頭盔紅羽和披風。 */
+const IRON = C(0xc6ccd2), RED = C(0x9c1f1c), DRESS = {
+  longbow: { bow: 1.3, top: C(0x7a2f22), helm: 'kettle', hc: C(0x9a9da0), quiver: 1 }, royal: { bow: 1.38, wood: C(0x5e2418), top: RED, sleeve: C(0x8a8d91), helm: 'nasal', hc: IRON, cape: C(0xd0a63a), mail: 1, plate: C(0xd9b04c), quiver: 1, robe: .95 },
+  hunter: { top: C(0x3d5a2c), helm: 'hood', hc: C(0x34491f), sleeve: C(0x6a5532), leg: C(0x4a3b26), quiver: 1 }, sniper: { bow: 1.12, wood: C(0x3a2416), top: C(0x24381f), helm: 'hood', hc: C(0x1c2c18), sleeve: C(0x4a3b26), cape: C(0x2c4722), plume: 1, feather: C(0xf2ead6), quiver: 1 },
+  arbalest: { big: 1.2, edge: C(1.15, 1.2, 1.3), top: C(0x4a4f57), helm: 'kettle', hc: IRON, mail: 1, plate: C(0x8d9399) }, breaker: { big: 1.38, edge: C(1.35, 1.35, 1.4), top: C(0x33363c), sleeve: IRON, helm: 'great', hc: C(0x9aa0a6), mail: 2, plate: C(0xa9afb5), bulk: 1.18 },
+  pavise: { back: C(0x2d5a86), helm: 'kettle', hc: IRON }, bulwark: { back: C(0xb9c0c6), backBig: 1.12, helm: 'great', hc: IRON, mail: 2, plate: C(0xb4bac0), bulk: 1.2, top: C(0x1c3a66) },
+  spear: { top: C(0x2f6a5a), helm: 'kettle', hc: IRON, robe: .8 }, halberd: { arm: 'halberd', top: C(0x1d4a40), sleeve: IRON, helm: 'kettle', hc: C(0xdfe4e8), mail: 2, plate: IRON, bulk: 1.16, plume: 1, feather: C(0x3fae7a) },
+  squire: { helm: 'nasal', hc: IRON, mail: 2, plate: IRON, sleeve: C(0x9a9ea2), bulk: 1.15, robe: .8 }, knight: { helm: 'great', hc: C(0xe6eaee), top: C(0xf0ead8), sleeve: C(0xc9ced4), leg: C(0xb4b9bf), mail: 2, plate: C(0xdfe3e8), bulk: 1.28, robe: 1.05, plume: 2, feather: C(0xc8201c), cape: RED, sh: C(0xe8c25a), big: 1.25, edge: C(1.2, 1.25, 1.35) },
+};
 function look(A) {
-  const o = suit(A); if (!A.mine || A.hero || A.folk || !SAVE.up) return o;
-  const { karm = 0, kmail = 0, kbell = 0 } = SAVE.up; if (karm) Object.assign(o, { edge: EDGE[karm], big: 1 + karm * .1, wood: BOW[karm], bow: 1 + karm * .05 });
-  return Object.assign(o, { mail: kmail, plate: PLATE[kmail], plume: kbell, feather: PLUME[kbell] });
+  const o = suit(A), D = A.mine && !A.hero && !A.folk && DRESS[A.cls]; if (D) { const sh = using('smithy', 'shield') ? o.sh : D.sh || o.sh; Object.assign(o, D, { sh }); } if (!A.mine || A.hero || A.folk || !SAVE.up) return o;
+  const { karm = 0, kmail = 0, kbell = 0 } = SAVE.up; if (karm) Object.assign(o, { edge: EDGE[karm], big: (o.big || 1) + karm * .1, wood: BOW[karm], bow: o.bow + karm * .05 });
+  return Object.assign(o, { mail: Math.max(o.mail || 0, kmail), plate: kmail ? PLATE[kmail] : o.plate, plume: kbell || o.plume, feather: kbell ? PLUME[kbell] : o.feather });
 }
 function suit(A) {
   const r = n => ((A.seed || .37) * 7919 * n) % 1, pick = (L, n) => C(L[r(n) * L.length | 0]), hair = pick([0x2a1c12, 0x4a3018, 0x6e4a24, 0x181412, 0x7d7568], 3), o = { skin: C(0xffffff).multiplyScalar(.82 + r(5) * .25), hair, beard: r(7) > .5, bulk: 1, robe: .55, arm: 'sword', wood: C(0x8a5a2c), bow: 1, sh: C(0x27477c), hc: C(0xb4b7ba) };
@@ -180,7 +191,7 @@ function suit(A) {
     if (A.kind === 'sword' && using('smithy', 'shield')) L.sh = C(0xc3c8cc); return L;
   }
   if (A.mine && !tier) return { ...o, top: C(A.kind === 'sword' ? 0x4c5f7a : 0x5a6a78), sleeve: pick([0xa89878, 0x8f7f60, 0xb8a888], 2), leg: pick([0x5b4a36, 0x6a5a44, 0x4a4238], 4), helm: A.kind === 'sword' ? 'kettle' : r(6) > .5 ? 'hood' : null, hc: A.kind === 'sword' ? C(0x7c7468) : C(0x5a4a34), sh: C(0x7a5a38), quiver: A.kind === 'archer', robe: .55 };
-  if (A.mine && tier > 1) return { ...o, top: C(A.kind === 'sword' ? 0x1f3f86 : 0x2c5aa6), sleeve: A.kind === 'archer' ? mail : plate, leg: A.kind === 'archer' ? C(0x4a4238) : mail, helm: A.kind === 'sword' ? 'great' : A.kind === 'xbow' ? 'nasal' : 'kettle', hc: plate, quiver: A.kind === 'archer', bulk: A.kind === 'sword' ? 1.2 : 1.08, robe: .95, wood: C(0xb07a35) };
+  if (A.mine && tier > 1) return { ...o, top: C(A.kind === 'sword' ? 0x1f3f86 : 0x2c5aa6), sleeve: A.kind === 'archer' ? mail : plate, leg: A.kind === 'archer' ? C(0x4a4238) : mail, helm: A.kind === 'archer' ? 'kettle' : 'nasal', hc: plate, quiver: A.kind === 'archer', bulk: A.kind === 'sword' ? 1.2 : 1.08, robe: .95, wood: C(0xb07a35) };
   if (A.mine) return { ...o, top: C(A.kind === 'sword' ? 0x274b8a : A.kind === 'xbow' ? 0x33598c : 0x3a68a8), sleeve: A.kind === 'sword' ? C(0x85888c) : pick([0xc9bd9c, 0xb8a888, 0xd6ccb4], 2), leg: pick([0x5b4a36, 0x6a5a44, 0x4a4238], 4), helm: A.kind === 'archer' ? (r(6) > .5 ? 'hood' : 'kettle') : A.kind === 'xbow' ? 'kettle' : 'nasal', hc: A.kind === 'archer' && r(6) > .5 ? C(0x46505c) : C(0xb4b7ba), quiver: A.kind === 'archer', bulk: A.kind === 'sword' ? 1.1 : 1, robe: A.kind === 'sword' ? .9 : .6 };
   if (A.orc) {
     const hunter = A.kind === 'bow', heavy = A.kind === 'knight', guard = A.kind === 'shield';

@@ -73,7 +73,7 @@ export function ward() {
 }
 export function restWard(dt) { for (const a of G.ward) { a.t += dt; pose(a); } }
 /** 天亮：休養夠的人歸隊，這一波還活著的傷兵住進帳篷。 */
-export function dayBreak() { for (const h of S.hurt) h.n--; const back = rejoin(); const hurt = G.bodies.filter(b => b.wound); for (const m of hurt) S.hurt.push({ at: m.at, kind: m.kind, name: m.name, vet: m.vet, served: m.served, kills: m.kills, shots: m.shots, hits: m.hits, seed: m.seed, n: bread() ? 0 : REST }); if (bread()) back.push(...rejoin()); return { back, hurt: hurt.filter(m => S.hurt.some(h => h.seed === m.seed)).map(m => m.name) }; }
+export function dayBreak() { for (const h of S.hurt) h.n--; const back = rejoin(); const hurt = G.bodies.filter(b => b.wound); for (const m of hurt) S.hurt.push({ at: m.at, kind: m.kind, cls: m.cls, name: m.name, vet: m.vet, served: m.served, kills: m.kills, shots: m.shots, hits: m.hits, seed: m.seed, n: bread() ? 0 : REST }); if (bread()) back.push(...rejoin()); return { back, hurt: hurt.filter(m => S.hurt.some(h => h.seed === m.seed)).map(m => m.name) }; }
 let make, open; export const setup = (a, b) => { make = a; open = b; };
 /** 傷好的人回原本的位置；有人站了就在旁邊找空位。 */
 export function rejoin() {
