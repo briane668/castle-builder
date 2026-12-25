@@ -15,7 +15,7 @@ module.exports = (X, Q, K, LAY, E, D) => {
     const A = Q.alarms().filter(a => !a.who && a.t !== '雲梯架起中' && a.t !== '雲梯逼近'), d = a => Math.hypot(a.x - h.x, (a.y - h.y) * 2, a.z - h.z) - a.lv * 14, a = A.sort((p, q) => d(p) - d(q))[0]; press(false);
     if (a) { if (walk(B, a.x, a.y, a.z) && (c.k === 'stone' || c.k === 'door' || c.k === 'keep')) press(true); return; } const e = G.eng[0], m = e && LAY.MACH[e.id]; if (m ? walk(B, m.x, m.y, m.z) : walk(B, ...K.N.roof.slice(0, 3))) press(true);
   }
-  const ORDER = [['C2 SR1 SL1 WL2 WR2', 'stakes watchL watchR hoard'], ['C2 SR1 SL1 WL2 WR2 Y2', 'murder door bow WL1 WR1 barracks port'], ['C2 SR1 SL1 WL2 WR2 Y2 Y3', 'murder door bow barracks port Y4 WL1 WR1 bow door SL2 SR2 bow'], ['C2 SR1 SL1 WL2 WR2 Y2 Y3', 'murder ER:bal EL:cat EY:cat door bow WL1 WR1 bow barracks SL2 SR2 Y4 TL2 port door Y5 Y6 bow WL3 WR3']];
+  const ORDER = [['C2 SR1 SL1 WL2 WR2', 'stakes watchL watchR hoard'], ['C2 SR1 SL1 WL2 WR2 Y2', 'murder inner gloop door bow WL1 WR1 barracks port'], ['C2 SR1 SL1 WL2 WR2 Y2 Y3', 'murder inner gloop door bow barracks port Y4 WL1 WR1 bow door SL2 SR2 bow'], ['C2 SR1 SL1 WL2 WR2 Y2 Y3', 'murder inner gloop gloop ER:bal EL:cat EY:cat door bow WL1 WR1 bow barracks SL2 SR2 Y4 TL2 port door Y5 Y6 bow WL3 WR3']];
   const kind = p => p[0] === 'S' || p[0] === 'Y' ? 'sword' : /[12]$/.test(p) && S.stage > 1 && p[0] !== 'C' ? 'xbow' : 'archer';
   const LIST = 'farm homes quarry farm homes mill lumber smithy quarry farm market homes smithy market lumber'.split(' ');
   /** 每天的房屋選擇：錢夠用就留糧，請得起就請傭兵。pick 可固定某項選擇。 */

@@ -104,7 +104,7 @@ export function step(h, dt) {
     else if (c.k === 'door') { busy = 'door'; const q = min(dt * 20, G.wood, X.maxDoor() - G.doorHp); G.doorHp += q; G.wood -= q; h.yaw = turn(h.yaw, 0, dt * 14); h.knock = (h.knock || 0) - dt; if (h.knock < 0) { h.knock = .42; hooks.sfx('build'); } }
     else if (c.k === 'eng') { busy = 'eng'; h.yaw = turn(h.yaw, c.e.yaw, dt * 14); operate(c.e, h, dt, .5); }
     else if (c.k === 'stone' && hit) { X.dropStones(); h.yaw = 0; h.push = .5; inp.hit = false; G.murderCd = 9; }
-    else if (c.k === 'winch' && hit) { X.togglePort(); h.yaw = 0; h.push = .5; inp.hit = false; }
+    else if (c.k === 'winch' && hit) { X.togglePort(); G.manualT = G.t; G.keeperPort = 0; h.yaw = 0; h.push = .5; inp.hit = false; }
     else if (c.k === 'shoot' && h.cool <= 0) { const t = aimAt(h, od && od.k === 'foe' ? od.f : null); if (t) h.shoot = { ...t, t: 0 }; inp.hit = false; }
   }
   if (c.k !== 'push' && c.k !== 'door' && c.k !== 'keep' && c.k !== 'eng' || !inp.act) inp.hit = inp.hit && (h.swing > 0 || !!h.shoot) && c.k !== 'shoot';

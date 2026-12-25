@@ -73,6 +73,7 @@ button.gold{background:#e2b04a;border-color:#7a5310;box-shadow:0 2px 0 #7a5310;f
 .lots{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:8px 0}
 .lots button{padding:4px;min-height:34px;font-size:14px}
 .lots button[aria-pressed=true],.pin.lot.chosen{background:#22494b;color:#fff1be;border-color:#c99437}
+.war #codex{display:none}.pin.tagged{width:auto;margin:-15px 0 0 -2em;transform-origin:0 0;border-radius:14px;padding:0 10px;font-size:14px;font-weight:bold;white-space:nowrap;background:#f6dfaaf0}.pin.tagged.sel{background:#23454a;color:#fff6df}#pan .codex button{width:100%;text-align:left}#pan .codex.on button{background:#23454a;color:#fff6df}#pan .it.codex{display:block}#pan .codex p{margin:7px 2px 3px}
 .pin.lot{background:#f6dfaa;font-weight:bold}
 .pin.lot.named{width:74px;margin-left:-37px;border-radius:15px;font-size:14px;white-space:nowrap}
 #pan:has(.lots){touch-action:pan-y}
@@ -85,7 +86,7 @@ button.gold{background:#e2b04a;border-color:#7a5310;box-shadow:0 2px 0 #7a5310;f
   #pan:has(.lots) button{font-size:12px;min-height:29px;padding:2px 4px}
 }
 </style></head><body>
-<canvas id="c" aria-label="城堡戰場"></canvas><div id="pins"><div id="aim"></div></div><div id="hurt"></div><div id="top"></div><div id="tr"><button id="snd" aria-label="聲音">聲音</button><button id="help" aria-label="說明">說明</button></div><div id="al" role="status"></div><div id="tip"></div><div id="bot"></div><div id="pan"></div><div id="plan"></div><div id="ttl"></div><button id="act"></button><div id="dlg"><div></div></div>
+<canvas id="c" aria-label="城堡戰場"></canvas><div id="pins"><div id="aim"></div></div><div id="hurt"></div><div id="top"></div><div id="tr"><button id="snd" aria-label="聲音">聲音</button><button id="codex" aria-label="構造圖鑑">圖鑑</button><button id="help" aria-label="說明">說明</button></div><div id="al" role="status"></div><div id="tip"></div><div id="bot"></div><div id="pan"></div><div id="plan"></div><div id="ttl"></div><button id="act"></button><div id="dlg"><div></div></div>
 <dialog id="ledger" aria-labelledby="ledger-title">
   <section>
   <button type="button" class="close" aria-label="關閉城誌" autofocus>✕</button>

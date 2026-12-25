@@ -17,6 +17,9 @@
 | `js/props.js` | 攻城器具、落石、粒子 |
 | `js/pose.js` | 人物骨架與命中判定，繪製和命中共用 |
 | `js/people.js` | 用 InstancedMesh 畫人和武器 |
+| `js/gate.js` | 城門樓守門人的規則：落閘、丟石頭、射箭、白天作息，和內閘 |
+| `js/gatehouse.js` | 城門樓內部的家具，內閘門和通道箭孔的外觀 |
+| `js/codex.js` | 構造圖鑑的文字、標記位置和「現在誰在用」 |
 | `js/keep.js` | 主塔的規則：耐久、五項強化、箭孔自動射擊、房間二選一 |
 | `js/donjon.js` | 主塔的模型、五項強化的外觀 `works()`、塔門破損、房間家具、外牆標記、剖面裡的人 |
 | `js/castle.js` | 城堡、剖面、城門機關、地形。城堡朝 +z |
@@ -58,6 +61,8 @@
 - **強化預覽**：`main.js` 的 `ghost()` 把強化前後的城堡各蓋一次，只留下多出來的三角形，所以新的強化項目不用另外做預覽模型。
 - **基地**：`layout.js` 的 `PLOTS` 在可行走區後方，`PLOT_LIMIT` 控制各階可用數。地塊存 `S.plots`，等級仍存 `S.up`。`restorePlots()` 依序補入舊檔已購設施，第七格只為舊檔保留。`buy(k, plot)` 驗證位置，省略時自動選空地或原址。`demolish` 先核對兵額，再退半價並清除等級。被鎖定的舊地塊拆後不能重新建設。
 - **生產**：`buildVillage` 先依地塊畫城內房屋，再畫城外資源，預覽只比較內院。村莊快取包含階段、地塊順序與等級。`harvest()` 算收成，`price()`、`stagePrice()` 計算實際扣款。
+- **守門人**：`G.warders` 由 `warders()` 依升級排出，每個人有 `job`（keeper、stone、loop），不在 `S.men` 裡。`G.trap` 記守門人正要放哪道閘，`hush()` 讓其他人等門關上。石工丟的石頭帶 `hit`（同一人只砸一次）和 `by`；`dropStones()` 的石堆沒有。內閘是 `G.inner`、`G.innerWant`、`G.innerHp`，位置 `INNER`，`barrier()` 依外閘、內閘、城門的順序擋人。
+- **看穿城門樓**：`buildCastle` 把城門樓外殼收進另一個 Batch，放在 `g.shell`。`main.js` 的 `fade()` 換成半透明材質，內部（`buildInside`）一直在，只是平常被擋住。
 - **勝負**：`G.keepHp` 歸零才設 `G.over`，上限是 `keep.js` 的 `maxKeep()`。敵人進內院先找附近的守軍打，沒有就走 `game.js` 的 `siege()`：最多 `FRONT` 人佔塔門前的格子砸門，其他人在後面圍著。`G.fell` 記這一波外牆是否失守。`MACH.keep` 是修塔門的位置，城主和守軍共用 `G.wood`。
 - **主塔強化**：放在 `UP`，標 `keep: 1`，等級上限是 `keepCap()`（城堡階段）。戰力只從 `attack()`、`vigor()`、`haste()` 三個倍率進來。購買後 `refit()` 馬上補滿體力並清掉 `m.look` 換裝。箭孔射手在 `G.loops`，不是守軍，不佔兵額。守軍外觀在 `people.js` 的 `look()` 疊加，`suit()` 是原本的穿著。改外觀要保持每一級都有新模型，`web` 檢查會逐級比對。
 - **主塔房間**：`keep.js` 的 `FLOORS` 列出樓層，選擇存 `S.rooms`，其他檔案用 `has()` 或倍率函式問效果。`m.vet` 是軍械庫訓練的老兵，第二位隊長存 `S.captain2`，判斷隊長一律用 `isCaptain()`。地窖用過的波次記在 `S.dug`，落敗重來要走 `keep.js` 的 `retry()`。尺寸在 `layout.js` 的 `LAY.keep`、`KEEPF`、`KEEPH`。塔頂是 `g = 'donjon'`，只有三個點，不在 `floors()` 裡，上面的人算 `perch`，選目標時先確認彈道不會被城門塔擋住。傷兵由 `medic.js` 的 `carryDown()` 直接放到門口。`cut === 'keep'` 只掀開主塔，`cut === true` 連城門塔一起掀。
@@ -99,4 +104,4 @@
 - 畫面：正面牆頂是獨立的 `buildCrest`，門板是 `setDoor`，`main.js` 的 `scarTick` 只在資料變動時重建那一塊。
 
 ## 檢查
-`node tools/check.js` 跑四部分，整局拆成多個 `play` 子程序，最多四個同時跑：`rules` 各階段的走動、機械和守軍；`games` 十二波整局；`idle` 城主不動的整局，局數多才不會被運氣誤判；`web` 真實點擊、鍵盤和觸控。整局由 `tools/bot.js` 用真的搖桿輸入玩。手機實機的效能、手感和聲音尚未驗證。
+`node tools/check.js` 跑五部分（`touch` 是圖鑑和手機觸控，和 `web` 分開跑），整局拆成多個 `play` 子程序，最多四個同時跑：`rules` 各階段的走動、機械和守軍；`games` 十二波整局；`idle` 城主不動的整局，局數多才不會被運氣誤判；`web` 真實點擊、鍵盤和觸控。整局由 `tools/bot.js` 用真的搖桿輸入玩。手機實機的效能、手感和聲音尚未驗證。
