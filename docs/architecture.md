@@ -80,6 +80,7 @@
 - **房屋用途**：`estate.js` 的 `USES` 列出每棟房子的選擇，存 `S.use`；`GUESTS` 是市集客人，存 `S.guest`，天亮清掉，工匠用過會變成 `done`。戰鬥只讀它的倍率函式：`foodHp`、`pierce`、`toughShield`、`woodMax`、`stoneK`。體力倍率記在 `m.fed`，改變後呼叫 `feed()`。
 - **房屋的功勞**：戰鬥中用 `tally()` 累計在 `G.deeds`，天亮前 `deeds()` 整理成句子，交給 `hooks.dawn` 的 `houses`。新的房屋效果要在這裡加一句，玩家才看得到結果。
 - **聲音方位**：`hooks.sfx(k, o)` 的 `o` 帶座標時，`main.js` 換算成左右聲道。警報走 `game.js` 的 `ring()`，同一種在幾秒內只響一次，上牆的鐘分東西兩側計算。
+- **聲道**：`sfx.js` 分三條，`hero` 開頭的音效走城主聲道並觸發 `duck()` 壓低混戰，`FIGHT` 列出的打鬥聲走 `crowd`，其餘（警報、器具）走 `out`。`heroFlesh3` 這種尾數是第幾劍。城主動手只能用 `hero*` 音效，不要共用守軍的。
 - **傭兵**：`startWave` 存檔後才加入 `S.men`，帶 `merc`，勝利點名前移除，所以不進存檔、名冊和帳篷。
 - **村民**：`G.aides` 不在 `S.men` 裡，敵人不會打他們。`crew.js` 的 `aides()` 借用守軍的 `rescue()`，認領的傷兵記 `wound.aide`，守軍就不重複去救。有敵人靠近會放手，三秒後再試。
 - **經濟平衡**：敵人加多後調低了擊殺獎金，差額由家鄉補上。機器人有沒有蓋家鄉可以用 `campaign` 的第四個參數比較。
