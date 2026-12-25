@@ -187,7 +187,7 @@ export function buildCastle(mats, up, cut) {
     B.box('stone', 0, H, zb + .25, st === 1 ? hw * 2 : 4.7, .9, .4);
     buildOutside(B, up); buildInside(O, up);
   }
-  const Fr = new Batch(); buildBarbican(B, Fr, up); if (up.city && !cut) buildCity(B);
+  const Fr = new Batch(); buildBarbican(B, Fr, up); if (up.city && !cut) buildCity(B, up);
   // 城牆
   const lv = st >= 3, h = wallTop();
   for (const s of [-1, 1]) {
@@ -301,7 +301,7 @@ export function buildGate(mats, up) {
   });
   const fg = new T.PlaneGeometry(3.4, 2, 12, 4); fg.translate(1.7, 0, 0); const flag = new T.Mesh(fg, mats.standard); flag.position.set(F.x, 8.9, F.z); flag.castShadow = true; g.add(flag);
   const outer = up.barb && up.stage ? [-1, 1].map(s => part(B => outerLeaf(B, s, up.barb), s * 1.7, 0, BARB.gate)) : [];
-  const city = up.city ? [-1, 1].map(s => part(B => outerLeaf(B, s, 3), s * 1.7, 0, CITY.z)) : [], grilles = up.city ? GRILLES.map(([x, z, w]) => part(B => sideGrille(B, w), x, 0, z)) : [];
+  const city = up.city ? [-1, 1].map(s => part(B => outerLeaf(B, s, up.cgate ? 3 : 1), s * 1.7, 0, CITY.z)) : [], grilles = up.city ? GRILLES.map(([x, z, w]) => part(B => sideGrille(B, w), x, 0, z)) : [];
   return { g, port, inner, doors, flag, setDoor, outer, city, grilles };
 }
 /** 一扇門板。lv 是破損 0～4：裂痕、斷板、破洞；boards 是釘上去的補丁。 */

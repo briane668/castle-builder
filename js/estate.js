@@ -57,6 +57,7 @@ export function deeds() {
   add('quarry', d.stone, n => `大石砸倒 ${n} 人`);
   add('market', S.men.concat(G.bodies).filter(m => m.merc).reduce((a, m) => a + m.kills - 5, 0), n => `傭兵擊倒 ${n} 人`);
   add('barb', d.barb, n => `${n} 名敵人倒在院子裡`); add('hoard', d.hoard, n => `從牆頂砸倒 ${n} 人`); add('murder', wardersKills('stone'), n => `石工從殺人孔砸倒 ${n} 人`); add('gloop', wardersKills('loop'), n => `通道兩側射倒 ${n} 人`); add('inner', G.trapped, n => `守門人關門困住 ${n} 人次`);
+  const K = L => (L || []).reduce((a, o) => a + o.kills, 0); add('cgate', K(G.masons), n => `石工從門樓砸倒 ${n} 人`); add('cwall', K(G.bowmen), n => `箭塔射倒 ${n} 人`); add('ctown', G.haul || 0, n => `百姓往外城牆送了 ${n} 趟箭`);
   add('kloop', G.loops.reduce((a, l) => a + l.kills, 0), n => `塔裡的僕役擊倒 ${n} 人`);
   return o;
 }

@@ -34,7 +34,7 @@ export const STAGES = [
   { n: '石門', cost: 220, d: '第一座石造城門，裝上能放下的鐵閘門，守軍換上鎖甲。', gain: ['兩名弓箭手前來投奔', '內院立起主塔，底層可選地窖或軍械庫', '西牆絞盤能放下閘門，壓住通道裡的人', '開放兵舍、殺人孔、鐵閘門'] },
   { n: '雙塔城門', cost: 460, d: '兩座圓塔夾住城門，主塔加高一層，守軍披上板甲。塔裡有樓梯通到塔頂。', gain: ['三名弓弩手前來投奔，駐守塔頂', '主塔多一層大廳，可選宴會廳或議事廳', '站得更高，看得更遠、射得更遠', '可以打開剖面，看塔內房間'] },
   { n: '完整城堡', cost: 700, d: '石牆圍起整座城，四角立起圓塔。城牆高了將近一倍，敵人要爬更久。', gain: ['三名守軍前來投奔，駐守角塔', '主塔蓋到頂：領主房間可選寢室或書房，塔頂能站弓弩手', '開放三個器具槽位：東西角塔和內院', '可以架設弩砲和投石車', '角塔有塔內樓梯，走得上去'] },
-  { n: '王城', cost: 1600, d: '石牆外再圍一道外城牆，裡面住進百姓。內牆高、外牆低，兩層守軍能同時射箭。敵軍主力也會傾巢而出，多打三波。', gain: ['四名守軍前來投奔，駐守外城牆，兵額再多 8 人', '外城牆多 12 個守備位置，外城門要先撞開才進得了城郊', '階梯牆連接角塔和外城牆，守不住時守軍會退回內牆', '牆內有街道、市集和教堂，巡牆的人日夜走動', '戰役延長到第十五波'] }];
+  { n: '王城', cost: 1600, d: '石牆外再圍一道外城牆，裡面住進百姓。內牆高、外牆低，兩層守軍能同時射箭。敵軍主力也會傾巢而出，多打三波。', gain: ['四名守軍前來投奔，駐守外城牆，兵額再多 8 人', '外城牆多 12 個守備位置，外城門要先撞開才進得了城郊', '階梯牆連接角塔和外城牆，守不住時守軍會退回內牆', '牆內有街道、市集和教堂，巡牆的人日夜走動', '戰役延長到第十五波', '外城門樓、外城牆和城下町還能各自再升三級'] }];
 export const UP = { // 每一項都要在城堡上看得見。st 是需要的階段
   watchL: { n: '西瞭望台', max: 1, cost: [65], st: 0, to: 2, d: '牆角立起木塔，上面站得下幾個人，看得遠、射得遠。' }, watchR: { n: '東瞭望台', max: 1, cost: [65], st: 0, to: 2, d: '牆角立起木塔，上面站得下幾個人，看得遠、射得遠。' },
   stakes: { n: '拒馬', max: 1, cost: [50], st: 0, d: '城前插滿尖樁，敵人走到這裡會慢下來。' }, hoard: { n: '牆頂木棚', max: 3, cost: [60, 110, 230], st: 0, at: [0, 1, 3], names: ['牆頂木棚', '外挑木棚', '石造外挑牆頂'],
@@ -61,6 +61,12 @@ Object.assign(UP, {
   kmail: { n: '親衛盔甲', max: 3, cost: [90, 200, 400], st: 1, keep: 1, d: '所有守軍的體力每級多 10%。塔身掛滿盾牌，守軍穿上肩甲和胸甲。' },
   kbell: { n: '號令鐘樓', max: 3, cost: [80, 180, 360], st: 1, keep: 1, d: '所有守軍射箭和揮劍每級快 8%。塔頂立起鐘樓，守軍插上羽飾。' },
 });
+/** 王城的強化，三條線各三級。規則在 city.js，模型在 cityview.js。 */
+Object.assign(UP, {
+  cgate: { n: '外城門樓', max: 3, cost: [160, 280, 440], st: 4, city: 1, names: ['包鐵外城門', '投石門樓', '尖頂高門樓'], ds: ['外城門包上鐵皮和鐵箍，門邊掛起火籃。外城門耐久多 250。', '門上蓋起外挑石棚，兩名石工駐守，往撞門的人和攻城槌丟石頭。外城門耐久再多 150。', '兩座門塔加蓋尖頂，石棚換成石砌。石工丟得更快、石塊更重，外城門耐久再多 250。'], d: '' },
+  cwall: { n: '外城牆', max: 3, cost: [140, 260, 420], st: 4, city: 1, names: ['垛口擋板', '石砌斜腳', '牆內箭塔'], ds: ['垛口裝上木擋板、掛滿盾牌，替外城牆上的守軍擋掉一半的箭。', '牆腳砌出斜坡，雲梯架得更斜。你和守軍推倒外城牆的雲梯快一半。', '牆內立起兩座木造箭塔，四名弓手駐守，越過牆頭射箭。不佔兵額。'], d: '' },
+  ctown: { n: '城下町', max: 3, cost: [120, 240, 400], st: 4, city: 1, names: ['大市集', '工匠街', '行會大廳'], ds: ['廣場掛起彩旗，兩側添了攤位，多三名百姓。每守住一波多收 40 金。', '臨街加蓋樓房和工匠鋪。開戰後兩名百姓把箭搬到外城牆，牆上弓弩手快兩成。收入再多 40 金，兵額多 2 人。', '東側蓋起行會大廳。四名百姓一起搬箭，牆上弓弩手快三成五。收入再多 40 金，兵額再多 2 人。'], d: '' },
+});
 /** 主塔這一項現在能蓋到第幾級。 */
 export const keepCap = k => min(UP[k].max, S.stage);
 /** 升級的下一級需要哪個階段，以及那一級的名字和說明。 */
@@ -70,7 +76,7 @@ export const nameOf = k => { const u = UP[k]; return u.names ? u.names[min(S.up[
 export const price = k => { const u = UP[k]; return u ? u.home ? Math.round(u.cost[S.up[k]] * (100 - tradeDiscount()) / 100) : off(u.cost[S.up[k]]) : off(ENG[k].cost); }, stagePrice = n => Math.round(STAGES[n].cost * (1 - .15 * S.up.quarry));
 const off = c => Math.round(c * (1 - .15 * S.up.lumber));
 /** 家鄉每波的收成，留糧時穀倉不賣錢。回傳 [[設施, 金額], …]。 */
-export function harvest() { const u = S.up, k = 1 + .25 * u.market; return [['farm', Math.round((S.use.farm === 'store' ? 0 : 26) * u.farm * (1 + .5 * u.mill) * k)], ['homes', Math.round(20 * u.homes * k)]].filter(a => a[1]); }
+export function harvest() { const u = S.up, k = 1 + .25 * u.market; return [['farm', Math.round((S.use.farm === 'store' ? 0 : 26) * u.farm * (1 + .5 * u.mill) * k)], ['homes', Math.round(20 * u.homes * k)], ['ctown', 40 * u.ctown]].filter(a => a[1]); }
 export const WAVES = [
   { m: 8, tip: '一小隊民兵盯上了你的木寨。' }, { m: 12, b: 2, l: 1, tip: '第一架雲梯。跑過去推倒它。' }, { m: 14, s: 4, b: 2, l: 1, tip: '敵弓手會在遠處壓制牆上的人。' },
   { m: 15, s: 5, b: 3, l: 2, tip: '雲梯會同時攻東西兩面牆。' }, { m: 16, s: 7, b: 4, l: 2, r: 1, tip: '攻城槌來了，直衝城門。' }, { m: 20, s: 8, b: 5, k: 2, l: 3, tip: '重甲兵混在人群裡，擋得住一般的箭。' },
@@ -141,7 +147,7 @@ const spotOf = (at, face = 0) => { const s = standAt(at), side = at.g[0] === 'w'
 /** 瞭望台只能爬梯子，主塔樓梯在塔裡，上面的人整場待在那裡。 */
 export const perch = m => m.at.g === 'donjon' || m.at.g[0] === 'k' && LAY.stage < 3;
 /** 人數上限：階段加兵舍加民居。休養中的人也佔名額，回來才有位子。 */
-export const cap = () => [14, 18, 22, 26, 34][S.stage] + (S.up.barracks ? 4 : 0) + 2 * S.up.homes + 2 * S.up.barb;
+export const cap = () => [14, 18, 22, 26, 34][S.stage] + (S.up.barracks ? 4 : 0) + 2 * S.up.homes + 2 * S.up.barb + 2 * max(0, S.up.ctown - 1);
 export const force = () => S.men.length + S.hurt.length;
 const presetAt = p => ({ x: p.x, z: p.z, g: groupOf(p) }), hold = (at, r = .5) => S.men.some(m => m.at.g === at.g && hypot(m.at.x - at.x, m.at.z - at.z) < r);
 export const openPosts = sword => POSTS.filter(p => postOpen(p) && (p.kind === 'sword') === sword && !hold(presetAt(p), .8)).map(p => spotOf(presetAt(p)));
@@ -214,7 +220,7 @@ function rollCall() {
 
 function day() { // 回到白天：整補、修門
   Object.assign(G, { day: true, over: false, foes: [], arrows: [], teams: [], ladders: [], stones: [], spawn: [], stuck: G.stuck || [], bodies: [], props: G.props || [], t: G.t || 0, port: 0, portWant: 0, portHp: maxPort(), doorHp: maxDoor(), keepHp: D.maxKeep(), inner: 0, innerWant: 0, innerHp: W.maxInner(), trapped: 0, fell: 0, shake: 0, murderCd: 0, bayCd: {}, slow: 0, rout: 0, lull: 0 });
-  LAY.bays = bayList(S.up.hoard, S.stage); LAY.barb = S.stage ? S.up.barb : 0; G.barbHp = O.maxBarb(); O.porters(); G.cityHp = LAY.city ? C.maxCity() : 0; C.townsfolk(); G.order = null; G.aides = []; D.garrison(); W.warders(); G.deeds = {}; G.rung = {}; if (S.men.length) arrange(); G.boulders = []; G.crewDid = {}; for (const m of S.men) m.rock = 0; engines();
+  LAY.bays = bayList(S.up.hoard, S.stage); LAY.barb = S.stage ? S.up.barb : 0; G.barbHp = O.maxBarb(); O.porters(); G.cityHp = LAY.city ? C.maxCity() : 0; C.townsfolk(); G.order = null; G.aides = []; D.garrison(); W.warders(); G.deeds = {}; G.rung = {}; G.haul = 0; if (S.men.length) arrange(); G.boulders = []; G.crewDid = {}; for (const m of S.men) m.rock = 0; engines();
   M.ward(); for (const m of S.men) { m.job = null; m.away = 0; m.med = null; m.knee = 0; m.fed = E.foodHp(); m.hp = m.max = manHp(m.kind) * m.fed; if (m.tier !== S.stage) { m.tier = S.stage; m.look = null; } m.st = 'look'; m.target = null; m.crouch = 0; m.blind = 0; place(m); pose(m); }
   G.hero = { ...HERO, mine: 1, hero: 1, act: 'bow', yaw: .25, pitch: 0, draw: 0, raise: 0, reach: 0, hp: 100, seed: .3, t: 0, cool: 0, down: 0 }; pose(G.hero);
 }
@@ -249,7 +255,7 @@ export function buy(k, plot) { const u = UP[k], l = S.up[k]; if (!G.day || l >= 
     if (!Number.isInteger(i) || i < 0 || (l ? S.plots[i] !== k : i >= plotLimit() || S.plots[i])) return false;
     S.plots[i] = k;
   }
-  S.gold -= price(k); S.up[k]++; if (u.home) { E.feed(); hooks.rebuild(k); save(); return true; } if (k === 'door') S.scars.door = S.scars.boards = 0; arrange(); refit(); G.portHp = maxPort(); G.doorHp = maxDoor(); G.keepHp = D.maxKeep(); G.innerHp = W.maxInner(); W.warders(); G.barbHp = O.maxBarb(); O.porters(); if (M.rejoin().length) M.ward(); hooks.rebuild(k); save(); return true; }
+  S.gold -= price(k); S.up[k]++; if (u.home) { E.feed(); hooks.rebuild(k); save(); return true; } if (k === 'door') S.scars.door = S.scars.boards = 0; arrange(); refit(); G.portHp = maxPort(); G.doorHp = maxDoor(); G.keepHp = D.maxKeep(); G.innerHp = W.maxInner(); W.warders(); G.barbHp = O.maxBarb(); O.porters(); if (u.city) { G.cityHp = C.maxCity(); C.townsfolk(); } if (M.rejoin().length) M.ward(); hooks.rebuild(k); save(); return true; }
 export function ascend() { // 升階：城堡整座換樣
   const n = STAGES[S.stage + 1]; if (!G.day || !n || !n.cost || S.gold < stagePrice(S.stage + 1)) return false; S.gold -= stagePrice(S.stage + 1); setStage(S.stage + 1); arrange(true);
   for (const p of [0, ['L1', 'R1'], ['L2', 'R2', 'R3'], ['TL1', 'TR1', 'TR2'], ['O1', 'O2', 'O3', 'O4']][S.stage]) if (force() < cap()) S.men.push(mkMan(p === 'R2' || p === 'TR2' ? 'xbow' : 'archer', fit(presetAt(POSTS.find(q => q.id === p)), S.men.map(m => m.at)), { vet: drilled() })); // 新城落成，有人來投奔
@@ -345,7 +351,7 @@ function stepArrow(a, dt) {
       if (best) { a.x = x + (a.x - x) * best.s; a.y = y + (a.y - y) * best.s; a.z = z + (a.z - z) * best.s; const end = hitFoe(bf, best, a); if (a.big) { a.hits.add(bf); if (a.hits.size > 5) return true; } else { if (end) return true; a.past = bf; } }
     } else for (const m of [G.hero, ...S.men]) {
       if (m.dead || m.down > 0) continue; const r = hitActor(m, x, y, z, a.x, a.y, a.z); if (!r) continue;
-      if (m.zone !== 'yard' && (a.y < m.y + 1.2 && !((m.zone === 'L' || m.zone === 'R') && bayOf(m) === null && gapAt(m.x)) || (m.crouch || 0) > .55) || r.part === 'shield' || ((m.zone === 'L' || m.zone === 'R') && random() < H.COVER[S.up.hoard])) { hooks.sfx('stone', a); m.scare = 1; return true; }
+      if (m.zone !== 'yard' && (a.y < m.y + 1.2 && !((m.zone === 'L' || m.zone === 'R') && bayOf(m) === null && gapAt(m.x)) || (m.crouch || 0) > .55) || r.part === 'shield' || ((m.zone === 'L' || m.zone === 'R') && random() < H.COVER[S.up.hoard]) || (m.zone === 'C' && random() < C.cover())) { hooks.sfx('stone', a); m.scare = 1; return true; }
       hurtMan(m, a.dmg * (r.part === 'head' ? 2 : 1), a.by, r.part === 'head'); hooks.fx('blood', a.x, a.y, a.z); hooks.sfx('hit', a); return true;
     }
     const hit = a.by.mine ? solid : (x, y, z) => solid(x, y, z) || crest(x, y, z);
@@ -572,7 +578,7 @@ function team(t, dt) {
   return false;
 }
 /** 推梯的速度倍率：梯子上每多一個人就更重。 */
-export const heft = l => 1 / (1 + .35 * min(3, G.foes.filter(f => !f.dead && f.zone === 'climb' && f.lad === l).length));
+export const heft = l => (l.city ? C.slant() : 1) / (1 + .35 * min(3, G.foes.filter(f => !f.dead && f.zone === 'climb' && f.lad === l).length));
 function release(t) { for (const f of t.crew) { f.team = null; if (t.kind === 'ram') f.goal = 'gate'; } t.crew = []; }
 
 // ---- 城門機關 ----
@@ -610,7 +616,7 @@ export function step(dt) {
       const phase = (m.t + m.seed * 7) % 9;
       m.swing = phase < 1.6 ? (phase % .8) / .8 : 0;
     } else if (m.kind === 'sword') footman(m, dt);
-    else shooter(m, dt * D.haste());
+    else shooter(m, dt * D.haste() * C.supplied(m));
     if (!G.day) skirt(m); pose(m); }
   if (!G.day) D.loops(dt); W.wardersStep(dt); H.wallStep(dt); O.portersStep(dt); C.townStep(dt);
   for (const m of G.aides) skirt(m, 1); for (const m of G.bodies) { m.deadT += dt; if (!M.patient(m, dt)) ragdoll(m, dt); } M.restWard(dt); stepProps(dt);

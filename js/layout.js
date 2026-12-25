@@ -14,8 +14,8 @@ export const KEEPF = [.16, 5.2, 10.4], KEEPH = 15.6, KEEPTOP = [0, 5.2, 10.4, KE
 export const WALLH = [3.4, 6.2], TOWERH = 11, CORNERH = 9, WATCHH = 6.8;
 /** 城門外堡：h 牆頂高、x 側牆中心、gate 外門的 z、stair 院子梯子的 z、tx／tz／tr 轉角小塔。 */
 export const BARB = { h: 3.6, x: 4.95, gate: 9.6, stair: 5.2, tx: 5.3, tz: 9.4, tr: 1.9 };
-/** 王城的外城牆：z 正面中心、h 牆頂高（比內牆低）、x 側牆、back 後牆、spur 階梯牆的 x、lad 架梯位置、x0 牆內梯子的 x。 */
-export const CITY = { z: 20, h: 4.8, x: 38, back: -38.5, spur: 23.5, lad: [9.2, 13, 17, 20.4], x0: 11.2, street: 30.2 };
+/** 王城的外城牆：z 正面中心、h 牆頂高（比內牆低）、x 側牆、back 後牆、spur 階梯牆的 x、lad 架梯位置、x0 牆內梯子的 x、street 街道的 x、haul 東西兩側百姓搬箭走的 x、nest 牆內箭塔的平台。 */
+export const CITY = { z: 20, h: 4.8, x: 38, back: -38.5, spur: 23.5, lad: [9.2, 13, 17, 20.4], x0: 11.2, street: 30.2, haul: { '-1': -28.7, 1: 31.9 }, nest: { x: 15, y: 7.6, z: 17.5 } };
 /** 階梯牆在 z 的高度：從角塔頂一路降到外城牆。 */
 export const spurY = z => clamp(CORNERH - (CORNERH - CITY.h) * (z + 1.1) / 19.7, CITY.h, CORNERH);
 /** 外堡通往城門塔的樓梯藏在塔裡，上面的地板在這裡有洞。 */
