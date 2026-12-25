@@ -1,7 +1,7 @@
 // 命中反應：倒下的人用關節物理，頭盔、盾牌、武器會脫手飛出去。純規則，不碰畫面。
 import { LAY, floors } from './layout.js';
 import { r2 } from './util.js';
-import { SCALE as K, shieldOf } from './pose.js';
+import { SCALE as K, HIT, shieldOf } from './pose.js';
 import { G, hooks, solid, hurtFoe } from './game.js';
 const { hypot, min, max, abs, random, sin, cos, sqrt } = Math;
 /** 戴什麼頭盔。畫面和規則都問這裡，兩邊才會一致。 */
@@ -46,6 +46,21 @@ export function ragdoll(A, dt) {
     if (!A.mine && R.q[1] - R.p[1] > .05) for (const o of G.foes) if (!o.dead && o.zone === 'climb' && !R.hit.has(o) && hypot(o.x - R.p[0], o.y + 1.2 - R.p[1], o.z - R.p[2]) < 1) { R.hit.add(o); hurtFoe(o, 18, null); o.stag = max(o.stag, .7); hooks.sfx('hit', o); } } // 掉下來會撞到梯子上的人
   if (A.deadT > 14 && !A.mine) { const d = dt * .25; A.y -= d; for (let i = 1; i < 45; i += 3) { A.j[i] -= d; R.p[i] -= d; } R.sleep = 1; }
 }
+
+// ---- 近戰的打擊 ----
+/** 出手：rate 是 swing 每秒走多快。武器真的揮到了才執行 fn。 */
+export function blow(A, rate, fn) { A.swing = .01; A.blow = { t: HIT / rate, fn }; }
+/** 揮出去的武器落下、被打退的人滑行、命中的亮光退掉。每一格每人呼叫一次。 */
+export function land(A, dt) {
+  if (A.flash) A.flash = max(0, A.flash - dt / .13);
+  const b = A.blow; if (b) { if (A.dead || A.kd > 0) A.blow = null; else if ((b.t -= dt) <= 0) { A.blow = null; b.fn(); } }
+  const v = A.shove; if (!v) return; if (A.dead || hypot(v.x, v.z) < .4) { A.shove = null; return; }
+  const x = A.x + v.x * dt, z = A.z + v.z * dt, k = 1 - min(1, dt * 10); v.x *= k; v.z *= k; if (A.zone === 'yard' || A.zone === 'field' ? !solid(x, A.y + 1, z) : floors(x, z).some(f => abs(f[0] - A.y) < .3)) { A.x = x; A.z = z; } else A.shove = null;
+}
+/** 打退一段距離（公尺）。在牆上只沿著牆退，才不會掉出去。 */
+export function shove(A, dx, dz, m) { A.shove = A.zone === 'yard' ? { x: dx * m * 10, z: dz * m * 10 } : { x: Math.sign(dx || 1) * m * 10, z: 0 }; A.blow = null; }
+/** 打中的樣子：人閃一下；鐵甲冒火花，盾牌掉木屑，其他人噴血。 */
+export function gash(A, x, y, z, dx = 0, dz = 0, block = 0) { A.flash = block ? .5 : 1; hooks.fx(block ? 'chip' : A.armor ? 'spark' : 'blood', x, y, z, dx, dz); }
 
 // ---- 脫手的裝備 ----
 function toss(A, k, joint, vx, vy, vz, o = {}) { const j = joint * 3, s = sin(A.yaw), c = cos(A.yaw); G.props.push({ k, src: A, x: A.j[j], y: A.j[j + 1], z: A.j[j + 2], vx, vy, vz, u: [0, 1, 0], r: [s, 0, c], w: [r2(9), r2(5), r2(9)], ...o }); if (G.props.length > 70) G.props.shift(); }

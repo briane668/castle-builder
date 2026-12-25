@@ -1,6 +1,10 @@
 // 人物骨架。繪製和命中共用這一副，純數學、不依賴 Three.js。
 // 局部座標：+z 是正面，+x 是人物的左手邊，單位公尺（之後乘 SCALE）。
 export const SCALE = 1.3;
+/** 揮砍的節奏（swing 走 0～1）：先舉起、劈下，走到 HIT 才碰到人，停一下再收回。傷害和畫面都用這個時間點。 */
+export const HIT = .36, WIND = .22;
+/** 揮砍時手臂的位置：up 是舉起的程度，cut 是劈下的程度。 */
+export function swingAt(w) { if (!w) return { up: 0, cut: 0 }; if (w < WIND) return { up: Math.sin(w / WIND * Math.PI / 2), cut: 0 }; if (w < HIT) { const u = (w - WIND) / (HIT - WIND); return { up: 1 - u, cut: u }; } return { up: 0, cut: w < .6 ? 1 : (1 - w) / .4 }; }
 // 關節編號：0 骨盆 1 頸 2 頭 3/4 肩 5/6 肘 7/8 手 9/10 髖 11/12 膝 13/14 腳，成對的先左後右
 export const PARTS = [ // 名稱、骨頭起訖、半徑
   ['head', 2, 2, .155], ['torso', 0, 1, .2], ['arm', 3, 5, .075], ['arm', 4, 6, .075], ['arm', 5, 7, .065], ['arm', 6, 8, .065],
@@ -21,6 +25,7 @@ export function pose(A) {
   const mv = A.mv || 0, ph = A.phase || 0, act = A.act, fall = A.fall || 0, st = A.stag || 0;
   const knee = A.knee || 0, c = A.crouch || 0, sit = act === 'sit', climb = act === 'climb';
   let lean = (A.orc ? .105 : 0) + (A.lean || 0) + mv * .08 - st * .35 * (A.stagDir || 1) + c * .35 + knee * .3, tw = (A.jolt || 0) * Math.min(1, st * 2.5);
+  const chop = act === 'melee' ? swingAt(A.swing) : null; if (chop && A.swing && !fall) { const k = A.heavy ? 1.5 : 1; tw += (chop.up * .5 - chop.cut * .45) * k; lean += (chop.cut * .2 - chop.up * .1) * k; }
   const limp = A.limp ? Math.max(0, Math.sin(ph)) * .1 : 0, breath = Math.sin((A.t || 0) * 1.7 + (A.seed || 0) * 9) * .006;
   if (act === 'push') lean += .4; if (act === 'drag') lean += .62; if (act === 'tend') lean += .25;
   const aim = act === 'bow' ? A.raise || 0 : 0;
@@ -46,9 +51,8 @@ export function pose(A) {
     haR = L([-.12, pel[1] + .16, .22], [-.1, shR[1] - .02, sc[2] + .2], r); haL = L([.08, pel[1] + .2, .42], [-.06, shR[1] + .0 + Math.sin(p) * .4, sc[2] + .5], r);
     if (w) { const pull = .32 + .3 * Math.abs(Math.sin(w * 9)); haR = [-.13, pull, .3]; haL = [.13, pull, .3]; }
   } else if (act === 'melee') {
-    const w = A.swing || 0, u = w < .4 ? w / .4 : 1 - (w - .4) / .6;
-    if (A.spear) { haR = [-.2, sc[1] - .24, sc[2] + mix(.0, .42, u)]; haL = A.shield ? haL : [.05, sc[1] - .2, sc[2] + mix(.35, .55, u)]; }
-    else haR = w ? L([-.3, sc[1] + .32, -.1], [-.02, sc[1] - .3, .52], Math.min(1, w * 2.2)) : [-.28, sc[1] - .3, .28];
+    if (A.spear) { haR = [-.2, sc[1] - .24, sc[2] - chop.up * .16 + chop.cut * .46]; haL = A.shield ? haL : [.05, sc[1] - .2, sc[2] + .35 - chop.up * .1 + chop.cut * .22]; }
+    else haR = L(L([-.28, sc[1] - .3, .28], [-.32, sc[1] + .38, -.14], chop.up), [.02, sc[1] - .28, .54], chop.cut);
   } else if (act === 'carry') { haL = [.24, sc[1] + .16, .1]; haR = [-.24, sc[1] + .16, .1]; }
   else if (act === 'push') { haL = [.17, sc[1] - .12, sc[2] + .42]; haR = [-.17, sc[1] - .12, sc[2] + .42]; }
   else if (act === 'drag') { haL = [.17, .52, .5]; haR = [-.17, .52, .5]; }

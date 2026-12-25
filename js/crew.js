@@ -9,6 +9,7 @@ import { turn } from './util.js';
 import { rescues, rescue, reach, letGo } from './medic.js';
 import { stoneK, tally } from './estate.js';
 import { pose } from './pose.js';
+import { blow, gash } from './react.js';
 const { G, S, hooks } = X, { hypot, atan2, min, max, abs, sin, cos, random } = Math;
 
 // ---- 路線：路點連成網，守軍和測試機器人共用。換階段就重建 ----
@@ -36,9 +37,14 @@ function clear(a, x, z) { const dx = x - a.x, dz = z - a.z, d = hypot(dx, dz), n
 function detour(m, p) { // 找看得到的路點繞過去
   let b = null, s = 1e9; for (const k in N) if (N[k][3] === 'yard' && clear(m, N[k][0], N[k][2])) for (const e in N) if (N[e][3] === 'yard' && clear({ x: N[e][0], z: N[e][2] }, p.x, p.z)) { const q = hypot(N[k][0] - m.x, N[k][2] - m.z) + route(k, e).d + hypot(N[e][0] - p.x, N[e][2] - p.z); if (q < s) { s = q; b = [k, e]; } } return b && route(...b).path.every(k => N[k][3] === 'yard') ? route(...b).path.slice() : null;
 }
+/** 外城牆：直線會越過垛口時，先回到牆頂中線再走。 */
+function viaLane(m, p) {
+  if (m.zone !== 'C') return null; const dx = p.x - m.x, dz = p.z - m.z, n = hypot(dx, dz) / .3 | 0; let i = 1; while (i <= n && floors(m.x + dx * i / (n + 1), m.z + dz * i / (n + 1)).some(f => abs(f[0] - CITY.h) < .5)) i++;
+  return i > n ? null : abs(m.z - CITY.z) > .3 ? { x: m.x, z: CITY.z } : { x: p.x, z: CITY.z };
+}
 export function travel(m, p, dt, r = .15, sp = 3.9) {
   if (LAY.bays.length) { const v = viaBay(m, p); if (v && (bayOf(m) !== null || same(m, p))) { m.goal = null; m.way = null; stride(m, v.x, v.z, sp, dt); return false; } }
-  if (same(m, p)) { const g = (p.x | 0) + ',' + (p.z | 0); if (m.goal !== g) { m.goal = g; m.way = m.zone === 'yard' && !clear(m, p.x, p.z) ? detour(m, p) : null; }
+  if (same(m, p)) { const v = viaLane(m, p); if (v) { stride(m, v.x, v.z, sp, dt); return false; } const g = (p.x | 0) + ',' + (p.z | 0); if (m.goal !== g) { m.goal = g; m.way = m.zone === 'yard' && !clear(m, p.x, p.z) ? detour(m, p) : null; }
     if (m.way && m.way.length) { const n = N[m.way[0]]; if (stride(m, n[0], n[2], sp, dt)) m.way.shift(); return false; } m.way = null; if (hypot(m.x - p.x, m.z - p.z) < r) { m.mv = max(0, (m.mv || 0) - dt * 6); return true; } stride(m, p.x, p.z, sp, dt); return false; }
   if (m.goal) { m.goal = null; m.way = null; } const to = nearNode(p.x, p.y, p.z, regOf(p)); if (!m.way || m.wayTo !== to) { m.wayTo = to; m.way = route(from(m), to).path.slice(); const [a, b] = m.way; if (b && !regOf(m).includes('>') && N[a][3] === N[b][3] && hypot(m.x - N[b][0], m.z - N[b][2]) < len(a, b)) m.way.shift(); }
   if (!m.way.length) { m.way = null; stride(m, p.x, p.z, sp, dt); return false; } const n = N[m.way[0]]; if (stride(m, n[0], n[2], sp, dt)) m.way.shift(); return false;
@@ -118,7 +124,7 @@ export function work(m, dt) {
   if (m.job && m.job.k === 'med') { const f = rescue(m, m.job, dt, travel, stride, turn); if (f === true) done(m); else if (f) { const z = f.zone === 'stairs' ? 'yard' : f.zone; done(m); m.job = { id: 'fight' + z, k: 'fight', x: f.x, y: z === 'yard' ? 0 : f.y, z: f.zone === 'stairs' ? min(f.z, -6 - LAY.run) : f.z, u: 95, n: 1, zone: z, f }; } if (!m.job || m.job.k === 'med') return true; }
   let f = null, fd = sword ? 1.9 : 1.4; for (const q of G.foes) if (alive(q) && !q.team && abs(q.y - m.y) < 1.2) { const d = hypot(q.x - m.x, q.z - m.z); if (d < fd) { fd = d; f = q; } } // 有人擋路先打
   if (f && f.zone !== 'climb' && f.zone !== 'field' && !(m.zone === 'B' && !sword && !m.job)) { // 正在撤出外堡的弓弩手不停下來打
-    m.mv = 0; m.act = 'melee'; m.guard = sword ? .9 : 0; m.yaw = turn(m.yaw, atan2(f.x - m.x, f.z - m.z), dt * 9); if (m.cd < 0) { m.cd = 1; m.swing = .01; hooks.sfx('sword', m); hooks.fx('blood', f.x, f.y + 1.6, f.z); X.hurtFoe(f, (sword ? 21 : 9) * (f.armor ? .6 : 1), m); } return true; }
+    m.mv = 0; m.act = 'melee'; m.guard = sword ? .9 : 0; m.yaw = turn(m.yaw, atan2(f.x - m.x, f.z - m.z), dt * 9); if (m.cd < 0) { m.cd = 1; blow(m, 2, () => { if (!alive(f) || hypot(f.x - m.x, f.z - m.z) > 2.3) return; hooks.sfx('sword', m); gash(f, f.x, f.y + 1.6, f.z, sin(m.yaw), cos(m.yaw)); X.hurtFoe(f, (sword ? 21 : 9) * (f.armor ? .6 : 1), m); }); } return true; }
   const j = m.job; if (!j) { const p = X.postOf(m); if (travel(m, p, dt)) { m.away = 0; m.y = p.y; m.zone = p.zone; } return true; }
   if (j.k === 'fight') { let b = null, d = 1e9; for (const q of G.foes) if (alive(q) && (q.zone === j.zone || j.zone === 'yard' && q.zone === 'stairs')) { const s = hypot(q.x - m.x, q.z - m.z) + (S.men.some(o => o !== m && o.hunt === q) ? 4 : 0); if (s < d) { d = s; b = q; } } m.hunt = b; if (b) Object.assign(j, meet(b)); } // 各找各的對手，不全擠在同一個人身上
   if (!travel(m, j, dt, j.k === 'fight' ? 1.2 : j.k === 'push' ? .5 : .15)) return true;

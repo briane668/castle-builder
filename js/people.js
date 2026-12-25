@@ -1,6 +1,6 @@
 // 把骨架畫成人。每種部件一個 InstancedMesh，百人同場也只有二十幾次繪製。
 import * as T from '../lib/three.module.min.js';
-import { SCALE, shieldOf, PARTS } from './pose.js';
+import { SCALE, shieldOf, swingAt, PARTS } from './pose.js';
 import { using } from './estate.js';
 import { S as SAVE } from './game.js';
 
@@ -118,7 +118,7 @@ export class Crowd {
   seg(k, ax, ay, az, bx, by, bz, rx, ry, rz, col, w = SCALE, d = w, len = 0) {
     const q = this.p[k]; if (q.n >= q.cap) return; let ux = bx - ax, uy = by - ay, uz = bz - az, l = Math.hypot(ux, uy, uz) || 1e-4; ux /= l; uy /= l; uz /= l; const h = len || l, o = rx * ux + ry * uy + rz * uz; rx -= ux * o; ry -= uy * o; rz -= uz * o; let n = Math.hypot(rx, ry, rz); if (n < 1e-3) { rx = -uy; ry = ux; rz = 0; n = Math.hypot(rx, ry) || 1; if (n < 1e-3) { rx = 1; n = 1; } } rx /= n; ry /= n; rz /= n;
     const e = q.a, i = q.n * 16; e[i] = (uy * rz - uz * ry) * w; e[i + 1] = (uz * rx - ux * rz) * w; e[i + 2] = (ux * ry - uy * rx) * w; e[i + 3] = 0; e[i + 4] = ux * h; e[i + 5] = uy * h; e[i + 6] = uz * h; e[i + 7] = 0; e[i + 8] = rx * d; e[i + 9] = ry * d; e[i + 10] = rz * d; e[i + 11] = 0; e[i + 12] = ax; e[i + 13] = ay; e[i + 14] = az; e[i + 15] = 1;
-    const c = q.n * 3; q.c[c] = col.r; q.c[c + 1] = col.g; q.c[c + 2] = col.b; q.n++;
+    const c = q.n * 3; const g = this.glow || 0, m = 1 + g * 1.6, p = g * .55; q.c[c] = col.r * m + p; q.c[c + 1] = col.g * m + p * .9; q.c[c + 2] = col.b * m + p * .75; q.n++;
   }
   bit(x, y, z, r, col) { const s = r * .7; this.seg('bit', x, y, z, x + .01, y + s, z + .02, 1, 0, .3, col, s, s, s); }
   arrow(x, y, z, dx, dy, dz, k = 1, col = WHITE) { const l = 1.05 * k; this.seg('arrow', x - dx * l * .92, y - dy * l * .92, z - dz * l * .92, x, y, z, .3, 1, .2, col, 1.3 * k, 1.3 * k, l * 1.1); } // (x,y,z) 是箭尖
@@ -128,7 +128,9 @@ export class Crowd {
     if (p.k !== 'arm') return void this.seg(p.k, ...at, ...up, ...p.r, L.sh, S, S, S); if (A.act === 'bow') this.seg('bow', ...at, ...up, p.u[2], 0, -p.u[0], L.wood, 1.25, .17 * L.bow, 1.32 * L.bow); else this.seg(A.act === 'xbow' ? 'xbow' : A.spear ? 'spear' : L.arm, ...at, ...up, ...p.r, WHITE, S, S, S);
   }
   xray(A, col = WHITE) { const j = A.j; for (const [a, b] of [[0, 2], [3, 7], [4, 8], [9, 13], [10, 14]]) this.seg('xr', j[a * 3], j[a * 3 + 1], j[a * 3 + 2], j[b * 3], j[b * 3 + 1], j[b * 3 + 2], 1, 0, .2, col, a ? .9 : 1.9); }
-  person(A, captain = false) {
+  /** 剛被打中的人會亮一下。 */
+  person(A, captain = false) { this.glow = A.flash || 0; this.body(A, captain); this.glow = 0; }
+  body(A, captain) {
     const j = A.j, L = A.look || (A.look = look(A)), s = Math.sin(A.yaw), c = Math.cos(A.yaw), S = SCALE, P = i => [j[i * 3], j[i * 3 + 1], j[i * 3 + 2]], sg = (k, a, b, col, w) => this.seg(k, j[a * 3], j[a * 3 + 1], j[a * 3 + 2], j[b * 3], j[b * 3 + 1], j[b * 3 + 2], s, 0, c, col, w);
     const pel = P(0), nk = P(1), hd = P(2), ux = nk[0] - pel[0], uy = nk[1] - pel[1], uz = nk[2] - pel[2], ul = Math.hypot(ux, uy, uz) || 1, U = [ux / ul, uy / ul, uz / ul];
     let fx = s, fy = 0, fz = c; const dt = fx * U[0] + fz * U[2]; fx -= U[0] * dt; fy = -U[1] * dt; fz -= U[2] * dt; if (Math.hypot(fx, fy, fz) < .3) { fx = 0; fy = A.fallDir > 0 ? -1 : 1; fz = 0; }
@@ -150,7 +152,7 @@ export class Crowd {
     if (L.quiver) { const q = [nk[0] - fx * .24 - c * .1, nk[1] - .28 - fy * .24, nk[2] - fz * .24 + s * .1]; this.seg('quiver', ...q, q[0] - c * .25, q[1] + 1, q[2] + s * .25, fx, fy, fz, WHITE, S, S, S); }
     const shield = A.orc ? 'boards' : 'kite', down = A.dead || (A.fall || 0) > .4; if (A.shield) { if (down) { const h = P(7); this.seg(shield, ...h, h[0] + s, h[1] + .1, h[2] + c, 0, 1, 0, L.sh, S, S, S); } else if (['climb', 'push', 'drag', 'tend'].includes(A.act)) this.seg(shield, nk[0] - s * .3, nk[1] - .35, nk[2] - c * .3, nk[0] - s * .3, nk[1] + 1, nk[2] - c * .3, -s, 0, -c, L.sh, S, S, S); else { const h = shieldOf(A); this.seg(shield, h.x, h.y, h.z, h.x, h.y + 1, h.z, s, 0, c, L.sh, S, S, S); if (A.sa) for (const q of A.sa) this.arrow(h.x + q.x * c - s * .05, h.y + q.y, h.z - q.x * s - c * .05, q.d[0] * c + q.d[2] * s, q.d[1], -q.d[0] * s + q.d[2] * c); } }
     const R = P(8), Lh = P(7);
-    if (A.unarmed) { /* 武器已經脫手 */ } else if (A.act === 'melee') { const w = A.swing || 0, fo = [R[0] - j[18], R[1] - j[19], R[2] - j[20]], n = Math.hypot(...fo) || 1; if (A.spear) this.seg('spear', ...R, R[0] + s * .9, R[1] + (down ? 0 : w ? .05 : .75), R[2] + c * .9, 0, 1, 0, WHITE, S, S, S); else { const b = w ? .5 : 1.1; this.seg(L.arm, ...R, R[0] + fo[0] / n * .7 + s * .2, R[1] + fo[1] / n * .5 + (down ? 0 : b), R[2] + fo[2] / n * .7 + c * .2, s, 0, c, L.edge || WHITE, S * (L.big || 1), S, S * (L.big || 1)); } }
+    if (A.unarmed) { /* 武器已經脫手 */ } else if (A.act === 'melee') { const { up, cut } = swingAt(A.swing), max = Math.max, fo = [R[0] - j[18], R[1] - j[19], R[2] - j[20]], n = Math.hypot(...fo) || 1; if (A.spear) this.seg('spear', ...R, R[0] + s * .9, R[1] + (down ? 0 : .75 - .7 * max(up, cut)), R[2] + c * .9, 0, 1, 0, WHITE, S, S, S); else { const b = 1.1 - 1.25 * cut; this.seg(L.arm, ...R, R[0] + fo[0] / n * .7 + s * .2, R[1] + fo[1] / n * .5 + (down ? 0 : b), R[2] + fo[2] / n * .7 + c * .2, s, 0, c, L.edge || WHITE, S * (L.big || 1), S, S * (L.big || 1)); } }
     else if (A.act === 'bow' && !A.dead) {
       const p = (A.pitch || 0) * (A.raise || 0) - (1 - (A.raise || 0)) * .5, cp = Math.cos(p), d = [s * cp, Math.sin(p), c * cp], up = [-s * Math.sin(p), cp, -c * Math.sin(p)], dr = A.draw || 0, hh = (1.32 - dr * .16) * L.bow, dp = (.17 + dr * .2) * L.bow;
       this.seg('bow', ...Lh, Lh[0] + up[0], Lh[1] + up[1], Lh[2] + up[2], ...d, L.wood, 1.25, dp, hh); const T1 = [0, 1, 2].map(i => Lh[i] + up[i] * hh * .5 - d[i] * dp), T2 = [0, 1, 2].map(i => Lh[i] - up[i] * hh * .5 - d[i] * dp), nock = dr > .02 ? R : [0, 1, 2].map(i => (T1[i] + T2[i]) / 2);

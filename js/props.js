@@ -23,8 +23,10 @@ return drawGear;
 }
 
 // ---- 粒子 ----
-const bits = [], col = h => new T.Color(h), PC = { blood: [col(0x7d1712), col(0x5c0f0c)], chip: [col(0xb9a27c), col(0x8f8063)], chips: [col(0x7a5634), col(0x4a3220)], dust: [col(0xa8987a), col(0x94866a)] };
-export const fx = (k, x, y, z, dx = 0, dz = 0) => { const n = { blood: 7, chip: 4, chips: 26, dust: 6 }[k]; for (let i = 0; i < n && bits.length < 500; i++) { const s = k === 'chips' ? 5 : k === 'dust' ? 1.2 : 2.4; bits.push({ x, y, z, vx: (Math.random() - .5) * s + dx * 2, vy: Math.random() * s * (k === 'dust' ? .5 : 1), vz: (Math.random() - .5) * s + dz * 2, r: (k === 'dust' ? .16 : k === 'chips' ? .13 : .055) * (.6 + Math.random()), t: k === 'dust' ? .5 : .9, c: PC[k][i % 2] }); } };
-export function drawBits(crowd, dt) {
+const bits = [], col = h => new T.Color(h), PC = { blood: [col(0x9c1a15), col(0x74110e)], chip: [col(0xb9a27c), col(0x8f8063)], chips: [col(0x7a5634), col(0x4a3220)], dust: [col(0xa8987a), col(0x94866a)], spark: [new T.Color(5, 3.6, 1.4), new T.Color(4, 2, .5)] };
+let zoom = 1; /** 鏡頭拉遠時，血花和火花跟著放大，才看得見。 */
+export const fx = (k, x, y, z, dx = 0, dz = 0) => { const n = { blood: 13, chip: 6, chips: 26, dust: 6, spark: 9 }[k], near = k === 'dust' || k === 'chips' ? 1 : zoom, far = Math.sqrt(near); for (let i = 0; i < n && bits.length < 500; i++) { const s = (k === 'chips' ? 5 : k === 'dust' ? 1.2 : k === 'spark' ? 4 : 2.6) * far; bits.push({ x, y, z, vx: (Math.random() - .5) * s + dx * 2.4 * far, vy: Math.random() * s * (k === 'dust' ? .5 : 1), vz: (Math.random() - .5) * s + dz * 2.4 * far, r: (k === 'dust' ? .16 : k === 'chips' ? .13 : (k === 'spark' ? .045 : .042) * near) * (.6 + Math.random()), t: k === 'dust' ? .5 : k === 'spark' ? .38 : .8, c: PC[k][i % 2] }); } };
+export function drawBits(crowd, dt, dist = 40) {
+  zoom = min(3, Math.max(1, dist / 45));
   for (let i = bits.length - 1; i >= 0; i--) { const b = bits[i]; b.t -= dt; b.vy -= 9 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.t < 0) { bits.splice(i, 1); continue; } if (b.y < .04 && b.y > -.5) { b.y = .04; b.vx = b.vz = b.vy = 0; } crowd.bit(b.x, b.y, b.z, b.r * min(1, b.t * 4), b.c); }
 }
