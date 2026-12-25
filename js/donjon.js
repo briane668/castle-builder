@@ -1,6 +1,6 @@
 // 主塔的模型：方形石塔、外挑木桁架頂樓、陡屋頂。照一般中世紀居住塔的做法，由程式生成。
 import * as T from '../lib/three.module.min.js';
-import { barrel, slit } from './castle.js';
+import { Batch, barrel, slit } from './castle.js';
 import { LAY, KEEPF, KEEPH, KEEPTOP } from './layout.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z), TH = .9;
@@ -71,7 +71,7 @@ const ROOM = {
 };
 /** 從外面也看得出選了哪個房間。f 是正面牆的 z。 */
 const SIGN = {
-  cellar(B, x, f) { barrel(B, x + 1.9, 0, f + .6); barrel(B, x + 2.8, 0, f + .6); barrel(B, x + 2.35, 1, f + .6); B.box('wood', x + 3.7, 0, f + .7, .8, .7, .8, .3); },
+  cellar(B, x, f) { barrel(B, x + 1.9, 0, f + .6); barrel(B, x + 2.8, 0, f + .6); barrel(B, x + 2.35, 1, f + .6); B.box('wood', x + 3.1, 0, f + 1.3, .8, .7, .8, .3); },
   armory(B, x, f) { for (const [u, k] of [[1.7, 'cloth'], [2.8, 'red']]) { B.box(k, x + u, 1.7, f + .1, .8, 1.1, .12); B.box('iron', x + u, 2.15, f + .18, .22, .22, .1, 0, 0, .78); } B.box('dark', x + 2.3, .9, f + .5, 2.2, .1, .12); for (let i = 0; i < 5; i++) { B.beam('log', V(x + 1.4 + i * .45, 0, f + .75), V(x + 1.4 + i * .45, 2.3, f + .4), .035, 5); B.cyl('iron', x + 1.4 + i * .45, 2.25, f + .4, .07, .01, .32, 4); } },
   feast(B, x, f) { for (const u of [-3.1, 3.1]) { B.beam('dark', V(x + u - .6, 9.7, f + .25), V(x + u + .6, 9.7, f + .25), .06, 5); B.box('red', x + u, 6, f + .2, 1, 3.7, .05); B.box('straw', x + u, 7.4, f + .24, .5, .5, .04, 0, 0, .78); } },
   council(B, x, f) { B.box('wood', x, 6, f + .45, 2.6, 2.2, .9); B.quad('shingle', V(x - 1.6, 8.1, f + 1.2), V(x + 1.6, 8.1, f + 1.2), V(x + 1.6, 9, f), V(x - 1.6, 9, f), V(0, 1, 1), [[0, 0], [3, 0], [3, 1.4], [0, 1.4]]); for (const u of [-1.2, 1.2]) B.beam('dark', V(x + u, 5, f), V(x + u, 6, f + .8), .1, 6); for (const u of [-.75, 0, .75]) B.box('glow', x + u, 6.75, f + .9, .5, 1, .05); for (const u of [-1.25, -.38, .38, 1.25]) B.box('dark', x + u, 6, f + .92, .12, 2.2, .08); },
@@ -79,8 +79,63 @@ const SIGN = {
   study(B, x, f) { for (const [u, k] of [[-3, 'cloth'], [3, 'red']]) { B.beam('dark', V(x + u - .5, 14.8, f + .25), V(x + u + .5, 14.8, f + .25), .05, 5); B.box(k, x + u, 11.7, f + .2, .85, 3.1, .05); B.box('straw', x + u, 13.2, f + .24, .16, .9, .04); B.box('straw', x + u, 13.55, f + .24, .55, .16, .04); } },
 };
 
+/** 掛在牆上的盾牌。a 是牆面朝向。 */
+function shield(B, x, y, z, a, k, s = 1) { const c = Math.cos(a), n = Math.sin(a), o = .08; B.box(k, x + n * o, y + .25 * s, z + c * o, .62 * s, .6 * s, .1, a); B.box(k, x + n * o, y, z + c * o, .36 * s, .3 * s, .1, a); B.box('iron', x + n * (o + .07), y + .42 * s, z + c * (o + .07), .2 * s, .2 * s, .1, a, 0, .78); B.box('straw', x + n * (o + .05), y + .8 * s, z + c * (o + .05), .62 * s, .07, .06, a); }
+/** 突出牆面的木造射擊間，正面有箭孔。 */
+function bay(B, x, y, z, a) {
+  const c = Math.cos(a), s = Math.sin(a), P = (u, q, o) => V(x + u * c + o * s, y + q, z - u * s + o * c), at = (k, u, q, o, w, h, d) => { const p = P(u, q, o); B.box(k, p.x, p.y, p.z, w, h, d, a); };
+  at('wood', 0, 0, .35, 1.4, 1.4, .8); for (const u of [-.68, .68]) at('dark', u, 0, .74, .13, 1.4, .12); for (const q of [0, 1.28]) at('dark', 0, q, .76, 1.4, .13, .12); at('black', 0, .45, .77, .16, .72, .06); at('black', 0, .7, .77, .6, .16, .06);
+  for (const u of [-.5, .5]) B.beam('dark', P(u, -.75, 0), P(u, .02, .6), .09, 5); B.quad('shingle', P(-.85, 1.35, .95), P(.85, 1.35, .95), P(.85, 2, 0), P(-.85, 2, 0), V(s, 1.2, c), [[0, 0], [1.7, 0], [1.7, 1.1], [0, 1.1]]);
+}
+/** 五項強化的外觀，每一級都多一樣東西。top 是石牆頂，ridge 是 [屋脊高度, 屋脊中心 z, 半長]。 */
+function works(B, st, up, top, ridge) {
+  const { x, w, front: f, back: b } = LAY.keep, e = x + w, { kwall = 0, kloop = 0, karm = 0, kmail = 0, kbell = 0 } = up;
+  // 塔身加固：扶壁、石門廊、升高的扶壁
+  if (kwall) {
+    const h = kwall > 2 ? 9.4 : 3.5, butt = (cx, cz, sx, sz) => { for (const [k, y0, y1, t] of h > 5 ? [['rubble', -.6, 3, 1.1], ['stone', 3, 6.4, .85], ['stone', 6.4, h, .6]] : [['rubble', -.6, h, .85]]) { B.box(k, cx + sx * t / 2, y0, cz + sz * t / 2, sx ? t : .95, y1 - y0, sz ? t : .95); B.box('flag', cx + sx * t / 2, y1, cz + sz * t / 2, (sx ? t : .95) + .14, .2, (sz ? t : .95) + .14); } };
+    for (const s of [-1, 1]) butt(x + s * (w - .4), f, 0, 1); butt(e, f - .9, 1, 0); butt(e, b + .6, 1, 0); butt(x - w, f - .9, -1, 0); for (const y of [.3, .95, 1.75, 2.35]) B.box('iron', x, y, f + .16, 1.55, .12, .05);
+  }
+  if (kwall > 1) { // 門廊：兩根石柱撐起小城垛
+    for (const s of [-1, 1]) { B.box('stone', x + s * 1.4, -.3, f + .5, .62, 3.4, 1); B.box('flag', x + s * 1.4, 3.05, f + .5, .76, .16, 1.14); } B.box('stone', x, 3.15, f + .5, 3.5, .7, 1.05); B.box('flag', x, 3.8, f + .55, 3.7, .14, 1.2);
+    for (const u of [-1.4, -.47, .47, 1.4]) B.box('stone', x + u, 3.9, f + .85, .6, .6, .36); for (let i = -2; i <= 2; i++) B.box('iron', x + i * .42, 2.2, f + .9, .08, .95, .08); B.box('iron', x, 2.75, f + .9, 2.1, .09, .1);
+  }
+  // 箭孔：門兩側的射擊間、側牆的射擊間、兩座角樓
+  if (kloop) for (const s of [-1, 1]) bay(B, x + s * 2.6, st > 1 || top > 5 ? 3 : 2.8, f, 0);
+  if (kloop > 1) for (const s of [-1, 1]) bay(B, x + s * w, 7.4, f - 1.5, s * Math.PI / 2);
+  if (kloop > 2) for (const s of [-1, 1]) { const cx = x + s * w, cz = f - .05; B.cyl('flag', cx, 10, cz, .15, 1, 1.1, 12); B.cyl('stone', cx, 11.1, cz, .98, .98, 2.5, 12); B.cyl('flag', cx, 13.5, cz, 1.08, 1.08, .16, 12); B.cyl('shingle', cx, 13.65, cz, 1.2, .03, 1.65, 12); for (const a of [0, s * .8, s * 1.6]) slit(B, cx + Math.sin(a) * .97, 11.7, cz + Math.cos(a) * .97, a); }
+  // 武備棚：東側的棚子、爐灶、金色徽記
+  if (karm) {
+    const z0 = b + 1.5, z1 = f - 2, zm = (z0 + z1) / 2, l = z1 - z0; for (const z of [z0, zm, z1]) B.beam('log', V(e + 2.3, 0, z), V(e + 2.3, 2.5, z), .11, 6); B.quad('shingle', V(e + 2.65, 2.4, z0 - .3), V(e + 2.65, 2.4, z1 + .3), V(e, 3.5, z1 + .3), V(e, 3.5, z0 - .3), V(1, 2, 0), [[0, 0], [l, 0], [l, 2.8], [0, 2.8]]); B.quad('dark', V(e + 2.65, 2.3, z0 - .3), V(e + 2.65, 2.3, z1 + .3), V(e, 3.4, z1 + .3), V(e, 3.4, z0 - .3), V(-1, -2, 0), [[0, 0], [l, 0], [l, 2.8], [0, 2.8]]);
+    B.cyl('rubble', 0, 0, 0, .5, .5, .18, 14, new T.Matrix4().makeRotationZ(Math.PI / 2).setPosition(e + 1.5, .85, z1 - .6)); for (const s of [-.25, .25]) B.beam('log', V(e + 1.5 + s, 0, z1 - .6), V(e + 1.5 + s, 1, z1 - .6), .06, 5); // 磨刀石
+    B.box('dark', e + 2.3, 1.1, zm + .7, .1, .12, 2); for (let i = 0; i < 6; i++) { const q = zm - .1 + i * .32; B.beam('log', V(e + 2.6, 0, q), V(e + 2.3, 2.2, q), .035, 5); B.cyl(karm > 2 ? 'straw' : 'iron', e + 2.29, 2.15, q, .08, .01, .36, 4); }
+    if (karm > 1) { B.box('rubble', e + .6, 0, z0 + .5, 1.2, 1.1, 1.2); B.box('glow', e + .75, 1.1, z0 + .5, .8, .16, .8); B.box('rubble', e + .45, 1.1, z0 + .5, .85, 4, .85); B.box('flag', e + .45, 5.1, z0 + .5, 1.05, .2, 1.05); B.cyl('dark', e + 1.6, 0, zm - .9, .3, .26, .6, 9); B.box('iron', e + 1.6, .6, zm - .9, .4, .3, .85); }
+    if (karm > 2) { B.box('dark', e + .06, 10.7, (f + b) / 2 - 1.6, .1, 2.9, 2.5); B.box('red', e + .12, 10.85, (f + b) / 2 - 1.6, .1, 2.6, 2.2); }
+    if (karm > 2) for (const s of [-1, 1]) { const at = (k, r, ww, hh, dd) => B.box(k, e + .2, 12.1 + r * Math.cos(.7), (f + b) / 2 - 1.6 + s * r * Math.sin(.7), dd, hh, ww, 0, s * .7, 0); at('pale', -.9, .24, 2.6, .1); at('straw', -1.15, .95, .16, .16); at('straw', -1.6, .16, .5, .16); }
+  }
+  // 盔甲：盾牌一排排掛上牆和走道
+  if (kmail) for (let i = 0; i < 6; i++) shield(B, e, st > 1 ? 3.85 : 3.7, b + 1.6 + i * 1.12, Math.PI / 2, i % 2 ? 'red' : 'cloth');
+  if (kmail > 1) for (let i = 0; i < 5; i++) shield(B, e, 8.9, b + 1.2 + i * 1.12, Math.PI / 2, i % 2 ? 'cloth' : 'red');
+  if (kmail > 2) { for (let i = 0; i < 9; i++) shield(B, x - 4.2 + i * 1.05, KEEPH - .02, LAY.keep.gal + .02, 0, i % 2 ? 'red' : 'cloth', 1.05); for (let i = 0; i < 7; i++) shield(B, x + w + .62, KEEPH - .3, b + .6 + i * 1.25, Math.PI / 2, i % 2 ? 'red' : 'cloth', .95); }
+  // 鐘樓：屋脊上的鐘、兩端長旗、加大鍍金
+  if (kbell) {
+    const [y, z, r] = ridge, q = kbell > 2 ? 1 : .72, t = y + 2 * q + .5; for (const i of [-1, 1]) for (const j of [-1, 1]) B.box('dark', x + i * q * .8, y - 1.3, z + j * q * .8, .16, t - y + 1.3, .16); B.box('wood', x, y - .35, z, q * 2, .7, q * 2); B.box('dark', x, t - .14, z, q * 2.1, .16, q * 2.1);
+    B.cyl('straw', x, y + .75 * q, z, .5 * q, .3 * q, .75 * q, 12); B.cyl('straw', x, y + 1.5 * q, z, .3 * q, .06, .2, 12); B.cyl('iron', x, y + .6 * q, z, .09, .09, .2, 7);
+    B.cyl(kbell > 2 ? 'straw' : 'shingle', x, t, z, q * 1.65, .03, 1.7 * q, 4, new T.Matrix4().makeRotationY(Math.PI / 4).setPosition(x, t + .85 * q, z)); B.beam('iron', V(x, t + 1.6 * q, z), V(x, t + 2.5 * q, z), .05, 5);
+    if (kbell > 1) for (const s of [-1, 1]) { const l = kbell > 2 ? 3.4 : 2.2, pz = z + s * r, k = s > 0 ? 'red' : 'cloth'; B.beam('dark', V(x, y - .2, pz), V(x, y + 3, pz), .06, 5); B.quad(k, V(x, y + 2.9, pz), V(x + l, y + 2.5, pz + .4), V(x + l, y + 2.35, pz + .4), V(x, y + 1.9, pz), V(0, 0, 1), [[0, 1], [1, 1], [1, 0], [0, 0]]); }
+  }
+}
+/** 塔門的破損，lv 1～4。戰鬥中一級一級加上去，天亮修好。 */
+export function buildKeepScar(mats, st, lv) {
+  const B = new Batch(), f = st ? LAY.keep.front + .17 : LAY.keep.z + 4.16, x = LAY.keep.x; if (!lv) return B.build(mats);
+  const gash = [[-.3, 1.1, .5, 1], [.35, .5, .4, 1], [.3, 1.7, .55, 2], [-.4, .3, .5, 2], [0, 1.2, .8, 3], [-.1, .2, 1, 4], [.1, 1.8, .9, 4]];
+  for (const [u, y, s, n] of gash) if (lv >= n) { B.box('black', x + u, y, f + .02, s * .6, s * .75, .06, 0, 0, u * 2); for (let i = 0; i < 3; i++) B.box('pale', x + u + (i - 1) * s * .28, y + s * .1 * i, f + .05, .06, s * .5, .05, 0, 0, i - 1); }
+  for (let i = 0; i < lv * 4; i++) { const u = Math.sin(i * 7.3) * 2.2, z = f + .3 + (i * .37) % 1.1; if (i % 3) B.box(i % 2 ? 'pale' : 'dark', x + u, .03, z, .14, .08, .5 + i % 4 * .15, i * 1.7); else B.geo('rubble', new T.DodecahedronGeometry(.14 + i % 5 * .04, 0), new T.Matrix4().setPosition(x + u, .12, z)); }
+  if (lv > 2) for (const s of [-1, 1]) { B.beam('log', V(x + s * .9, 0, f + .5), V(x - s * .3, 2.3, f + .1), .09, 6); B.box('black', x + s * 1.5, .9, f - .02, .8, 1.6 + s * .4, .05); }
+  return B.build(mats);
+}
+
 /** cut 時拿掉朝向鏡頭的前牆和東牆，頂樓蓋好前也掀開屋頂，看得到每一層。 */
-export function buildKeep(B, st, rooms, cut) {
+export function buildKeep(B, st, rooms, cut, up = {}) {
   if (!st) return; const K = LAY.keep, { x, w, front: f, back: b } = K, zc = (f + b) / 2, d = (f - b) / 2, top = KEEPTOP[st], stone = st > 1 ? 'stone' : 'rubble';
   const wall = (cx, cz, ww, dd, open) => B.box(open ? 'rubble' : 'stone', cx, -.6, cz, ww, (open ? 1 : top + .02) + .6, dd);
   wall(x, b + TH / 2, w * 2, TH); wall(x - w + TH / 2, zc, TH, d * 2 - TH * 2); wall(x + w - TH / 2, zc, TH, d * 2 - TH * 2, cut); wall(x, f - TH / 2, w * 2, TH, cut);
@@ -100,6 +155,7 @@ export function buildKeep(B, st, rooms, cut) {
   }
   // 西南角的樓梯塔，比屋簷高一點
   const tx = x - w - .35, tz = b + 1.6, th = top + (st > 2 ? 3 : 1.6); B.cyl('stone', tx, -.6, tz, 1.35, 1.25, th + .6, 14); B.cyl('flag', tx, th, tz, 1.42, 1.42, .22, 14); B.cyl('shingle', tx, th + .2, tz, 1.65, .03, 3.1, 14); for (let y = 2.5; y < th - 1.5; y += 3.4) slit(B, tx - .9, y, tz + .92, -.75);
+  const rl = st < 3 ? d + .55 - (w + .55) * .62 : (f + .15 - b + .55) / 2 + .35 - (w + .95) * .62; if (!cut) works(B, st, up, top, st < 3 ? [top + 4.4, zc, rl] : [KEEPH + 8.7, (b - .55 + f + .15) / 2, rl]);
   if (st < 3) { if (!cut) roof(B, x, zc, w + .55, d + .55, top, 4.4, 'shingle'); return; }
   // 頂樓：外挑的木桁架樓層，正面是走道，三個人的射擊位置
   const J = .55, y = KEEPH, h = 2.7, ww = w + J, z1 = f + .15, z0 = b - J, zm = (z0 + z1) / 2, dl = (z1 - z0) / 2;

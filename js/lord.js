@@ -1,5 +1,5 @@
 // 城主：戰鬥時主角在城裡走動，一顆動作鍵依位置決定做什麼。不碰畫面，能在 Node 直接跑。
-import { rest } from './keep.js';
+import { rest, maxKeep } from './keep.js';
 import { woodMax } from './estate.js';
 import { LAY, MACH, floors, wallTop } from './layout.js';
 import { clamp, turn } from './util.js';
@@ -28,6 +28,7 @@ export function can(h = G.hero) {
   for (const e of G.eng) if (at(h, MACH[e.id])) { const n = X.ENG[e.kind].n; return { k: 'eng', t: e.load < 1 ? n + '・上弦中' : '發射' + n, e }; }
   if (at(h, MACH.winch) && G.portHp > 0) return { k: 'winch', t: G.portWant ? '升起閘門' : '放下閘門' };
   if (at(h, MACH.door) && G.doorHp > 0 && G.doorHp < X.maxDoor() && G.wood > 0) return { k: 'door', t: `修城門・木料 ${Math.ceil(G.wood / woodMax() * 100)}%` };
+  if (at(h, MACH.keep) && G.keepHp < maxKeep() && G.wood > 0) return { k: 'keep', t: `修塔門・木料 ${Math.ceil(G.wood / woodMax() * 100)}%` };
   return h.zone === 'yard' || h.zone === 'stairs' ? { k: 'sword', t: '揮劍' } : { k: 'shoot', t: '射箭' };
 }
 
@@ -41,7 +42,8 @@ export function alarms() {
   const hall = G.foes.filter(inGate), ram = G.teams.some(t => t.kind === 'ram' && t.z < 1), p = G.doorHp / X.maxDoor();
   if (S.up.murder && MACH.stone && (hall.length > 1 || ram) && !(G.murderCd > 0)) o.push({ id: 's', ...MACH.stone, t: ram ? '砸攻城槌' : `門洞裡有 ${hall.length} 人`, lv: ram || hall.length > 3 ? 2 : 1 });
   if (G.doorHp > 0 && p < .7 && G.wood > 0) o.push({ id: 'd', ...MACH.door, t: `修門 ${Math.round(p * 100)}%`, lv: p < .4 ? 2 : 1 });
-  for (const a of o) { const w = helper({ l: 'push' + a.x, s: 'stone', d: 'door', y: 'fightyard', w: 'fight' + a.id[1] }[a.id[0]]); if (w) { a.lv = 1; a.who = w; } } // 有守軍去處理了
+  const kp = G.keepHp / maxKeep(), hit = G.foes.some(f => alive(f) && f.siege); if (hit || kp < .7 && G.wood > 0 && !y.length) o.push({ id: 'k', ...MACH.keep, t: `${hit ? '主塔被圍攻' : '修塔門'} ${Math.round(kp * 100)}%`, lv: hit ? 2 : 1 });
+  for (const a of o) { const w = helper({ l: 'push' + a.x, s: 'stone', d: 'door', k: 'keep', y: 'fightyard', w: 'fight' + a.id[1] }[a.id[0]]); if (w) { a.lv = 1; a.who = w; } } // 有守軍去處理了
   return o;
 }
 
@@ -67,7 +69,7 @@ function aimAt(h, want) { // 自動挑最近、而且城牆沒有擋住的敵人
 export function order(o) { G.order = G.day || G.over ? null : o; G.hero.way = G.hero.goal = null; }
 /** 點危急標記：直接去處理那件事。 */
 export function answer(id) {
-  const k = id[0]; if (k === 's') return order({ k: 'mach', id: 'stone' }); if (k === 'd') return order({ k: 'mach', id: 'door' });
+  const k = id[0]; if (k === 's') return order({ k: 'mach', id: 'stone' }); if (k === 'd') return order({ k: 'mach', id: 'door' }); if (k === 'k') { const f = G.foes.find(f => alive(f) && f.siege); return order(f ? { k: 'foe', f } : { k: 'mach', id: 'keep' }); }
   if (k === 'l') { const x = +id.slice(1), l = G.ladders.find(l => !l.gone && l.x === x); return order(l ? { k: 'ladder', l } : { k: 'go', p: { x, y: wallTop(), z: -4.55 } }); }
   const z = k === 'y' ? 'yard' : id[1], f = G.foes.filter(f => alive(f) && f.zone === z).sort((a, b) => dist(G.hero, a) - dist(G.hero, b))[0]; if (f) order({ k: 'foe', f });
 }
@@ -78,7 +80,7 @@ function follow(h, o) {
   if (o.k === 'go') return { to: o.p, r: .15, end: 1 };
   const block = near(h, 2.3); if (block && block.zone !== 'field' && block.zone !== 'climb') return { press: 1 }; // 路上有人擋著先打
   if (o.k === 'ladder') { if (o.l.gone) return { done: 1 }; const p = { x: o.l.x, y: wallTop(), z: -4.55 }; return at(h, { ...p, r: .9 }) ? { press: o.l.up >= 1 } : { to: p, r: .3 }; }
-  if (o.k === 'mach') { const m = MACH[o.id]; if (!m) return { done: 1 }; if (!at(h, { ...m, r: m.r * .6 })) return { to: m, r: .4 }; const k = can(h).k, own = { stone: 'stone', winch: 'winch', door: 'door' }[o.id] || 'eng'; if (k !== own) return o.id === 'stone' && G.murderCd > 0 ? {} : k === 'sword' && block ? { press: 1 } : { done: 1 }; return own === 'winch' ? { hit: 1, press: 1, done: 1 } : { hit: 1, press: 1 }; }
+  if (o.k === 'mach') { const m = MACH[o.id]; if (!m) return { done: 1 }; if (!at(h, { ...m, r: m.r * .6 })) return { to: m, r: .4 }; const k = can(h).k, own = { stone: 'stone', winch: 'winch', door: 'door', keep: 'keep' }[o.id] || 'eng'; if (k !== own) return o.id === 'stone' && G.murderCd > 0 ? {} : k === 'sword' && block ? { press: 1 } : { done: 1 }; return own === 'winch' ? { hit: 1, press: 1, done: 1 } : { hit: 1, press: 1 }; }
   let f = o.f; if (!alive(f) && !canShoot(h)) f = o.f = G.foes.filter(q => alive(q) && (q.zone === 'yard' || q.zone === 'stairs')).sort((a, b) => dist(h, a) - dist(h, b))[0] || f;
   if (alive(f)) { if (f.zone === 'climb') { const l = G.ladders.find(l => !l.gone && abs(l.x - f.x) < 1.6); if (l) { o.k = 'ladder'; o.l = l; return {}; } }
     else if (f.zone !== 'field') return dist(h, f) < 2.2 ? { press: 1 } : { to: { x: f.x, y: f.zone === 'yard' || f.zone === 'stairs' ? 0 : f.y, z: f.zone === 'stairs' ? min(f.z, -5.8 - LAY.run) : min(f.z, f.zone === 'yard' ? f.z : -4.4) }, r: .6 }; }
@@ -98,13 +100,14 @@ export function step(h, dt) {
   if (press && !h.swing && !h.shoot) {
     if (c.k === 'sword') { const f = near(h, 3.2); h.swing = .01; hooks.sfx('sword'); if (f) h.yaw = atan2(f.x - h.x, f.z - h.z); inp.hit = false; }
     else if (c.k === 'push') { busy = 'push'; h.yaw = turn(h.yaw, 0, dt * 14); if (!inl) h.x += (c.l.x - h.x) * min(1, dt * 6); c.l.push += dt * .95 * X.heft(c.l); if (c.l.push >= 1) { c.l.gone = 1; c.l.pusher = h; hooks.sfx('wood'); hooks.say(h, '推倒雲梯！', 'hot'); G.shakeHit = .25; h.ladders = (h.ladders || 0) + 1; inp.hit = false; } }
+    else if (c.k === 'keep') { busy = 'door'; const q = min(dt * 20, G.wood, maxKeep() - G.keepHp); G.keepHp += q; G.wood -= q; h.yaw = turn(h.yaw, PI, dt * 14); h.knock = (h.knock || 0) - dt; if (h.knock < 0) { h.knock = .42; hooks.sfx('build'); } }
     else if (c.k === 'door') { busy = 'door'; const q = min(dt * 20, G.wood, X.maxDoor() - G.doorHp); G.doorHp += q; G.wood -= q; h.yaw = turn(h.yaw, 0, dt * 14); h.knock = (h.knock || 0) - dt; if (h.knock < 0) { h.knock = .42; hooks.sfx('build'); } }
     else if (c.k === 'eng') { busy = 'eng'; h.yaw = turn(h.yaw, c.e.yaw, dt * 14); operate(c.e, h, dt, .5); }
     else if (c.k === 'stone' && hit) { X.dropStones(); h.yaw = 0; h.push = .5; inp.hit = false; G.murderCd = 9; }
     else if (c.k === 'winch' && hit) { X.togglePort(); h.yaw = 0; h.push = .5; inp.hit = false; }
     else if (c.k === 'shoot' && h.cool <= 0) { const t = aimAt(h, od && od.k === 'foe' ? od.f : null); if (t) h.shoot = { ...t, t: 0 }; inp.hit = false; }
   }
-  if (c.k !== 'push' && c.k !== 'door' && c.k !== 'eng' || !inp.act) inp.hit = inp.hit && (h.swing > 0 || !!h.shoot) && c.k !== 'shoot';
+  if (c.k !== 'push' && c.k !== 'door' && c.k !== 'keep' && c.k !== 'eng' || !inp.act) inp.hit = inp.hit && (h.swing > 0 || !!h.shoot) && c.k !== 'shoot';
   if (h.shoot) {
     const s = h.shoot; s.t += dt; sp *= .5; if (s.f.dead || s.f.z < .5 || s.t > 2.5) { h.shoot = null; h.draw = 0; }
     else { const a = X.heroAim(s); h.yaw = turn(h.yaw, a.yaw, dt * 14); h.pitch += (a.pitch - h.pitch) * min(1, dt * 14); h.draw = min(1, h.draw + dt * (1.8 + S.up.bow * .25)); if (h.draw >= 1 && abs(h.yaw - a.yaw) % (2 * PI) < .12) { X.heroRelease(a); h.shoot = null; } }

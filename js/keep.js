@@ -1,10 +1,35 @@
 // 主塔：每升一階多一層，每層二選一，選定後本局不能換。純規則，不碰畫面。
-import { S, G, WAVES, waveOf, save, load } from './game.js';
+import { S, G, WAVES, waveOf, save, load, shoot, aimFrom, hooks } from './game.js';
+import { LAY } from './layout.js';
+const { hypot, random } = Math;
+
+// ---- 主塔的耐久：被攻破就落敗 ----
+export const maxKeep = () => [180, 320, 460, 600][S.stage] + 160 * S.up.kwall;
+/** 塔門前擠得下幾個人同時砸門。 */
+export const FRONT = 6, DOORZ = () => S.stage ? LAY.keep.front : LAY.keep.z + 4;
+/** 破損 0～4，畫面和警示都讀這裡。 */
+export const keepLv = () => { if (G.day) return 0; const p = G.keepHp / maxKeep(); return p > .9 ? 0 : p > .65 ? 1 : p > .4 ? 2 : p > .15 ? 3 : 4; };
+
+// ---- 主塔的強化：石門起每升一階多開一級 ----
+export const WORKS = ['kwall', 'kloop', 'karm', 'kmail', 'kbell'];
+/** 守軍的攻擊、體力、出手速度倍率。 */
+export const attack = () => 1 + .1 * S.up.karm, vigor = () => 1 + .1 * S.up.kmail, haste = () => 1 + .08 * S.up.kbell;
+/** 箭孔的位置，每級多兩個。 */
+const LOOPS = [[-2.6, 3.6], [2.6, 3.6], [-4.6, 8], [4.6, 8], [-4.3, 12.2], [4.3, 12.2]];
+export function garrison() { G.loops = LOOPS.slice(0, 2 * S.up.kloop).map(([x, y], i) => ({ x, y: y - 1.95, z: LAY.keep.front + .4, mine: 1, loop: 1, zone: 'top', kind: 'archer', cd: 1 + i * .5, kills: 0 })); }
+/** 塔裡的僕役從箭孔射進了城的敵人。 */
+export function loops(dt) {
+  for (const o of G.loops) {
+    if ((o.cd -= dt) > 0) continue; let b = null, d = 24;
+    for (const f of G.foes) if (!f.dead && f.zone !== 'field' && f.zone !== 'climb') { const q = hypot(f.x - o.x, f.z - o.z); if (q < d && f.z > o.z + .6) { d = q; b = f; } }
+    if (!b) { o.cd = .4; continue; } o.cd = 2.2 + random() * .6; const a = aimFrom(o, b, 'torso', 43); a.yaw += (random() - .5) * .05; shoot(o, a, 43, 26, {}); hooks.sfx('bow', o);
+  }
+}
 
 /** 由下往上。st 是蓋好這一層的階段，rooms 的鍵存在 S.rooms。 */
 export const FLOORS = [
   { k: 'base', n: '底層', st: 1, rooms: {
-    cellar: { n: '地窖', d: '城旗倒下、回到開戰前時，地窖裡藏的錢讓你重整旗鼓。每一波限一次，越後面藏得越多。' },
+    cellar: { n: '地窖', d: '主塔被攻破、回到開戰前時，地窖裡藏的錢讓你重整旗鼓。每一波限一次，越後面藏得越多。' },
     armory: { n: '軍械庫', d: '之後新來的守軍都有好裝備和訓練，一來就是老兵，打得更準更穩。' } } },
   { k: 'hall', n: '大廳', st: 2, rooms: {
     feast: { n: '宴會廳', d: '每守住一波就設宴。兵額有空時，有四成機會吸引一人免費投奔。' },

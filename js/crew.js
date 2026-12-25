@@ -1,4 +1,5 @@
 // 守軍自己找事做：城裡每件待辦是一張工作單，每隔一下分派給最適合的人。純規則，不用 LLM，也不碰畫面。
+import * as D from './keep.js';
 import { LAY, MACH, WATCHH, KEEPH, floors, navOf, wallTop } from './layout.js';
 import * as X from './game.js';
 import { turn } from './util.js';
@@ -40,7 +41,7 @@ export function travel(m, p, dt, r = .15, sp = 3.9) {
 
 // ---- 工作單 ----
 const alive = f => !f.dead, inGate = f => alive(f) && f.zone === 'field' && abs(f.x) < 2.2 && f.z < -1.5, ramIn = () => G.teams.some(t => t.kind === 'ram' && t.z < -.8), mine = p => { const h = G.hero; return !(h.down > 0) && abs(h.y - p.y) < 1 && hypot(h.x - p.x, h.z - p.z) < 1.9; }; // 城主在那裡，就讓給城主
-const SHOUT = { push: '我去推雲梯！', fight: '擋住他們！', stone: '丟石頭！', door: '我去修門！', winch: '放閘門！', bal: '弩砲交給我！', cat: '投石車交給我！' };
+const SHOUT = { push: '我去推雲梯！', fight: '擋住他們！', stone: '丟石頭！', door: '我去修門！', keep: '我去補塔門！', winch: '放閘門！', bal: '弩砲交給我！', cat: '投石車交給我！' };
 /** 要攔住 f，該站到哪裡。 */
 const meet = f => ({ x: f.x, y: f.zone === 'yard' || f.zone === 'stairs' ? 0 : wallTop(), z: f.zone === 'stairs' ? min(f.z, -6 - LAY.run) : f.zone === 'yard' ? f.z : min(f.z, -4.4) });
 function jobs() {
@@ -53,10 +54,11 @@ function jobs() {
   if (G.doorHp / X.maxDoor() < .5 && G.foes.some(inGate)) add('waitG', 'wait', { x: 0, y: 0, z: LAY.doorZ - 3.6 }, 55, 4, { shout: '城門快破了，過來擋！' });
   const n = G.foes.filter(inGate).length, d = G.doorHp / X.maxDoor(); if (S.up.murder && MACH.stone && (n > 1 || ramIn()) && G.murderCd < 3 && !mine(MACH.stone)) add('stone', 'stone', MACH.stone, 80);
   if (G.doorHp > 0 && d < .8 && G.wood > 0 && !mine(MACH.door)) add('door', 'door', { ...MACH.door, x: .9 }, d < .4 ? 85 : 65);
+  if (G.keepHp < D.maxKeep() * .8 && G.wood > 0 && !G.foes.some(f => alive(f) && f.zone === 'yard') && !mine(MACH.keep)) add('keep', 'keep', { ...MACH.keep, x: .9 }, 70);
   if (d < .45 && MACH.winch && G.doorHp > 0 && !G.portWant && G.portHp > 0 && !ramIn() && G.t - (G.winchT ?? -99) > 20 && !mine(MACH.winch)) add('winch', 'winch', MACH.winch, 75);
   rescues(add); if (G.foes.some(f => alive(f) && f.z > 9)) for (const e of G.eng) if (!mine(MACH[e.id])) add('eng' + e.id, e.kind, MACH[e.id], 45, 1, { e }); return o;
 }
-const SKILL = { sword: { wait: 20, push: 18, fight: 40, med: 4, door: 14, stone: 0, winch: 6, bal: -20, cat: -5 }, archer: { wait: -90, push: 0, fight: -90, med: 0, door: -6, stone: 10, winch: 0, bal: 14, cat: 8 } };
+const SKILL = { sword: { wait: 20, push: 18, fight: 40, med: 4, door: 14, keep: 14, stone: 0, winch: 6, bal: -20, cat: -5 }, archer: { wait: -90, push: 0, fight: -90, med: 0, door: -6, keep: -6, stone: 10, winch: 0, bal: 14, cat: 8 } };
 function dispatch() {
   const L = jobs().sort((a, b) => b.u - a.u), by = Object.fromEntries(L.map(j => [j.id, j]));
   for (const m of S.men) if (m.job) { const j = by[m.job.id]; if (j) Object.assign(m.job, j); else done(m); }
@@ -111,6 +113,7 @@ export function work(m, dt) {
   if (j.k !== 'fight') m.yaw = turn(m.yaw, 0, dt * 9);
   if (j.k === 'push') { if (j.l.up < 1) return true; m.act = 'push'; j.l.push += dt * .3 * X.heft(j.l); if (j.l.push >= 1 && !j.l.gone) { j.l.gone = 1; j.l.pusher = m; hooks.sfx('wood', m); hooks.say(m, '推倒雲梯！', 'hot'); G.crewDid.push = (G.crewDid.push || 0) + 1; done(m); } }
   else if (j.k === 'stone') { m.act = 'push'; m.wait += dt; const n = G.foes.filter(inGate).length; if (!(G.murderCd > 0) && (n > 2 || ramIn() || (n > 1 && m.wait > 1.5))) { X.dropStones(); G.murderCd = 10; G.crewDid.stone = (G.crewDid.stone || 0) + 1; done(m); } }
+  else if (j.k === 'keep') { const q = min(dt * 12, G.wood, D.maxKeep() - G.keepHp); G.keepHp += q; G.wood -= q; m.act = 'melee'; if (!m.swing) { m.swing = .01; hooks.sfx('build'); } }
   else if (j.k === 'door') { const q = min(dt * 12, G.wood, X.maxDoor() - G.doorHp); G.doorHp += q; G.wood -= q; m.act = 'melee'; if (!m.swing) { m.swing = .01; hooks.sfx('build'); } G.crewDid.door = (G.crewDid.door || 0) + q; }
   else if (j.k === 'winch') { m.act = 'push'; m.wait += dt; if (m.wait > .7) { if (!G.portWant) X.togglePort(); G.winchT = G.t; G.crewDid.winch = 1; done(m); } }
   else if (j.e) { m.act = 'push'; operate(j.e, m, dt, 1); }

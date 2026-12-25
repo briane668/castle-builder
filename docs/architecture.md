@@ -17,8 +17,8 @@
 | `js/props.js` | 攻城器具、落石、粒子 |
 | `js/pose.js` | 人物骨架與命中判定，繪製和命中共用 |
 | `js/people.js` | 用 InstancedMesh 畫人和武器 |
-| `js/keep.js` | 主塔房間的規則：樓層、二選一、各房間的效果 |
-| `js/donjon.js` | 主塔的模型、房間家具、外牆標記、剖面裡的人 |
+| `js/keep.js` | 主塔的規則：耐久、五項強化、箭孔自動射擊、房間二選一 |
+| `js/donjon.js` | 主塔的模型、五項強化的外觀 `works()`、塔門破損、房間家具、外牆標記、剖面裡的人 |
 | `js/castle.js` | 城堡、剖面、城門機關、地形。城堡朝 +z |
 | `js/village.js` | 基地：內院 `courtyard`、城外位置 `SITE`、村路、建築、村民、風車和炊煙 |
 | `js/tex.js` | 程式產生的材質，沒有圖片 |
@@ -58,7 +58,9 @@
 - **強化預覽**：`main.js` 的 `ghost()` 把強化前後的城堡各蓋一次，只留下多出來的三角形，所以新的強化項目不用另外做預覽模型。
 - **基地**：`layout.js` 的 `PLOTS` 在可行走區後方，`PLOT_LIMIT` 控制各階可用數。地塊存 `S.plots`，等級仍存 `S.up`。`restorePlots()` 依序補入舊檔已購設施，第七格只為舊檔保留。`buy(k, plot)` 驗證位置，省略時自動選空地或原址。`demolish` 先核對兵額，再退半價並清除等級。被鎖定的舊地塊拆後不能重新建設。
 - **生產**：`buildVillage` 先依地塊畫城內房屋，再畫城外資源，預覽只比較內院。村莊快取包含階段、地塊順序與等級。`harvest()` 算收成，`price()`、`stagePrice()` 計算實際扣款。
-- **主塔**：`keep.js` 的 `FLOORS` 列出樓層，選擇存 `S.rooms`，其他檔案用 `has()` 或倍率函式問效果。`m.vet` 是軍械庫訓練的老兵，第二位隊長存 `S.captain2`，判斷隊長一律用 `isCaptain()`。地窖用過的波次記在 `S.dug`，落敗重來要走 `keep.js` 的 `retry()`。尺寸在 `layout.js` 的 `LAY.keep`、`KEEPF`、`KEEPH`。塔頂是 `g = 'donjon'`，只有三個點，不在 `floors()` 裡，上面的人算 `perch`，選目標時先確認彈道不會被城門塔擋住。傷兵由 `medic.js` 的 `carryDown()` 直接放到門口。`cut === 'keep'` 只掀開主塔，`cut === true` 連城門塔一起掀。
+- **勝負**：`G.keepHp` 歸零才設 `G.over`，上限是 `keep.js` 的 `maxKeep()`。敵人進內院先找附近的守軍打，沒有就走 `game.js` 的 `siege()`：最多 `FRONT` 人佔塔門前的格子砸門，其他人在後面圍著。`G.fell` 記這一波外牆是否失守。`MACH.keep` 是修塔門的位置，城主和守軍共用 `G.wood`。
+- **主塔強化**：放在 `UP`，標 `keep: 1`，等級上限是 `keepCap()`（城堡階段）。戰力只從 `attack()`、`vigor()`、`haste()` 三個倍率進來。購買後 `refit()` 馬上補滿體力並清掉 `m.look` 換裝。箭孔射手在 `G.loops`，不是守軍，不佔兵額。守軍外觀在 `people.js` 的 `look()` 疊加，`suit()` 是原本的穿著。改外觀要保持每一級都有新模型，`web` 檢查會逐級比對。
+- **主塔房間**：`keep.js` 的 `FLOORS` 列出樓層，選擇存 `S.rooms`，其他檔案用 `has()` 或倍率函式問效果。`m.vet` 是軍械庫訓練的老兵，第二位隊長存 `S.captain2`，判斷隊長一律用 `isCaptain()`。地窖用過的波次記在 `S.dug`，落敗重來要走 `keep.js` 的 `retry()`。尺寸在 `layout.js` 的 `LAY.keep`、`KEEPF`、`KEEPH`。塔頂是 `g = 'donjon'`，只有三個點，不在 `floors()` 裡，上面的人算 `perch`，選目標時先確認彈道不會被城門塔擋住。傷兵由 `medic.js` 的 `carryDown()` 直接放到門口。`cut === 'keep'` 只掀開主塔，`cut === true` 連城門塔一起掀。
 - **房屋用途**：`estate.js` 的 `USES` 列出每棟房子的選擇，存 `S.use`；`GUESTS` 是市集客人，存 `S.guest`，天亮清掉，工匠用過會變成 `done`。戰鬥只讀它的倍率函式：`foodHp`、`pierce`、`toughShield`、`woodMax`、`stoneK`。體力倍率記在 `m.fed`，改變後呼叫 `feed()`。
 - **房屋的功勞**：戰鬥中用 `tally()` 累計在 `G.deeds`，天亮前 `deeds()` 整理成句子，交給 `hooks.dawn` 的 `houses`。新的房屋效果要在這裡加一句，玩家才看得到結果。
 - **聲音方位**：`hooks.sfx(k, o)` 的 `o` 帶座標時，`main.js` 換算成左右聲道。警報走 `game.js` 的 `ring()`，同一種在幾秒內只響一次，上牆的鐘分東西兩側計算。

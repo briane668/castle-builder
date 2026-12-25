@@ -46,7 +46,7 @@ export function applyStage(n) {
   LAY.stage = n; const i = min(n, 2), W = wallTop(); [G.back, G.roof, LAY.doorZ, LAY.gateHalf] = [[-5.2, 4.4, -4, 2.6], [-8.6, 8, -7.2, 5.4], [-8.6, 9.4, -7.2, 11]][i];
   Object.assign(HERO, [{ x: 0, y: 4.4, z: -4.5 }, { x: 0, y: 8, z: -2.8 }, { x: 0, y: 9.4, z: -2 }][i]); for (const p of posts) { if (p.at && p.at[i]) Object.assign(p, p.at[i]); if (p.side) p.x = n > 2 ? clamp(p.x0, -19.2, 19.2) : p.x0; if (p.id[0] === 'T') { const q = p.x0 - Math.sign(p.x0) * LAY.wallOut; Object.assign(p, n > 2 ? { x: p.x0 + q * 1.3, y: CORNERH, z: -1.9 } : { x: p.x0, y: WATCHH, z: LAY.wallZ + .55 }); } }
   LAY.run = round(W / .42) * .42; LAY.barrX = n > 2 ? -17 : -15.5; // 上牆樓梯的長度、兵舍位置
-  for (const k in MACH) delete MACH[k]; MACH.door = { x: 0, y: 0, z: LAY.doorZ - 2.4, r: 2.2 };
+  for (const k in MACH) delete MACH[k]; MACH.door = { x: 0, y: 0, z: LAY.doorZ - 2.4, r: 2.2 }; MACH.keep = { x: 0, y: 0, z: -19.7, r: 1.9 }; // 塔門前
   if (n === 1) Object.assign(MACH, { stone: { x: 0, y: 8, z: -5.2, r: 1.9 }, winch: { x: -10.9, y: W, z: -4.7, r: 1.3 } });
   if (n > 1) Object.assign(MACH, { stone: { x: 0, y: 9.4, z: -6.9, r: 1.6 }, winch: { x: -G.tx, y: TOWERH, z: -6, r: 1.4 } });
   if (n > 2) for (const k in SLOTS) { const [x, y, z] = SLOTS[k].at; MACH[k] = { x, y, z: z - (k === 'EY' ? 2.6 : 2), r: 1.5 }; }
@@ -59,9 +59,9 @@ export const groupOf = p => p.id[0] === 'K' ? 'donjon' : p.yard ? 'yard' : p.sid
 const HOLE = [8.4, 9.9], CH = [21, 21.7], stairY = z => { const W = wallTop(); return clamp(W * (1 + (z + 5.5) / LAY.run), 0, W); };
 const box = (B, x, z) => B.some(b => abs(x - b[0]) < b[2] && abs(z - b[1]) < b[3]);
 const BLOCK = [
-  [[0, -25.5, 3.4, 4.7], [-12, -20, 2, 2.6], [-16.5, -16, 2, 2.4], [-6, -17, 1.2, 1.2]],
-  [[-17.5, -20, 3, 4], [0, -25.5, 4.4, 6.2], [9.8, -21.8, 2.7, 2.6]],
-  [[-17.5, -20, 3.2, 5], [0, -25.5, 5, 7], [-5.4, -22.5, 2.2, 2.2], [17.6, -22, 3.2, 4.5], [9.8, -21.8, 2.7, 2.6]]].map(b => [...b, [MED.x, MED.z, MED.r, MED.r * 1.3], [7.5, -14, 1.3, 1.3], [LAY.flag.x, LAY.flag.z, 1.3, 1.3]]);
+  [[0, -25.5, 3.4, 5], [-12, -20, 2, 2.6], [-16.5, -16, 2, 2.4], [-6, -17, 1.2, 1.2]],
+  [[-17.5, -20, 3, 4], [0, -25.5, 5, 5], [9.8, -21.8, 2.7, 2.6]],
+  [[-17.5, -20, 3.2, 5], [0, -25.5, 5, 5], [-5.4, -22.5, 2.2, 2.2], [17.6, -22, 3.2, 4.5], [9.8, -21.8, 2.7, 2.6]]].map(b => [...b, [MED.x, MED.z, MED.r, MED.r * 1.3], [7.5, -14, 1.3, 1.3], [LAY.flag.x, LAY.flag.z, 1.3, 1.3]]);
 export function floors(x, z) {
   const st = LAY.stage, a = abs(x), s = x < 0 ? 'L' : 'R', o = [], W = wallTop(), foot = -5.5 - LAY.run, onStair = abs(a - LAY.stairX) < .8 && z > foot - .15 && z < -5.1, wide = z > -5.05 && z < -3.75;
   if (a > [2.7, 5.75, 11.1, 11.1][st] && a < (st > 2 ? 20 : 22.6) && z > -5.25 && z < -3.65) o.push([W, s, 'w' + s]);
@@ -75,7 +75,7 @@ export function floors(x, z) {
   }
   if (st > 2) { const c = hypot(a - LAY.wallOut, z - LAY.wallZ) < 2.95; if (c && !(wide && a > CH[0] && a < CH[1])) o.push([CORNERH, 'top', 'k' + s]); if (wide && a > 19.5 && a < CH[1] + .1) o.push([W + (CORNERH - W) * clamp((a - 19.6) / 2.1, 0, 1), 'top', `i${s}>j${s}`]); }
   const yz = st === 0 ? (a < 2.9 ? -6.1 : -6.4) : a < (st === 1 ? 6 : 11.7) ? -9.3 : a < 11.5 ? -7.4 : -6.4;
-  if (a < 22.3 && z > -19 && z < yz && !box(BLOCK[min(st, 2)], x, z) && !(st > 0 && LAY.barr && box([[LAY.barrX, -11.3, 3.2, 2.6]], x, z)) && !(st > 2 && box([[-9.2, -13.8, 1.3, 1.9]], x, z)) && !(onStair && stairY(z) > .55)) o.push([0, 'yard', 'yard']);
+  if (a < 22.3 && z > (a < 5 ? -20.4 : -19) && z < yz && !box(BLOCK[min(st, 2)], x, z) && !(st > 0 && LAY.barr && box([[LAY.barrX, -11.3, 3.2, 2.6]], x, z)) && !(st > 2 && box([[-9.2, -13.8, 1.3, 1.9]], x, z)) && !(onStair && stairY(z) > .55)) o.push([0, 'yard', 'yard']);
   return o;
 }
 
@@ -103,7 +103,7 @@ export function fit(p, list) {
 }
 /** 路點網：[名稱, x, y, z, 分區]，左右對稱的寫一次。 */
 export function navOf() {
-  const st = LAY.stage, W = wallTop(), N = { door: [0, 0, LAY.doorZ - 2.5, 'yard'], yard: [0, 0, -11, 'yard'], flag: [3.6, 0, -13.6, 'yard'], med: [13.85, 0, -12.6, 'yard'] }, E = [['door', 'yard'], ['yard', 'flag'], ['med', 'fR'], ['med', 'eR']], foot = -5.5 - LAY.run - .5;
+  const st = LAY.stage, W = wallTop(), N = { door: [0, 0, LAY.doorZ - 2.5, 'yard'], yard: [0, 0, -11, 'yard'], flag: [3.6, 0, -13.6, 'yard'], keep: [0, 0, -18.4, 'yard'], med: [13.85, 0, -12.6, 'yard'] }, E = [['door', 'yard'], ['yard', 'flag'], ['yard', 'keep'], ['med', 'fR'], ['med', 'eR']], foot = -5.5 - LAY.run - .5;
   const both = (P, L) => { for (const [k, s] of [['L', -1], ['R', 1]]) { for (const [n, a, y, z, r] of P) N[n + k] = [s * a, y, z, r === 'roof' || r === 'yard' ? r : r + k]; for (const [a, b] of L) E.push([N[a] ? a : a + k, N[b] ? b : b + k]); } };
   const R = [[0, 4.4, -4.4], [0, 8, -2.6], [0, 9.4, -1.8]][min(st, 2)]; N.roof = [...R, 'roof'];
   both([['d', 12.6, W, -4.6, 'w'], ['e', 12.6, 0, foot, 'yard'], ['f', 6, 0, -11, 'yard'], ['g', 15.5, W, -4.6, 'w'], ['h', 17.5, W, -4.6, 'w'], ['i', 19.3, W, -4.6, 'w']], [['d', 'e'], ['e', 'f'], ['f', 'yard'], ['f', 'door'], ['d', 'g'], ['g', 'h'], ['h', 'i']]);
