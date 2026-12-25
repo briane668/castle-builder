@@ -1,4 +1,5 @@
 // 城堡尺寸與站位。模型、遊戲規則都從這裡取數字。
+import { clamp } from './util.js';
 export const LAY = {
   gate: { tx: 6.9, tz: -3.6, r: 4.6, back: -8.6, roof: 9.4 }, wallZ: -4, wallIn: 11, wallOut: 23.5, cr: 3.7, back: -32,
   portZ: -.75, doorZ: -7.2, stairX: 12.6, hall: { x: 0, z: -25.5 }, flag: { x: 3.6, z: -15.5 }, ladderFoot: -.7, spawnZ: 66,
@@ -24,7 +25,7 @@ for (const [s, k] of [[-1, 'L'], [1, 'R']]) {
 [[-1.5, -11.6], [1.5, -11.6], [0, -12.8], [-3, -13], [3.2, -12.6], [0, -14.8]].forEach(([x, z], i) => add('Y' + (i + 1), 'sword', x, 0, z, 0, { yard: 1, need: i > 2 ? 'barracks' : null }));
 export const POSTS = posts;
 export const HERO = { x: 0, y: 0, z: 0 };
-const { abs, hypot, min, max, round } = Math, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const { abs, hypot, min, round } = Math;
 /** 機械：操作的人站的地方，r 是伸手範圍。隨階段搬家，還沒有的就不在裡面。 */
 export const MACH = {};
 /** 攻城器具槽位：石牆蓋好才有。at 是器具中心，only 限制能放哪種。 */
@@ -42,7 +43,6 @@ export function applyStage(n) {
   if (n > 1) Object.assign(MACH, { stone: { x: 0, y: 9.4, z: -6.9, r: 1.6 }, winch: { x: -G.tx, y: TOWERH, z: -6, r: 1.4 } });
   if (n > 2) for (const k in SLOTS) { const [x, y, z] = SLOTS[k].at; MACH[k] = { x, y, z: z - (k === 'EY' ? 2.6 : 2), r: 1.5 }; }
 }
-export const postY = p => p.side ? wallTop() : p.y;
 /** 站位屬於哪一片：top 城門和塔頂、wL／wR 城牆、kL／kR 瞭望台或角塔、yard 內院。 */
 export const groupOf = p => p.yard ? 'yard' : p.side ? 'w' + p.side : p.id[0] === 'T' ? 'k' + p.id[1] : 'top';
 

@@ -1,11 +1,10 @@
 // 人物骨架。繪製和命中共用這一副，純數學、不依賴 Three.js。
 // 局部座標：+z 是正面，+x 是人物的左手邊，單位公尺（之後乘 SCALE）。
 export const SCALE = 1.3;
-export const J = { pel: 0, neck: 1, head: 2, shL: 3, shR: 4, elL: 5, elR: 6, haL: 7, haR: 8, hiL: 9, hiR: 10, knL: 11, knR: 12, foL: 13, foR: 14 };
+// 關節編號：0 骨盆 1 頸 2 頭 3/4 肩 5/6 肘 7/8 手 9/10 髖 11/12 膝 13/14 腳，成對的先左後右
 export const PARTS = [ // 名稱、骨頭起訖、半徑
   ['head', 2, 2, .155], ['torso', 0, 1, .2], ['arm', 3, 5, .075], ['arm', 4, 6, .075], ['arm', 5, 7, .065], ['arm', 6, 8, .065],
   ['leg', 9, 11, .1], ['leg', 10, 12, .1], ['leg', 11, 13, .08], ['leg', 12, 14, .08]];
-export const PART_NAME = { head: '頭部', torso: '身體', arm: '手臂', leg: '腿部', shield: '盾牌' };
 const { sin, cos } = Math, mix = (a, b, t) => a + (b - a) * t, L = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
 
 function ik(a, b, l, px, py, pz) { // 兩段等長的關節，彎向 (px,py,pz)
@@ -74,7 +73,7 @@ export function pose(A) {
 }
 
 /** 兩線段最短距離，回傳 [距離平方, 第一段參數, 第二段參數]。 */
-export function segSeg(px, py, pz, qx, qy, qz, ax, ay, az, bx, by, bz) {
+function segSeg(px, py, pz, qx, qy, qz, ax, ay, az, bx, by, bz) {
   const ux = qx - px, uy = qy - py, uz = qz - pz, vx = bx - ax, vy = by - ay, vz = bz - az, wx = px - ax, wy = py - ay, wz = pz - az;
   const a = ux * ux + uy * uy + uz * uz, b = ux * vx + uy * vy + uz * vz, c = vx * vx + vy * vy + vz * vz, d = ux * wx + uy * wy + uz * wz, e = vx * wx + vy * wy + vz * wz, D = a * c - b * b;
   const cl = v => v < 0 ? 0 : v > 1 ? 1 : v;

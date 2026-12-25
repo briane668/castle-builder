@@ -1,8 +1,9 @@
 // 命中反應：倒下的人用關節物理，頭盔、盾牌、武器會脫手飛出去。純規則，不碰畫面。
-import { LAY, floors } from './layout.js';
+import { floors } from './layout.js';
+import { r2 } from './util.js';
 import { SCALE as K, shieldOf } from './pose.js';
-import { S, G, hooks, solid, hurtFoe } from './game.js';
-const { hypot, min, max, abs, random, sin, cos, sqrt } = Math, r2 = v => (random() - .5) * 2 * v;
+import { G, hooks, solid, hurtFoe } from './game.js';
+const { hypot, min, max, abs, random, sin, cos, sqrt } = Math;
 /** 戴什麼頭盔。畫面和規則都問這裡，兩邊才會一致。 */
 export const helmOf = A => { if (A.bare) return null; if (A.mine) return A.kind === 'sword' ? 'metal' : null; return A.kind === 'knight' ? 'great' : A.kind === 'shield' ? 'nasal' : A.kind === 'militia' && ((A.seed || .37) * 7919 * 6) % 1 > .6 ? 'kettle' : null; };
 /** 腳下的高度：城牆、塔頂或地面。 */

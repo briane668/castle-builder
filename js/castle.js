@@ -6,7 +6,7 @@ import { toRoad } from './village.js';
 import { LAY, TOWERH, CORNERH, WATCHH, MACH, SLOTS, wallTop, MED } from './layout.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z), smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-export const CUT = .72; // 剖面朝向預設鏡頭的角度
+const CUT = .72; // 剖面朝向預設鏡頭的角度
 
 /** 依材質收集三角形，最後合併，減少繪製次數。 */
 export class Batch {
@@ -227,7 +227,7 @@ export function buildCastle(mats, up, cut) {
 export function buildCrest(mats, s, scars) {
   const B = new Batch(), h = wallTop(), z = LAY.wallZ, x0 = s < 0 ? -LAY.wallOut : LAY.gateHalf, x1 = s < 0 ? -LAY.gateHalf : LAY.wallOut, l = x1 - x0, L = scars.filter(g => g.x * s > 0);
   const at = x => { let b = null; for (const g of L) { const t = Math.abs(x - g.x) / gapW(g); if (t < 1 && (!b || t < b.t)) b = { g, t }; } return b; }; // 離缺口中心多遠，0～1
-  const debris = (k, y0) => { for (const g of L) if (g.fix < .8) { const r = rand(g.x * 97 | 0); for (let i = 0; i < 5 + g.n * 3; i++) { const q = i % 3 ? [g.x + (r() - .5) * 2.6, 0, z + 1.5 + r() * 1.3] : [g.x + (r() - .5) * 2, h, z - .2 + r() * .5], w = .13 + r() * .17; if (k === 'pale') B.box(i % 2 ? 'pale' : 'log', q[0], q[1] + .03, q[2], w * .7, .1, .5 + r() * .7, r() * 6); else B.geo('rubble', new T.DodecahedronGeometry(w, 0), new T.Matrix4().makeRotationY(r() * 6).setPosition(q[0], q[1] + w * .6, q[2])); } } };
+  const debris = k => { for (const g of L) if (g.fix < .8) { const r = rand(g.x * 97 | 0); for (let i = 0; i < 5 + g.n * 3; i++) { const q = i % 3 ? [g.x + (r() - .5) * 2.6, 0, z + 1.5 + r() * 1.3] : [g.x + (r() - .5) * 2, h, z - .2 + r() * .5], w = .13 + r() * .17; if (k === 'pale') B.box(i % 2 ? 'pale' : 'log', q[0], q[1] + .03, q[2], w * .7, .1, .5 + r() * .7, r() * 6); else B.geo('rubble', new T.DodecahedronGeometry(w, 0), new T.Matrix4().makeRotationY(r() * 6).setPosition(q[0], q[1] + w * .6, q[2])); } } };
   if (LAY.stage > 2) {
     const zc = z + .95, n = Math.round(l / .36), w = l / n; let a = null; const span = (p, q) => wall(B, 'stone', 'stone', p, zc, q, zc, .5, h - .05, flat(h + 1.1, 'flag'), 4);
     for (let i = 0; i <= n; i++) { const x = x0 + (i + .5) * w, b = i < n && at(x); if (i < n && !b) { a ??= x0 + i * w; continue; } if (a !== null) { span(a, x0 + i * w); a = null; } if (!b) continue;
@@ -322,7 +322,7 @@ export function buildScaffold(mats, top) {
 
 /** 戰鬥時走得到的樓梯、機械和器具槽位。位置讀 LAY 和 MACH，要和 layout.js 的 floors() 一致。 */
 function buildWalk(B, up) {
-  const st = up.stage, M = MACH, W = wallTop(), H = LAY.gate.roof, G = LAY.gate;
+  const st = up.stage, M = MACH, W = wallTop(), H = LAY.gate.roof;
   if (st === 0) for (const s of [-1, 1]) for (let i = 0; i < 4; i++) B.box('wood', s * (3.75 - i * .33), W + (i + 1) * .24 - .12, -4.35, .36, .12, 1.4);
   if (st === 1) for (const s of [-1, 1]) {
     const n = 12; for (let i = 0; i < n; i++) B.box('wood', s * (10.6 - (i + .5) * 5.2 / n), W + (H - W) * (i + 1) / n - .14, -5.97, 5.2 / n + .06, .14, 1.4);
@@ -343,15 +343,15 @@ function buildWalk(B, up) {
   for (const id in SLOTS) if (M[id]) { const [x, y, z] = SLOTS[id].at; if (id === 'EY') B.box('rubble', x, 0, z, 3.6, .14, 4.6); const e = (up.eng || {})[id]; if (!e) { for (const s of [-1, 1]) { B.box('wood', x + s * .7, y + .02, z, .2, .16, 2.4); B.box('wood', x, y + .02, z + s * 1.1, 1.6, .14, .2); } } } // 空槽位先放木座
 }
 /** 弩砲會轉動的上半部，朝 +z。string 和 bolt 依上弦程度移動。 */
-export function buildBallista(mats) {
+function buildBallista(mats) {
   const part = f => { const B = new Batch(); f(B); return B.build(mats); }, g = part(B => { B.box('wood', 0, -.12, .1, .34, .24, 2.9); B.box('dark', 0, -.3, 1.2, 1.1, .6, .26); for (const s of [-1, 1]) { B.cyl('straw', s * .42, -.36, 1.2, .13, .13, .72, 8); B.beam('dark', V(s * .42, 0, 1.2), V(s * 1.5, 0, .75), .075); B.box('iron', s * .42, .34, 1.2, .3, .06, .3); } B.beam('iron', V(-.45, -.02, -1.2), V(.45, -.02, -1.2), .05, 6); });
   g.string = [-1, 1].map(() => { const m = new T.Mesh(new T.CylinderGeometry(.025, .025, 1, 5), mats.straw); g.add(m); return m; }); g.bolt = part(B => { B.beam('log', V(0, .2, -.2), V(0, .2, 1.9), .05, 6); B.geo('iron', new T.ConeGeometry(.12, .4, 6).rotateX(Math.PI / 2).translate(0, .2, 2.05)); }); g.add(g.bolt); return g;
 }
-export function aimBallista(g, b) {
+function aimBallista(g, b) {
   g.rotation.set(-b.pitch, b.yaw, 0, 'YXZ'); const z = .75 - b.load * 1.6; g.string.forEach((m, i) => { const p = V((i ? 1 : -1) * 1.5, .04, .75), q = V(0, .14, z), d = q.clone().sub(p); m.position.copy(p).add(q).multiplyScalar(.5); m.scale.y = d.length(); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); }); g.bolt.visible = b.load > .35; g.bolt.position.z = z + .2;
 }
 /** 投石車：木架固定，拋臂繞橫軸甩動。整台朝 +z。 */
-export function buildCatapult(mats) {
+function buildCatapult(mats) {
   const part = f => { const B = new Batch(); f(B); return B.build(mats); }, g = part(B => { for (const s of [-1, 1]) { B.box('dark', s * .75, .1, 0, .26, .34, 3.6); B.beam('log', V(s * .75, .4, -1), V(s * .75, 2.35, .25), .11); B.beam('log', V(s * .75, .4, 1.4), V(s * .75, 2.35, .25), .11); for (const z of [-1.3, 1.3]) B.geo('wood', new T.CylinderGeometry(.42, .42, .16, 14).rotateZ(Math.PI / 2).translate(s * .98, .42, z)); } for (const z of [-1.6, 1.6]) B.box('dark', 0, .1, z, 1.7, .3, .24); B.beam('dark', V(-.95, 2.3, .25), V(.95, 2.3, .25), .16, 9); B.beam('straw', V(-.6, .5, .3), V(.6, .5, .3), .22, 10); });
   g.arm = part(B => { B.beam('log', V(0, -1, 0), V(0, 3.1, 0), .12, 8); B.cyl('dark', 0, 3.1, .12, .3, .42, .22, 10); B.box('rubble', 0, -1.7, 0, 1.1, 1, .9); for (const s of [-1, 1]) B.box('dark', s * .58, -1.75, 0, .08, 1.1, 1); }); g.arm.position.set(0, 2.3, .25); g.add(g.arm); g.rock = new T.Mesh(new T.DodecahedronGeometry(.44, 0), mats.rubble); g.rock.position.set(0, 3.45, .12); g.rock.castShadow = true; g.arm.add(g.rock); return g;
 }

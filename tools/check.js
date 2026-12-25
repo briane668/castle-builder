@@ -12,7 +12,7 @@ async function rules(X, L, Q, K, B) {
   for (const st of [0, 1, 2, 3]) { // 走遍每個路點，亂跑不掉出去，站位和機械都在地面上
     put(st, { home: 1 }); K.nav(); const lost = []; for (const k in K.N) { const b = B.mk(), n = K.N[k]; let t = 0, got = 0; while (t < 40 && !got) { got = B.walk(b, n[0], n[1], n[2]) || (Math.hypot(G.hero.x - n[0], G.hero.z - n[2]) < .6 && Math.abs(G.hero.y - n[1]) < 1); X.step(dt); t += dt; } if (!got) lost.push(k); }
     let out = 0; for (let i = 0; i < 5000; i++) { if (i % 20 === 0) { const a = Math.random() * 6.3; I.x = Math.cos(a); I.z = Math.sin(a); } X.step(dt); if (!on(G.hero.x, G.hero.y, G.hero.z, 1)) out++; } rel();
-    for (const k in MACH) if (!on(MACH[k].x, MACH[k].y, MACH[k].z, .3)) lost.push('機械' + k); for (const p of L.POSTS) if (X.postOpen(p) && !(p.id[0] === 'T' && st < 3) && !on(p.x, L.postY(p), p.z, .3)) lost.push('站位' + p.id);
+    for (const k in MACH) if (!on(MACH[k].x, MACH[k].y, MACH[k].z, .3)) lost.push('機械' + k); for (const p of L.POSTS) if (X.postOpen(p) && !(p.id[0] === 'T' && st < 3) && !on(p.x, p.side ? L.wallTop() : p.y, p.z, .3)) lost.push('站位' + p.id);
     ok(`${NAME[st]}：到處走得到，不會掉出去`, !lost.length && !out, lost.join(' ') + (out || ''));
     const W = L.wallTop(), LD = [{ t: 0, team: 'ladder', side: 'R', wx: 16.5 }]; put(st, { x: 16.5, y: W, z: -4.6 }, LD); run(80, () => { press(Q.can().k === 'push'); return G.hero.ladders; }); const push = G.hero.ladders; rel();
     put(st, { x: 16.5, y: W, z: -4.6 }, LD); run(90, () => { G.hero.hp = 100; press(Q.can().k === 'sword' && !I.act); return G.hero.kicks > 1; }); rel(); ok(`${NAME[st]}：推倒雲梯，把上牆的人踢下去`, push && G.hero.kicks > 1, `${push} ${G.hero.kicks}`);

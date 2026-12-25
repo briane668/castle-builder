@@ -8,7 +8,7 @@ const V = (x, y, z) => new T.Vector3(x, y, z), { sin, cos, PI, hypot, atan2, max
 /** 每項設施的中心，鏡頭和點選都用這裡。[x, y, z, 鏡頭距離] */
 export const SITE = { smithy: [36, 1, -5, 40], market: [59, 1, -4, 46], homes: [42, 1, -23, 60], farm: [64, 0, -27, 70], mill: [47, 4, -50, 50], lumber: [34, 1, -48, 46], quarry: [61, 2, -55, 52] };
 /** 村路：從城門口繞到村子最裡面。 */
-export const ROAD = [[0, 9], [20, 9.5], [32, 5], [43, -4], [50, -14], [50.5, -30], [51, -44]];
+const ROAD = [[0, 9], [20, 9.5], [32, 5], [43, -4], [50, -14], [50.5, -30], [51, -44]];
 /** 地面整平和鋪路時用：回傳到村路的距離。 */
 export function toRoad(x, z) { let b = 1e9; for (let i = 1; i < ROAD.length; i++) { const [a, c] = ROAD[i - 1], [e, f] = ROAD[i], dx = e - a, dz = f - c, t = max(0, min(1, ((x - a) * dx + (z - c) * dz) / (dx * dx + dz * dz))); b = min(b, hypot(x - a - dx * t, z - c - dz * t)); } return b; }
 
@@ -72,8 +72,8 @@ export function makeVillage(scene, mats) {
     rebuild(up) { const k = LV.map(q => up[q]).join(); if (k === key) return; key = k; if (g) { scene.remove(g); g.traverse(m => m.geometry && m.geometry !== ear && m.geometry.dispose()); } now = buildVillage(mats, up); g = now.B.build(mats); sails = null;
       if (now.sails) { sails = now.sails.build(mats); const [x, y, z, a] = now.sails.at; sails.position.set(x, y, z); sails.rotation.set(0, a, 0, 'YXZ'); g.add(sails); }
       if (now.wheat.length) { const I = new T.InstancedMesh(ear, mats.wheat, now.wheat.length), c = new T.Color(); now.wheat.forEach(([x, y, z, r, s], i) => { I.setMatrixAt(i, M.compose(V(x, y, z), Q.setFromAxisAngle(V(0, 1, 0), r), V(s, s, s))); I.setColorAt(i, c.setHSL(.115 + r * .003, .62, .5 + s * .1)); }); I.receiveShadow = true; I.frustumCulled = false; g.add(I); }
-      scene.add(g); folk.length = 0; now.men.forEach((m, i) => folk.push({ ...m, y: 0, x0: m.x, z0: m.z, mine: 1, folk: 1, kind: 'archer', seed: (i * .618 + .13) % 1, t: i * 1.7, phase: 0, unarmed: m.axe ? 0 : 1, mv: 0 }));
-      const L = LV.filter(q => up[q] && q !== 'homes'), T2 = { smithy: 2, market: 4, farm: 5, mill: 6, lumber: 6, quarry: 6 }; L.forEach((q, i) => { const s = SITE[q], w = [[0, -11], [0, 9], ...ROAD.slice(1, T2[q] + 1), [s[0] + (q === 'quarry' ? -3 : q === 'mill' ? 3 : q === 'farm' ? -8.2 : 0), s[2] + (q === 'mill' ? 5 : q === 'lumber' ? 6 : q === 'quarry' ? 6 : q === 'smithy' ? 5 : 0)]]; let n = 0; const D = [0]; for (let j = 1; j < w.length; j++) D.push(n += hypot(w[j][0] - w[j - 1][0], w[j][1] - w[j - 1][1])); folk.push({ haul: q, way: w, D, len: n, at: (i * .37 % 1) * n * 2, side: (i % 3 - 1) * .5, x: 0, y: 0, z: 0, yaw: 0, act: 'carry', mine: 1, folk: 1, kind: 'archer', seed: (i * .41 + .27) % 1, t: i, phase: 0, unarmed: 1, mv: 1 }); });
+      scene.add(g); folk.length = 0; now.men.forEach((m, i) => folk.push({ ...m, y: 0, x0: m.x, mine: 1, folk: 1, kind: 'archer', seed: (i * .618 + .13) % 1, t: i * 1.7, phase: 0, unarmed: m.axe ? 0 : 1, mv: 0 }));
+      const L = LV.filter(q => up[q] && q !== 'homes'), T2 = { smithy: 2, market: 4, farm: 5, mill: 6, lumber: 6, quarry: 6 }; L.forEach((q, i) => { const s = SITE[q], w = [[0, -11], [0, 9], ...ROAD.slice(1, T2[q] + 1), [s[0] + (q === 'quarry' ? -3 : q === 'mill' ? 3 : q === 'farm' ? -8.2 : 0), s[2] + (q === 'mill' ? 5 : q === 'lumber' ? 6 : q === 'quarry' ? 6 : q === 'smithy' ? 5 : 0)]]; let n = 0; const D = [0]; for (let j = 1; j < w.length; j++) D.push(n += hypot(w[j][0] - w[j - 1][0], w[j][1] - w[j - 1][1])); folk.push({ way: w, D, len: n, at: (i * .37 % 1) * n * 2, side: (i % 3 - 1) * .5, x: 0, y: 0, z: 0, yaw: 0, act: 'carry', mine: 1, folk: 1, kind: 'archer', seed: (i * .41 + .27) % 1, t: i, phase: 0, unarmed: 1, mv: 1 }); });
     },
     get folk() { return folk; }, get g() { return g; },
     draw(dt, crowd, day) {

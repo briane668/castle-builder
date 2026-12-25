@@ -1,9 +1,9 @@
 // 守軍自己找事做：城裡每件待辦是一張工作單，每隔一下分派給最適合的人。純規則，不用 LLM，也不碰畫面。
 import { LAY, MACH, WATCHH, floors, navOf, wallTop } from './layout.js';
 import * as X from './game.js';
+import { turn } from './util.js';
 import { rescues, rescue, letGo } from './medic.js';
-const { G, S, hooks } = X, { hypot, atan2, PI, min, max, abs, sin, cos, random } = Math;
-const turn = (a, b, k) => { let d = (b - a) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return a + max(-k, min(k, d)); };
+const { G, S, hooks } = X, { hypot, atan2, min, max, abs, sin, cos, random } = Math;
 
 // ---- 路線：路點連成網，守軍和測試機器人共用。換階段就重建 ----
 export const N = {}; let LINK = {}, memo = {}, built = -1;
@@ -91,7 +91,7 @@ export function work(m, dt) {
   if (j.k !== 'fight') m.yaw = turn(m.yaw, 0, dt * 9);
   if (j.k === 'push') { if (j.l.up < 1) return true; m.act = 'push'; j.l.push += dt * .3 * X.heft(j.l); if (j.l.push >= 1 && !j.l.gone) { j.l.gone = 1; j.l.pusher = m; hooks.sfx('wood'); hooks.say(m, '推倒雲梯！', 'hot'); G.crewDid.push = (G.crewDid.push || 0) + 1; done(m); } }
   else if (j.k === 'stone') { m.act = 'push'; m.wait += dt; const n = G.foes.filter(inGate).length; if (!(G.murderCd > 0) && (n > 2 || ramIn() || (n > 1 && m.wait > 1.5))) { X.dropStones(); G.murderCd = 10; G.crewDid.stone = (G.crewDid.stone || 0) + 1; done(m); } }
-  else if (j.k === 'door') { const q = min(dt * 12, G.wood, X.maxDoor() - G.doorHp); G.doorHp += q; G.wood -= q; m.act = 'melee'; m.shieldOff = 1; if (!m.swing) { m.swing = .01; hooks.sfx('build'); } G.crewDid.door = (G.crewDid.door || 0) + q; }
+  else if (j.k === 'door') { const q = min(dt * 12, G.wood, X.maxDoor() - G.doorHp); G.doorHp += q; G.wood -= q; m.act = 'melee'; if (!m.swing) { m.swing = .01; hooks.sfx('build'); } G.crewDid.door = (G.crewDid.door || 0) + q; }
   else if (j.k === 'winch') { m.act = 'push'; m.wait += dt; if (m.wait > .7) { if (!G.portWant) X.togglePort(); G.winchT = G.t; G.crewDid.winch = 1; done(m); } }
   else if (j.e) { m.act = 'push'; operate(j.e, m, dt, 1); }
   return true;

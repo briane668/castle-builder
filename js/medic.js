@@ -5,7 +5,8 @@ import { S, G, hooks } from './game.js';
 import { floorY } from './react.js';
 import { pose } from './pose.js';
 const { hypot, atan2, min, max, abs, sin, cos, random, PI } = Math;
-export const BLEED = 55, TEND = 4.5, REST = 1; // 能撐幾秒、包紮幾秒、休養幾波
+export const BLEED = 55; // 能撐幾秒
+const TEND = 4.5, REST = 1; // 包紮幾秒、休養幾波
 const near = (o, y, r) => { let b = null, d = r; for (const f of G.foes) if (!f.dead && f.zone !== 'field' && f.zone !== 'climb' && abs(f.y - y) < 1.8) { const q = hypot(f.x - o.x, f.z - o.z); if (q < d) { d = q; b = f; } } return b; };
 /** 被打倒時決定還有沒有救。 */
 export const survive = head => random() < (head ? .3 : .65);
