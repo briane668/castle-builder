@@ -2,7 +2,9 @@
 import { LAY, MACH, WATCHH, floors, navOf, wallTop } from './layout.js';
 import * as X from './game.js';
 import { turn } from './util.js';
-import { rescues, rescue, letGo } from './medic.js';
+import { rescues, rescue, reach, letGo } from './medic.js';
+import { stoneK } from './estate.js';
+import { pose } from './pose.js';
 const { G, S, hooks } = X, { hypot, atan2, min, max, abs, sin, cos, random } = Math;
 
 // ---- 路線：路點連成網，守軍和測試機器人共用。換階段就重建 ----
@@ -76,6 +78,24 @@ function seek() {
   for (const m of S.men) { if (m.kind === 'sword' || m.job || m.away || X.perch(m) || !(m.zone === 'yard' ? m.idle > 2 : m.blind > 2)) continue; m.idle = m.blind = 0;
     free ||= X.openPosts(false).filter(p => LAY.stage > 2 || p.y !== WATCHH); let b = null, d = 60; for (const p of free) { if (S.men.some(o => o.spot && hypot(o.spot.x - p.x, o.spot.z - p.z) < .8)) continue; const q = far(m, p); if (q < d) { d = q; b = p; } } if (b) shift(m, b, '我換個位置射！'); }
 }
+/** 民居的村民：不打仗，專門把傷兵抬回帳篷，讓守軍留在崗位上。 */
+function aides(dt) {
+  if (G.day) return;
+  for (const m of G.aides) {
+    m.t += dt; m.knee = max(0, (m.knee || 0) - dt * 2); m.rest = max(0, (m.rest || 0) - dt);
+    const drop = () => { const p = m.job.p; letGo(m); if (p.wound && p.wound.aide === m) p.wound.aide = null; m.job = null; m.way = null; m.act = 'idle'; };
+    if (!m.job && !m.rest) {
+      let b = null, d = 1e9;
+      for (const p of G.bodies) { if (!p.wound || p.wound.aide || p.wound.by || S.men.some(o => o.job && o.job.p === p)) continue; const at = reach(p), q = at ? far(m, at) : 1e9; if (q < d) { d = q; b = p; } }
+      if (b) { b.wound.aide = m; m.job = { p: b }; m.way = null; m.wait = 0; }
+    }
+    if (m.job) {
+      const at = reach(m.job.p);
+      if (!at) drop(); else { Object.assign(m.job, { x: at.x, y: at.y, z: at.z }); if (m.med !== m.job.p) m.act = 'idle'; const r = rescue(m, m.job, dt, travel, stride, turn); if (r) { drop(); if (r !== true) m.rest = 3; } }
+    } else if (travel(m, m.home, dt)) m.yaw = turn(m.yaw, 0, dt * 3);
+    pose(m);
+  }
+}
 /** 每一格時間先呼叫一次，分派工作。 */
 export function plan(dt) { if (G.day) return; G.planT = (G.planT || 0) - dt; if (G.planT < 0) { G.planT = .35; dispatch(); seek(); } }
 /** 讓 m 做事。回傳 false 代表沒有工作而且人在崗位上，照原本的守軍規則行動。 */
@@ -108,19 +128,21 @@ function ballista(b, o, dt, k) { // 一箭穿過好幾個人，所以找排成�
   if (b.load >= 1 && abs(b.yaw - a.yaw) < .02) { b.load = 0; X.shoot(b, a, V, 95, { by: o, big: 1, pierce: 1, hits: new Set() }); hooks.sfx('ballista'); count(o, 'bal'); }
 }
 const floor = (f, b) => { f.kd = 1.7 + random() * .8; f.yaw = atan2(b.x - f.x, b.z - f.z); f.fallDir = -1; f.stag = 0; }; // 震倒，往外摔
-const BR = 3.1; // 落石波及的半徑
+const BR0 = 3.1; // 落石波及的半徑，石料坊的大石更廣
 function catapult(b, o, dt, k) { // 找人最多的一團，算好他們走到哪裡
+  const BR = BR0 * (.5 + stoneK() / 2);
   b.load = min(1, b.load + dt / (6.5 * k)); b.pick = (b.pick || 0) - dt; const ok = f => alive(f) && f.z > 13 && f.z < 58;
   if (!b.f || !ok(b.f) || b.pick < 0) { b.pick = .8; let s0 = 0; b.f = null; for (const f of G.foes) if (ok(f)) { let s = f.team && f.team.kind === 'ram' ? 3 : 0; for (const q of G.foes) if (ok(q) && hypot(q.x - f.x, q.z - f.z) < BR) s += q.armor ? 1.6 : 1; if (s > s0) { s0 = s; b.f = f; } } }
   if (!b.f) return; const T = 2.6, x = b.f.x + b.f.vx * T, z = b.f.z + b.f.vz * T, yaw = atan2(x - b.x, z - b.z); b.yaw = turn(b.yaw, yaw, dt * 1.1);
-  if (b.load >= 1 && abs(b.yaw - yaw) < .04) { b.load = 0; b.swing = 1; const y0 = b.y + 4, ox = b.x + sin(yaw), oz = b.z + cos(yaw), e = () => (random() + random() - 1) * (o === G.hero ? .5 : 1.1); G.boulders.push({ x: ox, y: y0, z: oz, vx: (x + e() - ox) / T, vz: (z + e() - oz) / T, vy: (X.GRAV * T * T / 2 - y0) / T, by: o, r: .52 }); hooks.sfx('catapult'); count(o, 'cat'); }
+  if (b.load >= 1 && abs(b.yaw - yaw) < .04) { b.load = 0; b.swing = 1; const y0 = b.y + 4, ox = b.x + sin(yaw), oz = b.z + cos(yaw), e = () => (random() + random() - 1) * (o === G.hero ? .5 : 1.1); G.boulders.push({ x: ox, y: y0, z: oz, vx: (x + e() - ox) / T, vz: (z + e() - oz) / T, vy: (X.GRAV * T * T / 2 - y0) / T, by: o, r: .52 * stoneK() }); hooks.sfx('catapult'); count(o, 'cat'); }
 }
 function boulders(dt) {
+  const K = stoneK(), BR = BR0 * (.5 + K / 2);
   for (const e of G.eng) e.swing = max(0, e.swing - dt * 1.1);
   G.boulders = G.boulders.filter(b => {
     if (b.done) { b.done += dt; b.x += b.vx * dt; b.z += b.vz * dt; b.vx *= 1 - dt * 3; b.vz *= 1 - dt * 3; return b.done < 9; } b.vy -= X.GRAV * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.y > .5) return true;
     b.y = b.r * .8; b.done = .01; b.vx *= .12; b.vz *= .12; let n = 0; hooks.fx('dust', b.x, .2, b.z); hooks.fx('chips', b.x, .4, b.z); hooks.sfx('crash'); G.shakeHit = max(G.shakeHit || 0, .16);
-    for (const f of G.foes) if (alive(f)) { const d = hypot(f.x - b.x, f.z - b.z); if (d > BR || f.y > 3) continue; X.hurtFoe(f, (d < 1.3 ? 150 : 82) * (f.armor && d > 1.3 ? .8 : 1), b.by); if (f.dead) { n++; f.falling = 1; f.imp = null; f.vy = 3.5 + random() * 3; f.vx = (f.x - b.x) / (d || 1) * 3.5; f.vz = (f.z - b.z) / (d || 1) * 3.5 + 1.2; } else if (!f.team) floor(f, b); else f.stag = .8; }
+    for (const f of G.foes) if (alive(f)) { const d = hypot(f.x - b.x, f.z - b.z); if (d > BR || f.y > 3) continue; X.hurtFoe(f, (d < 1.3 ? 150 : 82) * K * (f.armor && d > 1.3 ? .8 : 1), b.by); if (f.dead) { n++; f.falling = 1; f.imp = null; f.vy = 3.5 + random() * 3; f.vx = (f.x - b.x) / (d || 1) * 3.5; f.vz = (f.z - b.z) / (d || 1) * 3.5 + 1.2; } else if (!f.team) floor(f, b); else f.stag = .8; }
     for (const f of G.foes) if (alive(f) && !f.team && !f.kd && f.y < 3 && f.zone !== 'climb' && hypot(f.x - b.x, f.z - b.z) < BR + 1.6) floor(f, b); for (const t of G.teams) if (t.kind === 'ram' && hypot(t.x - b.x, t.z - b.z) < BR + 1) t.hp -= 130;
     if (n > 1) {
       G.shakeHit = max(G.shakeHit || 0, .38);
@@ -133,4 +155,4 @@ function boulders(dt) {
     if (n > 2) hooks.say(b, `砸倒 ${n} 人`, 'hot'); return true;
   });
 }
-export function crewStart(on = true) { G.winchT = -99; G.plan = dt => { boulders(dt); if (on) plan(dt); }; G.crew = on ? work : null; }
+export function crewStart(on = true) { G.winchT = -99; G.plan = dt => { boulders(dt); if (on) { aides(dt); plan(dt); } }; G.crew = on ? work : null; }

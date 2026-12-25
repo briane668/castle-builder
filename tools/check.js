@@ -1,10 +1,14 @@
-// 自動檢查：node tools/check.js（約一分鐘）。rules 規則、games 整局、idle 城主不動的整局、web 網頁四部分同時跑，也可以只跑一部分：node tools/check.js web
+// 自動檢查：node tools/check.js。rules 規則、games 整局、idle 城主不動的整局、web 網頁，最多四個程序同時跑，也可以只跑一部分：node tools/check.js web
 const http = require('http'), fs = require('fs'), path = require('path'), root = path.join(__dirname, '..'), part = process.argv[2];
-if (!part) { let bad = 0, left = 4; for (const p of ['rules', 'games', 'idle', 'web']) require('child_process').execFile(process.execPath, [__filename, p], { timeout: 170000 }, (e, out, err) => { console.log(`-- ${p}\n${out}${err}`.trim()); if (e) { bad = 1; console.log('FAIL', p); } if (!--left) process.exit(bad); }); return; }
-let bad = 0; const ok = (n, v, note = '') => { console.log(v ? 'PASS' : 'FAIL', n, note); if (!v) bad = 1; }, NAME = ['木寨', '石門', '雙塔', '城堡'];
-const parts = { rules, games, idle: (...a) => games(...a, true), web }; (async () => { const X = await import('../js/game.js'), L = await import('../js/layout.js'), Q = await import('../js/lord.js'), K = await import('../js/crew.js'); await parts[part](X, L, Q, K, require('./bot.js')(X, Q, K, L)); process.exit(bad); })().catch(e => { console.log('FAIL', e); process.exit(1); });
+const cp = require('child_process'), PARTS = ['rules', 'web', 'games', 'idle'], ARGS = process.argv.slice(3), NAME = ['木寨', '石門', '雙塔', '城堡'];
+/** 開一個子程序跑一段，回傳 [失敗, 輸出]。整局很慢，所以每幾局一個程序，同時最多四個。 */
+let busy = 0; const wait = []; const sub = (...a) => new Promise(done => { const go = () => { busy++; cp.execFile(process.execPath, [__filename, ...a], { timeout: 170000, maxBuffer: 1 << 24 }, (e, out, err) => { busy--; if (wait.length) wait.shift()(); done([e, out + err + (e && e.killed ? '\n超過時間上限' : '')]); }); }; busy < 4 ? go() : wait.push(go); });
+if (!part) { Promise.all(PARTS.map(async p => { const [e, out] = p === 'rules' || p === 'web' ? await sub(p) : await games(p === 'idle'); console.log(`-- ${p}\n${out}`.trim()); if (e) console.log('FAIL', p); return e; })).then(E => process.exit(E.some(Boolean) ? 1 : 0)); return; }
+if (part === 'games' || part === 'idle') { games(part === 'idle').then(([e, out]) => { console.log(out.trim()); process.exit(e ? 1 : 0); }); return; }
+let bad = 0; const ok = (n, v, note = '') => { console.log(v ? 'PASS' : 'FAIL', n, note); if (!v) bad = 1; };
+const parts = { rules, web, play }; (async () => { const X = await import('../js/game.js'), L = await import('../js/layout.js'), Q = await import('../js/lord.js'), K = await import('../js/crew.js'), E = await import('../js/estate.js'); await parts[part](X, L, Q, K, require('./bot.js')(X, Q, K, L, E), E); process.exit(bad); })().catch(e => { console.log('FAIL', e); process.exit(1); });
 
-async function rules(X, L, Q, K, B) {
+async function rules(X, L, Q, K, B, E) {
   const db = {}; globalThis.localStorage = { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; }, removeItem: k => { delete db[k]; } };
   const { S, G } = X, { LAY, MACH } = L, I = Q.inp, { press, rel, dt } = B, foe = [{ t: 9999, kind: 'militia', x: 0 }], on = (x, y, z, d = .5) => L.floors(x, z).some(f => Math.abs(f[0] - y) < d);
   const put = (st, o, spawn = [], crew = false, men = [], pre) => { X.load(true); X.setStage(st); S.gold = 9999; Q.start(crew); S.men.length = 0; if (pre) pre(); for (const [k, p] of men) { const m = X.hire(k, p); if (!m) throw Error('雇不到 ' + p); } X.startWave(); G.spawn = [...spawn, ...foe]; X.step(dt); Object.assign(G.hero, { hp: 100, down: 0, zone: 'top' }, L.HERO, o); G.hero.gy = G.hero.y; };
@@ -92,11 +96,11 @@ async function rules(X, L, Q, K, B) {
      ok('基地：沒升到石門就買不到採石場', !X.buy('quarry') && !X.buy('market'));
     X.setStage(1); X.buy('mill'); X.buy('lumber');
     ok('石門開四格，原地升級不需新地', X.freePlot() < 0 && X.buy('lumber') && S.plots.filter(Boolean).length === 4);
-    ok('基地：麥田、民居、磨坊每波送錢', X.harvest().map(a => a[1]).join() === '39,28', X.harvest().join());
+    ok('基地：麥田、民居、磨坊每波送錢', X.harvest().map(a => a[1]).join() === '39,20', X.harvest().join());
     const w = X.price('stakes'), g = S.gold; X.buy('stakes'); ok('基地：伐木場讓強化便宜', w < X.UP.stakes.cost[0] && g - S.gold === w, w);
     const money = S.gold; ok('拆木材坊退回原價一半並移除折扣', X.demolish(3) && S.gold === money + 62 && X.price('watchL') === X.UP.watchL.cost[0]);
     X.buy('quarry'); const p = X.stagePrice(2), q = S.gold; X.ascend(); ok('基地：採石場讓升階便宜', p < X.STAGES[2].cost && q - S.gold === p, p);
-    let r = null; const d0 = X.hooks.dawn; X.hooks.dawn = x => r = x; X.buy('smithy'); X.startWave(); G.spawn.length = 0; G.waveKills = 20; const e = S.gold; run(4, () => G.day); X.hooks.dawn = d0; ok('基地：守住一波就收成，鐵匠鋪回收兵器', r && r.crop.length === 3 && r.crop[2][1] === 10 && S.gold - e === r.bonus + 77, r && r.crop.join(' ')); }
+    let r = null; const d0 = X.hooks.dawn; X.hooks.dawn = x => r = x; X.buy('smithy'); X.startWave(); G.spawn.length = 0; G.waveKills = 20; const e = S.gold; run(4, () => G.day); X.hooks.dawn = d0; ok('基地：守住一波就收成，鐵匠鋪不再給錢', r && r.crop.length === 2 && S.gold - e === r.bonus + 59, r && r.crop.join(' ')); }
   { X.load(true); X.setStage(3); S.wave = 8; X.startWave(); G.hero.hp = 1e9; let two = 0, wide = 0, near = 0, all = 0; run(45, () => { G.hero.hp = 100; const t = G.teams.filter(t => t.kind === 'ladder'); if (new Set(t.map(t => t.wx)).size < t.length) two++; const F = G.foes.filter(f => !f.dead && !f.team && f.zone === 'field' && f.z > 20 && f.z < 50); if (F.length > 12) { all++; const x = F.map(f => f.x); if (Math.max(...x) - Math.min(...x) > 26) wide++; if (F.filter(f => F.some(o => o !== f && Math.hypot(o.x - f.x, o.z - f.z) < .6)).length > F.length * .15) near++; } }); ok('敵人散開前進，不疊在一起；每架雲梯各有位置', all > 50 && wide > all * .8 && near < all * .1 && !two, [all, wide, near, two].join(' ')); }
   {
     X.load(true); const plan = S.campaign.join(), hp = X.maxDoor();
@@ -176,16 +180,40 @@ async function rules(X, L, Q, K, B) {
     old.stage = 3; db.castle2 = JSON.stringify(old); X.load();
     ok('舊存檔保留七座，拆除額外地塊後恢復上限', new Set(S.plots).size === 7 && X.demolish(6) && X.freePlot() === -1);
   }
+  { // 內院房屋的用途
+    const base = (st, ...L) => { X.load(true); X.setStage(st); S.gold = 9999; for (const k of L) X.buy(k); }, dawn = X.hooks.dawn; let rep; X.hooks.dawn = r => rep = r;
+    base(1, 'farm', 'mill'); const m = S.men[0], hp = m.max; ok('留糧不賣錢，守軍體力更高，可以反悔', E.choose('farm', 'store') && !X.harvest().length && Math.abs(m.hp / hp - 1.15) < 1e-6 && E.choose('farm', 'sell') && Math.abs(m.hp - hp) < 1e-6 && X.harvest()[0][1] === 39);
+    ok('沒蓋的房子和亂填的用途不能選', !E.choose('smithy', 'arrow') && !E.choose('farm', 'x'));
+    E.choose('farm', 'store'); X.load(); ok('讀檔保留用途', E.using('farm', 'store')); for (const bread of [true, false]) { base(1, 'farm', 'mill'); E.choose('farm', bread ? 'store' : 'sell'); Q.start(false); X.startWave(); G.spawn = []; const w = S.men[0], name = w.name; w.hp = 0; X.hurtMan(w, 1); w.wound = { t: 50, by: null, bed: -1, lay: 0, tend: 0, done: 1 }; run(4, () => G.day); ok(bread ? '有麵包：傷兵當晚歸隊' : '沒麵包：傷兵休養一波', G.day && S.men.some(m => m.name === name) === bread && S.hurt.length === (bread ? 0 : 1) && rep.back.includes(name) === bread); }
+    ok('戰鬥中不能改用途', (X.startWave(), !E.choose('farm', 'store')));
+    base(1, 'smithy'); const hurt = kind => { const m = { ...X.S.men[0], kind, hp: 100, seed: 9 }; X.hurtMan(m, 10); return 100 - m.hp; }; const p0 = E.pierce(); E.choose('smithy', 'shield'); ok('鐵匠鋪：破甲箭打重甲更痛，加固盾牌只保護步兵', p0 > .5 && E.pierce() === .32 && Math.abs(hurt('sword') - 8.5) < 1e-6 && hurt('archer') === 10);
+    base(1, 'lumber'); Q.start(false); X.startWave(); G.spawn = [...foe]; X.step(dt); ok('木材坊多備修門木料', G.wood === 240, G.wood);
+    base(1, 'quarry', 'quarry', 'murder'); X.startWave(); X.dropStones(); ok('石料坊的石塊更大', G.stones.every(s => s.r >= .28) && E.stoneK() === 1.4);
+    base(1, 'market', 'farm'); const n = S.men.length, g = S.gold; ok('傭兵付錢才來，一天只請一位', E.invite('merc') && S.gold === g - 40 && !E.invite('mason') && !X.canRemove(S.plots.indexOf('market'))); X.startWave(); G.spawn = []; const mc = S.men.filter(m => m.merc); mc[0].kills = 99; const more = S.men.length; X.hurtMan(mc[1], 9999); run(4, () => G.day); ok('傭兵只幫一波，不進名冊和帳篷', more === n + 2 && S.men.length === n && !S.memorial.length && !S.hurt.length && !S.guest);
+    E.invite('mason'); const at = S.plots.indexOf('farm'), g1 = S.gold; X.demolish(at); const g2 = S.gold; X.buy('farm', at); const g3 = S.gold; X.demolish(at); ok('工匠只有第一次拆房全額退款', g2 - g1 === 40 && S.gold - g3 === 20 && !E.invite('merc'));
+    base(3, 'market', 'farm'); S.paths = ['trade', 'trade', 'trade', 'trade']; E.invite('mason'); ok('有商路折扣時，拆建也賺不到錢', X.refund(S.plots.indexOf('farm')) <= X.UP.farm.cost[0] * .75);
+    X.hooks.dawn = dawn;
+    for (const st of [0, 3]) { base(st, 'homes'); S.men.length = 0; const w = X.hire('sword', 'SL1'); Q.start(true); X.startWave(); G.spawn = [...foe]; X.hurtMan(w, 9999); w.wound = { t: 55, by: null, bed: -1, lay: 0, tend: 0, done: 0 }; run(54, () => (G.hero.hp = 100, w.wound && w.wound.done)); ok(`${NAME[st]}：沒有守軍時，村民會把牆上的傷兵抬回帳篷`, w.wound && w.wound.done && G.aides.length === 1, w.wound && w.wound.t | 0); }
+  }
   // 其他
   { X.load(true); S.gold = 100; const no = X.ascend(); S.gold = 300; const yes = X.ascend(), c1 = S.men[0]; ok('金幣夠才能升階，守軍跟著上城門，有人投奔', !no && yes && S.stage === 1 && S.men.length === 4 && S.gold === 80 && c1.y === 8); }
   { put(0, { home: 1 }, [0, 1].map(i => ({ t: 0, kind: 'militia', x: i })), false, [['archer', 'C1']]); const st = new Set(), m = S.men[0]; run(30, () => { st.add(m.st); }); ok('弓箭手會自己瞄準射箭', m.shots > 0 && ['nock', 'turn', 'draw', 'hold'].every(s => st.has(s)), [...st].join('>')); }
   { put(1, { home: 1 }, [0, 1].map(i => ({ t: 0, kind: 'militia', x: i }))); let fl = 0; run(70, () => { G.hero.hp = 100; fl ||= G.foes.some(f => f.goal === 'flee'); G.spawn = []; }); ok('剩兩三個敵人會潰逃，不會拖住戰鬥', fl && G.day); }
 }
 
-async function games(X, L, Q, K, B, still) {
-  const { S, G } = X; X.hooks.say = X.hooks.bark = () => { }; const { LAY } = L; let air = 0, wet = 0; const watch = () => { for (const f of G.foes) if (!f.dead && f.zone === 'field' && f.z < 0 && Math.abs(f.x) > 2.6 && f.z < LAY.wallZ + .6) wet++; for (const m of S.men) if (!isFinite(m.x + m.y + m.z) || (m.away && !(m.y < .3 && Math.abs(m.x - L.MED.x) < 3.5 && Math.abs(m.z - L.MED.z) < 3.5) && ![0, -.9, .9].some(o => [0, -.9, .9].some(q => L.floors(m.x + o, m.z + q).some(f => Math.abs(f[0] - m.y) < .8))))) air++; };
-  const set = (n, a, b) => Array.from({ length: n }, () => B.campaign(a, b, watch)), A = still ? [] : set(4, true, true), Z = still ? set(8, false, true) : [], O = still ? set(12, false, false) : [], sum = R => R.reduce((s, r) => s + r.wave, 0) / R.length, show = R => R.map(r => `${r.win ? '贏' : '輸在' + (r.wave + 1)}/${NAME[r.stage]}/${r.time / 60 | 0}分`).join('  ');
-  if (process.env.V) for (const r of [...A, ...Z]) console.log(r.notes.join('\n')); if (!still) ok('城主參戰打得完十二波，蓋到完整城堡', A.filter(r => r.win && r.stage === 3).length >= 3, show(A)); ok('沒有卡死的局', ![...A, ...Z, ...O].some(r => r.stuck)); if (still) ok('城主不動守不完，但會分工的守軍 > 沒有分工', sum(Z) < 12 && sum(Z) > sum(O), `${sum(Z).toFixed(1)} / ${sum(O).toFixed(1)}`); ok('守軍走路不會浮空', !air, air); ok('敵人不會穿牆', !wet, wet);
+/** 子程序：跑 n 局，結果印成一行 JSON。mode：hero 城主參戰、crew 城主不動、alone 守軍也不分工。 */
+async function play(X, L, Q, K, B) {
+  const { S, G } = X, { LAY } = L, [mode, n] = ARGS; X.hooks.say = X.hooks.bark = () => { }; let air = 0, wet = 0;
+  const watch = () => { for (const f of G.foes) if (!f.dead && f.zone === 'field' && f.z < 0 && Math.abs(f.x) > 2.6 && f.z < LAY.wallZ + .6) wet++; for (const m of [...S.men, ...G.aides]) if (!isFinite(m.x + m.y + m.z) || ((m.away || m.folk) && !(m.y < .3 && Math.abs(m.x - L.MED.x) < 3.5 && Math.abs(m.z - L.MED.z) < 3.5) && ![0, -.9, .9].some(o => [0, -.9, .9].some(q => L.floors(m.x + o, m.z + q).some(f => Math.abs(f[0] - m.y) < .8))))) air++; };
+  const runs = Array.from({ length: +n }, () => B.campaign(mode === 'hero', mode !== 'alone', watch)); console.log(JSON.stringify({ runs, air, wet }));
+}
+async function games(still) {
+  let bad = 0; const log = [], say = (n, v, note = '') => { log.push(`${v ? 'PASS' : 'FAIL'} ${n} ${note}`); if (!v) bad = 1; }, fail = [], all = async (mode, n, k) => (await Promise.all(Array.from({ length: k }, () => sub('play', mode, String(n))))).flatMap(([e, out]) => { try { if (e) throw 0; const r = JSON.parse(out); air += r.air; wet += r.wet; return r.runs; } catch (_) { fail.push(out.trim() || '子程序中斷'); return []; } });
+  let air = 0, wet = 0; const [A, Z, O] = await Promise.all(still ? [[], all('crew', 4, 2), all('alone', 6, 2)] : [all('hero', 1, 4), [], []]), sum = R => R.reduce((s, r) => s + r.wave, 0) / R.length, show = R => R.map(r => `${r.win ? '贏' : '輸在' + (r.wave + 1)}/${NAME[r.stage]}/${r.time / 60 | 0}分`).join('  ');
+  if (process.env.V) for (const r of [...A, ...Z]) log.push(r.notes.join('\n'));
+  say('整局都有跑完', !fail.length, fail.join('\n')); if (!still) say('城主參戰打得完十二波，蓋到完整城堡', A.filter(r => r.win && r.stage === 3).length >= 3, show(A));
+  say('沒有卡死的局', ![...A, ...Z, ...O].some(r => r.stuck)); if (still) say('城主不動守不完，但會分工的守軍 > 沒有分工', sum(Z) < 12 && sum(Z) > sum(O), `${sum(Z).toFixed(1)} / ${sum(O).toFixed(1)}`);
+  say('守軍和村民走路不會浮空', !air, air); say('敵人不會穿牆', !wet, wet); return [bad, log.join('\n')];
 }
 
 async function web() {
@@ -207,6 +235,7 @@ async function web() {
   a = await at(n1.x, n1.y + 1.2, n1.z); await pg.mouse.click(...a); ok('點人看資料', await pg.isVisible('[data-fire]')); await pg.click('#pan .x');
   const seen = []; await ev('FORT.S.gold=2000;FORT.frame(.02)'); await pg.click('#all'); for (const k of ['stakes', 'watchR', 'hoard', 'door']) { await pg.hover(`[data-pv=${k}]`); await pg.waitForFunction(k => FORT.pv && FORT.pv.id === k, k); if (!await ev('FORT.pv.g && FORT.pv.g.children[0].geometry.attributes.position.count > 100')) seen.push(k); } await pg.mouse.move(40, 200); await pg.waitForFunction('!FORT.pv'); await pg.click('[data-buy=stakes]'); ok('游標移到項目看得到預覽，移開就收掉，按下才會買', !seen.length && await ev('FORT.S.up.stakes === 1 && !FORT.S.up.watchR && !FORT.pv'), seen.join()); await pg.click('#pan .x');
   await pg.click('#hom'); await pg.click('[data-plot="1"]'); await pg.hover('[data-pv=farm]'); await pg.waitForFunction('FORT.pv && FORT.pv.id === "farm"'); const gh = await ev('FORT.pv.g.children[0].geometry.attributes.position.count'); await pg.click('[data-buy=farm]'); await ev('FORT.frame(.02)'); ok('基地看得到預覽，買了就長出建築和村民', gh > 100 && await ev('FORT.S.plots[1] === "farm" && FORT.S.up.farm === 1 && FORT.vill.g.children.length > 3 && FORT.vill.folk.length > 2'), gh); await pg.click('#pan .x');
+  await pg.click('#hom'); await pg.click('[data-plot="1"]'); await pg.click('[data-use=store]'); ok('穀倉面板能改成留糧，院子開伙', await ev('FORT.S.use.farm') === 'store' && await pg.isDisabled('[data-use=store]')); await pg.click('[data-use=sell]'); await pg.click('#pan .x');
   for (let s = 1; s < 4; s++) { await ev('FORT.S.gold=2000;FORT.frame(.02)'); await pg.click('#blu'); await ev('FORT.frame(.02)'); const plan = await pg.isVisible('#plan'); await pg.click('#bb'); await ev('for (let i = 0; i < 40 && FORT.cine; i++) FORT.frame(.4);clearTimeout(0)'); ok(`看藍圖，升到${NAME[s]}`, plan && await ev('!FORT.cine && FORT.S.stage') === s); }
   await ev('FORT.S.gold=2000;FORT.view(FORT.to);FORT.frame(.02);document.querySelector(\'.pin[aria-label="東角塔器具槽位"]\').click()'); await pg.click('[data-eng=cat]'); ok('點槽位架投石車', await ev('FORT.S.eng.ER') === 'cat' && await ev('FORT.G.eng.length') === 1);
   await ev('FORT.S.scars.wall=[{x:16.5,n:2,fix:0}];FORT.S.scars.door=2;for(let i=0;i<80;i++)FORT.frame(.05)'); const mid = await ev('FORT.S.scars.wall[0].fix'); await ev('for(let i=0;i<500;i++)FORT.X.step(.05);FORT.frame(.02)'); ok('白天畫面會跑修補', mid > .1 && mid < 1 && await ev('FORT.S.scars.wall[0].fix') === 1, mid);

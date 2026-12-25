@@ -1,4 +1,5 @@
 // 城主：戰鬥時主角在城裡走動，一顆動作鍵依位置決定做什麼。不碰畫面，能在 Node 直接跑。
+import { woodMax } from './estate.js';
 import { LAY, MACH, floors, wallTop } from './layout.js';
 import { clamp, turn } from './util.js';
 import { pose } from './pose.js';
@@ -11,7 +12,6 @@ export const start = (crew = true) => { G.lord = step; crewStart(crew); };
 
 function floorAt(x, z, y) { let b = null; for (const f of floors(x, z)) if (abs(f[0] - y) < .62 && (!b || f[0] > b[0])) b = f; return b; }
 
-const WOOD = 170; // 每波能修回的耐久，不然修門可以無限拖下去
 export const inp = { x: 0, z: 0, act: false, hit: false }; // hit：這次按下還沒被用掉
 const alive = f => !f.dead, dist = (h, f) => hypot(f.x - h.x, (f.y - h.y) * .8, f.z - h.z);
 const near = (h, r) => { let b = null, d = r; for (const f of G.foes) if (alive(f) && !f.team && (abs(f.y - h.y) < 1.7)) { const q = dist(h, f); if (q < d) { d = q; b = f; } } return b; };
@@ -26,7 +26,7 @@ export function can(h = G.hero) {
   if (S.up.murder && at(h, MACH.stone) && !(G.murderCd > 0)) return { k: 'stone', t: '丟石頭' };
   for (const e of G.eng) if (at(h, MACH[e.id])) { const n = X.ENG[e.kind].n; return { k: 'eng', t: e.load < 1 ? n + '・上弦中' : '發射' + n, e }; }
   if (at(h, MACH.winch) && G.portHp > 0) return { k: 'winch', t: G.portWant ? '升起閘門' : '放下閘門' };
-  if (at(h, MACH.door) && G.doorHp > 0 && G.doorHp < X.maxDoor() && G.wood > 0) return { k: 'door', t: `修城門・木料 ${Math.ceil(G.wood / WOOD * 100)}%` };
+  if (at(h, MACH.door) && G.doorHp > 0 && G.doorHp < X.maxDoor() && G.wood > 0) return { k: 'door', t: `修城門・木料 ${Math.ceil(G.wood / woodMax() * 100)}%` };
   return h.zone === 'yard' || h.zone === 'stairs' ? { k: 'sword', t: '揮劍' } : { k: 'shoot', t: '射箭' };
 }
 
@@ -85,7 +85,7 @@ function follow(h, o) {
 }
 
 export function step(h, dt) {
-  if (!h.lord) { G.wood = WOOD; Object.assign(h, { lord: 1, mv: 0, phase: 0, swing: 0, zone: 'top', yaw: 0 }); }
+  if (!h.lord) { G.wood = woodMax(); Object.assign(h, { lord: 1, mv: 0, phase: 0, swing: 0, zone: 'top', yaw: 0 }); }
   h.t += dt; h.stag = max(0, (h.stag || 0) - dt); h.cool = max(0, h.cool - dt); h.reach = h.cool > 0 ? clamp(sin(h.cool / .42 * PI) * 1.2, 0, 1) : 0;
   if (h.down > 0) { h.down -= dt; h.fall = min(1, (h.fall || 0) + dt * 3); h.mv = 0; h.draw = 0; h.shoot = null; if (h.down <= 0) { h.fall = 0; h.hp = 70; } inp.hit = false; return void pose(h); }
   h.hp = min(100, h.hp + dt * 3); if (hypot(inp.x, inp.z) > .1 || inp.act || inp.hit) G.order = null; const od = G.order, au = od ? follow(h, od) : {}; if (au.done) G.order = null;

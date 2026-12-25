@@ -1,6 +1,7 @@
 // 把骨架畫成人。每種部件一個 InstancedMesh，百人同場也只有二十幾次繪製。
 import * as T from '../lib/three.module.min.js';
 import { SCALE, shieldOf, PARTS } from './pose.js';
+import { using } from './estate.js';
 
 const HIDE = [0x74844c, 0x687357, 0x889458, 0x52664a];
 const CAP = 420, C = h => new T.Color(h);
@@ -117,7 +118,7 @@ export class Crowd {
     const c = q.n * 3; q.c[c] = col.r; q.c[c + 1] = col.g; q.c[c + 2] = col.b; q.n++;
   }
   bit(x, y, z, r, col) { const s = r * .7; this.seg('bit', x, y, z, x + .01, y + s, z + .02, 1, 0, .3, col, s, s, s); }
-  arrow(x, y, z, dx, dy, dz, k = 1) { const l = 1.05 * k; this.seg('arrow', x - dx * l * .92, y - dy * l * .92, z - dz * l * .92, x, y, z, .3, 1, .2, WHITE, 1.3 * k, 1.3 * k, l * 1.1); } // (x,y,z) 是箭尖
+  arrow(x, y, z, dx, dy, dz, k = 1, col = WHITE) { const l = 1.05 * k; this.seg('arrow', x - dx * l * .92, y - dy * l * .92, z - dz * l * .92, x, y, z, .3, 1, .2, col, 1.3 * k, 1.3 * k, l * 1.1); } // (x,y,z) 是箭尖
   /** 掉在地上的頭盔、盾牌、武器。 */
   prop(p) {
     const A = p.src, L = A.look || (A.look = look(A)), S = SCALE, at = [p.x, p.y, p.z], up = [p.x + p.u[0], p.y + p.u[1], p.z + p.u[2]]; if (p.k === 'helm') { if (L.helm) this.seg(L.helm, ...at, ...up, ...p.r, L.hc, S, S, S); return; }
@@ -160,6 +161,10 @@ function look(A) {
   const tier = A.tier || 0, mail = C(0x8a8d91), plate = C(0xaeb3b8);
   if (A.folk) return { ...o, top: pick([0x7a6242, 0x5f6b46, 0x8c4a34, 0x8a7a58, 0x4f5f6e, 0xa08a5c], 2), sleeve: pick([0xc9bd9c, 0xb8a888, 0xd6ccb4], 3), leg: pick([0x5b4a36, 0x6a5a44, 0x4a4238], 4), helm: A.hat ? 'kettle' : r(6) > .55 ? 'hood' : null, hc: A.hat ? C(0xd8b868) : pick([0x6a5236, 0x54603c, 0x7a3f30], 8), arm: 'axe', robe: r(9) > .5 ? 1.05 : .7, beard: r(9) < .4 };
   if (A.hero) { const g = A.gear || 0; return { ...o, top: C(0x2f5a34), leg: C(0x5a4630), quiver: 1, beard: false, robe: .7, bow: 1.05 + g * .08, wood: C([0x8a5a2c, 0xb07a35, 0x5a2a1a, 0xe0b040][g]), cape: C([0x5a5038, 0x274a2c, 0x7a1f22, 0x7a1f22][g]), hc: C([0x5a5038, 0x2c5030, 0x6a1a1d, 0xd8b04a][g]), helm: g > 2 ? 'nasal' : 'hood', sleeve: g > 1 ? mail : C(0xb9ad8c) }; }
+  if (A.mine && !A.hero && (A.merc || using('smithy', 'shield') && A.kind === 'sword' && !A.iron)) { // 傭兵穿赭色皮衣；加固的盾牌釘滿鐵皮
+    const L = look({ ...A, merc: 0, iron: 1 }); if (A.merc) Object.assign(L, { top: C(0x8a4f1e), sleeve: C(0x5a4632), helm: 'kettle', hc: C(0x6d6a64), sh: C(0x8a4f1e) });
+    if (A.kind === 'sword' && using('smithy', 'shield')) L.sh = C(0xc3c8cc); return L;
+  }
   if (A.mine && !tier) return { ...o, top: C(A.kind === 'sword' ? 0x4c5f7a : 0x5a6a78), sleeve: pick([0xa89878, 0x8f7f60, 0xb8a888], 2), leg: pick([0x5b4a36, 0x6a5a44, 0x4a4238], 4), helm: A.kind === 'sword' ? 'kettle' : r(6) > .5 ? 'hood' : null, hc: A.kind === 'sword' ? C(0x7c7468) : C(0x5a4a34), sh: C(0x7a5a38), quiver: A.kind === 'archer', robe: .55 };
   if (A.mine && tier > 1) return { ...o, top: C(A.kind === 'sword' ? 0x1f3f86 : 0x2c5aa6), sleeve: A.kind === 'archer' ? mail : plate, leg: A.kind === 'archer' ? C(0x4a4238) : mail, helm: A.kind === 'sword' ? 'great' : A.kind === 'xbow' ? 'nasal' : 'kettle', hc: plate, quiver: A.kind === 'archer', bulk: A.kind === 'sword' ? 1.2 : 1.08, robe: .95, wood: C(0xb07a35) };
   if (A.mine) return { ...o, top: C(A.kind === 'sword' ? 0x274b8a : A.kind === 'xbow' ? 0x33598c : 0x3a68a8), sleeve: A.kind === 'sword' ? C(0x85888c) : pick([0xc9bd9c, 0xb8a888, 0xd6ccb4], 2), leg: pick([0x5b4a36, 0x6a5a44, 0x4a4238], 4), helm: A.kind === 'archer' ? (r(6) > .5 ? 'hood' : 'kettle') : A.kind === 'xbow' ? 'kettle' : 'nasal', hc: A.kind === 'archer' && r(6) > .5 ? C(0x46505c) : C(0xb4b7ba), quiver: A.kind === 'archer', bulk: A.kind === 'sword' ? 1.1 : 1, robe: A.kind === 'sword' ? .9 : .6 };

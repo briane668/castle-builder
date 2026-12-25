@@ -55,7 +55,7 @@ return {
   end() { letGo(); document.body.classList.remove('war'); for (const [k, e] of tags) { e.remove(); tags.delete(k); } for (const b of talk) b.e.remove(); talk.length = 0; $('#aim').style.display = 'none'; me.visible = goal.visible = false; for (const k in spots) spots[k].visible = false; },
   input() { if (!G.day && !open()) input(); else letGo(); },
   click, hover: (x, y) => under(x, y) ? 'pointer' : '',
-  hero(crowd) { const h = G.hero, sw = h.swing; if (!G.day) h.swing = h.drawSwing || 0; crowd.person(h); h.swing = sw; if (!G.day) { crowd.xray(h, BLUE); for (const m of S.men) if (m.away || m.zone === 'yard') crowd.xray(m, BLUE); for (const b of G.bodies) if (b.wound) crowd.xray(b, BLUE); } },
+  hero(crowd) { const h = G.hero, sw = h.swing; if (!G.day) h.swing = h.drawSwing || 0; crowd.person(h); h.swing = sw; if (!G.day) { crowd.xray(h, BLUE); for (const m of S.men) if (m.away || m.zone === 'yard') crowd.xray(m, BLUE); for (const b of G.bodies) if (b.wound) crowd.xray(b, BLUE); for (const m of G.aides) crowd.xray(m, BLUE); } },
   draw(dt) {
     if (G.day) return; const h = G.hero, c = can(), on = c.k === 'eng' ? c.e.id : c.k; me.visible = true; me.position.set(h.x, h.y + .07, h.z); me.scale.setScalar(max(1, to.d / 70)); const o = G.order, g = o && (o.k === 'go' ? o.p : o.k === 'foe' ? !o.f.dead && o.f : o.k === 'ladder' ? { x: o.l.x, y: wallTop(), z: -4.55 } : MACH[o.id]); goal.visible = !!g;
     if (g) { goal.position.set(g.x, g.y + .09, g.z); goal.scale.setScalar(1 + sin(G.t * 9) * .12); goal.material.color.set(o.k === 'go' ? 0xffffff : 0xff5a3c); }

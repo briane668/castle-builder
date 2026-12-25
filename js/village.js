@@ -51,10 +51,21 @@ function courtyard(B, up, smoke, man) {
       house(B,x,z-.6,3.8,3.2,2.4+level*.55,0,'wood','thatch');
       for (let j=0;j<level*2;j++) B.cyl('straw',x-1.5+j%2*.72,Math.floor(j/2)*.65,z+1.65,.42,.36,.68,8);
       man(x+1.35,z+1.8,-.7,'carry',{sack:1});
+      if (up.use.farm === 'store') { // 留糧：架起大鍋開伙。後排的地塊前面沒空地，改到旗座旁
+        const [u,v] = z < -25 ? [-3,-16] : [x,z+3.5];
+        B.box('glow',u,.05,v,.7,.14,.7); B.cyl('iron',u,.3,v,.62,.5,.6,12); B.cyl('straw',u,.86,v,.5,.5,.06,12);
+        smoke.push([u,1.2,v,.7]);
+        man(u-1.25,v+.2,1.6,'idle'); man(u+1.2,v+.4,-1.7,'idle'); man(u+.1,v+1.3,PI,'idle');
+      }
     } else if (k === 'market') {
       stall(B,x,z-.9,0,'red',['canvas','cabbage']);
       if (level > 1) stall(B,x,z+1.6,PI,'green',['wood','straw']);
       man(x,z-1.85,0,'idle'); man(x+.9,z+.36,PI,'idle');
+      if (up.guest) { // 今天的客人駕車進城
+        const [u,v] = z < -25 ? [-15,-16.8] : [x-.4,z+4.4];
+        cart(B,u,v,1.4,at => at(up.guest === 'merc' ? 'cloth' : 'pale',0,.95,0,1.2,.6,2));
+        man(u+2.1,v-.7,-.5,'idle'); if (up.guest !== 'merc') man(u+1.5,v-1.7,-.3,'melee',{axe:1});
+      }
     } else if (k === 'mill') {
       B.cyl('rubble',x,0,z,1.78,1.54,1.25,16);
       B.cyl('plaster',x,1.2,z,1.54,1.16,3.6,16);
@@ -76,6 +87,11 @@ function courtyard(B, up, smoke, man) {
         B.box('glow',x-1,1,z,.95,.1,.9);
         B.box('iron',x+.55,.7,z+.52,.85,.32,.43);
         B.cyl('log',x+.55,0,z+.52,.3,.28,.7,8);
+        for (let j=0;j<level*3;j++) { // 打好的裝備擺在棚前
+          const q=x-1.7+j*.55;
+          if (up.use.smithy === 'shield') B.quad('iron',V(q,.1,z+2.35),V(q+.46,.1,z+2.35),V(q+.46,.95,z+2.1),V(q,.95,z+2.1),V(0,.3,1),[[0,0],[1,0],[1,1],[0,1]]);
+          else for (let i=0;i<4;i++) B.beam('pale',V(q+i*.07,.05,z+2.3),V(q+i*.07,1.15,z+2.1),.022,4);
+        }
       } else {
         for(let j=0;j<level*4;j++) {
           const y=.25+Math.floor(j/2)*.44, a=x-1.35+(j%2)*.52;
@@ -129,7 +145,7 @@ export function makeVillage(scene, mats) {
   const ear = new T.BufferGeometry(), P = [], N = []; for (let k = 0; k < 4; k++) { const a = k * 1.6 + .3, x = cos(a), z = sin(a); P.push(x * .1 - z * .05, 0, z * .1 + x * .05, x * .1 + z * .05, 0, z * .1 - x * .05, x * .26, .95 + k % 2 * .16, z * .26); N.push(.2, .9, .2, .2, .9, .2, .2, .9, .2); } ear.setAttribute('position', new T.Float32BufferAttribute(P, 3)); ear.setAttribute('normal', new T.Float32BufferAttribute(N, 3));
   const LV = ['homes', 'farm', 'mill', 'lumber', 'quarry', 'smithy', 'market'];
   const V2 = {
-    rebuild(up) { const k = [...LV.map(q => up[q]), up.trade,up.stage,...up.plots].join(); if (k === key) return; key = k; if (g) { scene.remove(g); g.traverse(m => m.geometry && m.geometry !== ear && m.geometry.dispose()); } now = buildVillage(mats, up); g = now.B.build(mats); sails = null;
+    rebuild(up) { const k = [...LV.map(q => up[q]), up.trade,up.stage,up.use.farm,up.use.smithy,up.guest,...up.plots].join(); if (k === key) return; key = k; if (g) { scene.remove(g); g.traverse(m => m.geometry && m.geometry !== ear && m.geometry.dispose()); } now = buildVillage(mats, up); g = now.B.build(mats); sails = null;
       if (now.sails) { sails = now.sails.build(mats); const [x, y, z, a] = now.sails.at; sails.position.set(x, y, z); sails.rotation.set(0, a, 0, 'YXZ'); g.add(sails); }
       if (now.wheat.length) { const I = new T.InstancedMesh(ear, mats.wheat, now.wheat.length), c = new T.Color(); now.wheat.forEach(([x, y, z, r, s], i) => { I.setMatrixAt(i, M.compose(V(x, y, z), Q.setFromAxisAngle(V(0, 1, 0), r), V(s, s, s))); I.setColorAt(i, c.setHSL(.115 + r * .003, .62, .5 + s * .1)); }); I.receiveShadow = true; I.frustumCulled = false; g.add(I); }
       scene.add(g); folk.length = 0; now.men.forEach((m, i) => folk.push({ ...m, y: 0, x0: m.x, mine: 1, folk: 1, kind: 'archer', seed: (i * .618 + .13) % 1, t: i * 1.7, phase: 0, unarmed: m.axe ? 0 : 1, mv: 0 }));

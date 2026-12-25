@@ -4,6 +4,7 @@ import { LAY, MED, floors, wallTop } from './layout.js';
 import { S, G, hooks } from './game.js';
 import { floorY } from './react.js';
 import { pose } from './pose.js';
+import { bread } from './estate.js';
 const { hypot, atan2, min, max, abs, sin, cos, random, PI } = Math;
 export const BLEED = 55; // 能撐幾秒
 const TEND = 4.5, REST = 1; // 包紮幾秒、休養幾波
@@ -21,10 +22,13 @@ function spot(p) {
 }
 /** 再往前半步還有沒有地方踩。沒有就站在原地伸手。 */
 const firm = (m, x, z) => { const d = hypot(x - m.x, z - m.z) || 1; return floors(m.x + (x - m.x) / d * .4, m.z + (z - m.z) / d * .4).some(f => abs(f[0] - m.y) < .8); };
+/** 這個傷兵現在能不能救、該走到哪裡。旁邊有敵人就先不救。 */
+export function reach(p) {
+  const w = p.wound; if (!w || w.done || !p.j || !w.by && !w.lay && (!p.rag || p.rag.t < .8 || near(p, p.y, 6))) return null;
+  return w.lay ? side(w.bed) : w.by ? w.by : spot(p);
+}
 export function rescues(add) {
-  let n = max(1, S.men.length / 3 | 0); for (const p of G.bodies) { const w = p.wound; if (!w || w.done || !p.j || n <= 0) continue;
-    if (!w.by && !w.lay && (!p.rag || p.rag.t < .8 || near(p, p.y, 6))) continue; // 旁邊有敵人就先不救
-    const at = w.lay ? side(w.bed) : w.by ? w.by : spot(p); if (!at) continue; n--; add('med' + p.name, 'med', at, 72, 1, { p, shout: w.lay ? '我來包紮！' : `我去救${p.name}！` }); }
+  let n = max(1, S.men.length / 3 | 0); for (const p of G.bodies) { const w = p.wound; if (n <= 0 || w && w.aide) continue; const at = reach(p); if (!at) continue; n--; add('med' + p.name, 'med', at, 72, 1, { p, shout: w.lay ? '我來包紮！' : `我去救${p.name}！` }); }
 }
 export function letGo(m) { const p = m.med; m.med = null; if (p && p.wound && p.wound.by === m) { p.wound.by = null; if (!p.wound.lay) p.wound.bed = -1; if (p.rag) p.rag.drag = 0; } }
 const bedAt = i => MED.beds[i] || MED.beds[MED.beds.length - 1], side = i => { const [x, z] = bedAt(i); return { x: x - .78, y: 0, z: z - .35 }; };
@@ -49,7 +53,7 @@ export function rescue(m, j, dt, travel, stride, turn) {
 const lie = (a, i) => { const [x, z] = bedAt(i); Object.assign(a, { x, y: MED.h, z: z + 1.05, yaw: 0, act: 'lie', fall: 1, fallDir: -1, stag: 0, mv: 0, crouch: 0, lean: 0, knee: 0, tumble: 0, jolt: 0 }); };
 /** 每格更新一個傷兵。回傳 true 代表已經躺在床上，不用再算關節物理。 */
 export function patient(p, dt) {
-  const w = p.wound; if (!w) return false; if (w.by && (!S.men.includes(w.by) || (!w.by.job || w.by.job.p !== p))) letGo(w.by);
+  const w = p.wound; if (!w) return false; if (w.by && (!S.men.includes(w.by) && !G.aides.includes(w.by) || (!w.by.job || w.by.job.p !== p))) letGo(w.by);
   if (!w.done && !w.tend) w.t -= dt * (w.lay ? .3 : w.by ? .6 : 1);
   if (w.t <= 0) { p.wound = null; if (w.by) w.by.med = null; if (p.rag) Object.assign(p.rag, { pins: null, drag: 0, sleep: 0, still: 0, t: 1 }); hooks.say(p, p.name + ' 沒撐住', 'hot'); return p.act === 'lie'; }
   if (w.lay) { p.t += dt; w.lay = min(1, w.lay + dt * 1.1); lie(p, w.bed); pose(p); if (w.lay < 1) { const k = w.lay * w.lay * (3 - 2 * w.lay); for (let i = 0; i < 45; i++) p.j[i] = w.from[i] + (p.j[i] - w.from[i]) * k; } return true; }
@@ -65,7 +69,7 @@ export function ward() {
 }
 export function restWard(dt) { for (const a of G.ward) { a.t += dt; pose(a); } }
 /** 天亮：休養夠的人歸隊，這一波還活著的傷兵住進帳篷。 */
-export function dayBreak() { for (const h of S.hurt) h.n--; const back = rejoin(); const hurt = G.bodies.filter(b => b.wound); for (const m of hurt) S.hurt.push({ at: m.at, kind: m.kind, name: m.name, served: m.served, kills: m.kills, shots: m.shots, hits: m.hits, seed: m.seed, n: REST }); return { back, hurt: hurt.map(m => m.name) }; }
+export function dayBreak() { for (const h of S.hurt) h.n--; const back = rejoin(); const hurt = G.bodies.filter(b => b.wound); for (const m of hurt) S.hurt.push({ at: m.at, kind: m.kind, name: m.name, served: m.served, kills: m.kills, shots: m.shots, hits: m.hits, seed: m.seed, n: bread() ? 0 : REST }); if (bread()) back.push(...rejoin()); return { back, hurt: hurt.filter(m => S.hurt.some(h => h.seed === m.seed)).map(m => m.name) }; }
 let make, open; export const setup = (a, b) => { make = a; open = b; };
 /** 傷好的人回原本的位置；有人站了就在旁邊找空位。 */
 export function rejoin() {

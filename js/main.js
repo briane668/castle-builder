@@ -4,6 +4,7 @@ import * as T from '../lib/three.module.min.js';
 import { materials } from './tex.js';
 import { buildCastle, buildGate, updateGate, buildTerrain, buildScaffold, buildEngine, aimEngine, buildCrest, buildTrestle } from './castle.js';
 import { makeVillage, buildVillage, SITE } from './village.js';
+import { USES, GUESTS, choose, invite, guestFee, mercs, using, foodHp, bread } from './estate.js';
 import { doorLv, sites } from './scars.js';
 import { Crowd } from './people.js';
 import { makeGear, fx, drawBits } from './props.js';
@@ -38,7 +39,7 @@ function paintFlag() {
   currentBanner = S.banner;
 }
 const terr = buildTerrain(mats); scene.add(terr); const vill = makeVillage(scene, mats); let gate = null; const crowd = new Crowd(scene);
-R.localClippingEnabled = true; const drop = o => { if (!o) return; scene.remove(o); o.traverse(m => m.geometry && m.geometry.dispose()); }, ups = (n = S.stage) => ({ ...S.up, plots: S.plots, fallen: S.memorial.length, screen: X.pathLevel('gate'), volley: X.pathLevel('arrow'), trade: X.pathLevel('trade'), eng: S.eng, scars: S.scars.wall, live: n === S.stage, stage: n });
+R.localClippingEnabled = true; const drop = o => { if (!o) return; scene.remove(o); o.traverse(m => m.geometry && m.geometry.dispose()); }, ups = (n = S.stage) => ({ ...S.up, plots: S.plots, use: S.use, guest: S.guest, fallen: S.memorial.length, screen: X.pathLevel('gate'), volley: X.pathLevel('arrow'), trade: X.pathLevel('trade'), eng: S.eng, scars: S.scars.wall, live: n === S.stage, stage: n });
 const scarKey = []; let castle = null, cut = false, engs = []; function rebuild() { paintFlag(); drop(castle); if (gate) drop(gate.g); engs.forEach(drop); engs = G.eng.map(e => { const g = buildEngine(mats, e); g.e = e; scene.add(g); return g; }); castle = buildCastle(mats, ups(), cut); gate = buildGate(mats, ups()); scarKey.length = 0; scene.add(castle, gate.g); G.hero.gear = S.up.bow; G.hero.look = null; vill.rebuild(ups()); }
 
 // ---- 戰鬥痕跡：有變化才重建那一塊；白天有工人在修 ----
@@ -171,6 +172,13 @@ function briefing() {
   }
   return h;
 }
+/** 這棟房子今天的選擇：穀倉、鐵匠鋪和市集。 */
+function usesOf(k) {
+  const row = (n, d, attr, on, off, label) => `<div class="it"><b>${n}</b><p>${d}</p><button ${attr} aria-pressed="${on}" class="${on ? 'pri' : ''}" ${off ? 'disabled' : ''}>${label}</button></div>`;
+  if (USES[k]) return '<p class="nt">這一波要怎麼用？開戰前都能改。</p>' + Object.entries(USES[k]).map(([v, u]) => row(u.n, u.d, `data-use="${v}"`, using(k, v), using(k, v), using(k, v) ? '使用中' : '選這個')).join('');
+  if (k !== 'market') return '';
+  return '<p class="nt">今天的客人，只能請一位，請了不能換。</p>' + Object.entries(GUESTS).map(([v, u]) => { const on = S.guest === v || v === 'mason' && S.guest === 'done', fee = guestFee(v); return row(u.n + (v === 'merc' ? ` <small>${mercs()} 人</small>` : ''), u.d, `data-guest="${v}"`, on, S.guest || S.gold < fee, on ? (S.guest === 'done' ? '已完工' : '已請來') : fee ? fee + ' 金' : '免費'); }).join('');
+}
 let plot = 0, removing = false;
 function estateSite(k) {
   const [x,z] = PLOTS[S.up[k] ? S.plots.indexOf(k) : plot];
@@ -186,7 +194,7 @@ function estateMenu() {
   const k = S.plots[plot], limit = X.plotLimit(), count = S.plots.filter(Boolean).length;
   const income = X.harvest().reduce((sum,[,gold]) => sum + gold,0);
   let h = `<h2>內院基地 · ${count}/${Math.max(limit,count)} 格</h2>
-    <p class="nt">每波收入 ${income} 金${S.up.smithy ? '＋回收兵器' : ''} · ${S.stage < 3 ? '升階開放至 ' + PLOT_LIMIT[S.stage+1] + ' 格' : '已完全擴建'}</p>
+    <p class="nt">每波收入 ${income} 金 · ${S.stage < 3 ? '升階開放至 ' + PLOT_LIMIT[S.stage+1] + ' 格' : '已完全擴建'}</p>
     <div class="lots">`;
   S.plots.forEach((key,i) => {
     if (i >= limit && !key) return;
@@ -201,8 +209,9 @@ function estateMenu() {
       <button data-buy="${id}" ${lock || full || S.gold<X.price(id) ? 'disabled' : ''}>${lock ? X.STAGES[u.st].n+'開放' : full ? '已滿級' : (level ? '升級 ' : '')+X.price(id)+' 金'}</button></div>`;
   }
   if (k) {
+    h += usesOf(k);
     if (SITE[k]) h += '<button data-outside>查看城外產區</button> ';
-    if (!X.canRemove(plot)) h += '<p>拆除民居會超過守軍上限，請先調整兵額。</p>';
+    if (!X.canRemove(plot)) h += k === 'market' ? '<p>傭兵還在城裡，這一波打完才能拆除市集。</p>' : '<p>拆除民居會超過守軍上限，請先調整兵額。</p>';
     else if (removing) h += `<p>拆除整座${X.UP[k].n}及所有等級，退回 ${X.refund(plot)} 金。</p><button data-remove>確定拆除</button> <button data-cancel>取消</button>`;
     else h += '<button data-confirm>拆除</button>';
     if (plot < limit && X.canRemove(plot)) {
@@ -250,6 +259,12 @@ $('#pan').addEventListener('click', e => { const b = e.target.closest('button');
     hud(); return;
   }
   if (d.outside !== undefined) { wipe(); clearTimeout(admire.t); const [x,y,z,distance] = SITE[S.plots[plot]]; Object.assign(to,{x,y,z,d:distance,a:.4,e:.86}); pan(-$('#pan').offsetWidth/2,0); return; }
+  if (d.use || d.guest) {
+    const k = S.plots[plot]; if (!(d.use ? choose(k, d.use) : invite(d.guest))) return;
+    play(d.guest === 'merc' ? 'coin' : 'build'); vill.rebuild(ups()); for (const m of S.men) m.look = null;
+    hooks.alert(d.guest ? (d.guest === 'merc' ? `${mercs()} 名傭兵答應幫這一波，開戰時上崗` : '工匠到了，今天第一次拆房全額退款') : using('farm', 'store') && k === 'farm' ? `留糧：守軍體力多 ${Math.round((foodHp() - 1) * 100)}%${bread() ? '，傷兵當晚歸隊' : ''}` : USES[k][d.use].n + '：' + USES[k][d.use].d);
+    panel(); hud(); return;
+  }
   if (d.buy || d.eng) wipe(); if (b.id === 'enemy') { if (X.toggleEnemy()) hooks.alert(S.orcs ? '獸人來襲' : '人類來襲'); } else if (d.path) choosePath(d.path); else if (d.hire) { if (X.hire(d.hire)) play('coin'); } else if (d.buy) { if (X.buy(d.buy, tab === 'home' ? plot : undefined)) { removing = false; admire(d.buy); } } else if (d.eng) { const id = sel.slot; if (X.build(id, d.eng)) { sel = null; admire(id); } } else if (d.fire) { X.dismiss(sel.man); sel = null; } else { if (tab === 'home') Object.assign(to, VIEW.day()); sel = tab = null; } panel(); hud(); });
 const homeView = () => {
   const v = VIEW.home(), width = $('#pan').getBoundingClientRect().left;
@@ -285,7 +300,7 @@ function pinsUp() {
 
 // ---- 箭的尾跡：我方亮白、城主金色、敵箭橘紅。粗細跟著鏡頭距離，拉遠了也看得到 ----
 const tg = new T.CylinderGeometry(1, 1, 1, 5, 1, true).translate(0, .5, 0), trail = new T.InstancedMesh(tg, new T.MeshBasicMaterial({ transparent: true, opacity: .92, depthWrite: false, toneMapped: false, fog: false }), 1400), TC = { me: new T.Color(0xffd23d), our: new T.Color(0xfffbe8), foe: new T.Color(0xff6a3a) }; trail.setColorAt(0, TC.me); trail.frustumCulled = false; trail.count = 0; scene.add(trail);
-const tq = new T.Quaternion(), ta = V(0, 0, 0), tb = V(0, 1, 0), ts = V(1, 1, 1), tm = new T.Matrix4(); function streak() {
+const STEEL = new T.Color(0x6f8fb0), tq = new T.Quaternion(), ta = V(0, 0, 0), tb = V(0, 1, 0), ts = V(1, 1, 1), tm = new T.Matrix4(); function streak() {
   let n = 0; const w = .0014 * C.d * fit(); for (const a of G.arrows) { const L = a.tr || (a.tr = []), e = L[L.length - 1]; if (!e || hypot(a.x - e[0], a.y - e[1], a.z - e[2]) > .9) L.push([a.x, a.y, a.z, a.age]); while (L.length && a.age - L[0][3] > .4) L.shift();
     const c = a.by.hero ? TC.me : a.by.mine ? TC.our : TC.foe, k = a.big ? 2 : a.by.hero ? 1.5 : 1; for (let i = 0; i < L.length && n < 1400; i++) { const p = L[i], q = L[i + 1] || [a.x, a.y, a.z]; ta.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]); const l = ta.length(); if (l < .01) continue; tq.setFromUnitVectors(tb, ta.divideScalar(l)); const r = w * k * (.15 + .85 * (i + 1) / L.length); trail.setMatrixAt(n, tm.compose(v3.set(...p.slice(0, 3)), tq, ts.set(r, l * 1.03, r))); trail.setColorAt(n++, c); } }
   trail.count = n; trail.instanceMatrix.needsUpdate = trail.instanceColor.needsUpdate = true;
@@ -338,9 +353,9 @@ const HOT = new T.Color(4, 5, 5); let night = 0; function frame(dt, sim = true) 
   if (tour) to.a += dt * .16; keyCam(dt); camera(dt); if (G.heroHurt) { G.heroHurt = 0; shakeT = .5; const h = $('#hurt'); h.style.opacity = 1; setTimeout(() => h.style.opacity = 0, 120); }
   night += ((G.day ? 0 : 1) - night) * min(1, dt * .8); const sx = G.day ? min(48, max(0, Math.round(C.x / 12) * 12)) : 0, sz = G.day && sx ? 9 - Math.round(sx / 12) * 8 : 9; sun.target.position.set(sx, 0, sz); sun.position.set(sx - 46 - night * 12, 74 - night * 16, sz + 46); sun.color.setRGB(1, .9 - night * .08, .74 - night * .16); sky.intensity = 2.1;
   updateGate(gate, G, G.t); drawGear(); crowd.begin(); if (cine) cineTick(dt); scarTick(dt); vill.draw(dt, crowd, G.day && !cine && !blue);
-  for (const g of engs) aimEngine(g.head, g.e); if (!cine && !blue) { for (const m of S.men) if (!(cut && m.at.g === 'top')) crowd.person(m, m.seed === S.captain); if (!cut) war.hero(crowd); else for (const g of guests) { g.t += dt; pose(g); crowd.person(g); } } for (const m of G.bodies) crowd.person(m); if (!cine && !blue) for (const m of G.ward) crowd.person(m);
+  for (const g of engs) aimEngine(g.head, g.e); if (!cine && !blue) { for (const m of S.men) if (!(cut && m.at.g === 'top')) crowd.person(m, m.seed === S.captain); if (!cut) war.hero(crowd); else for (const g of guests) { g.t += dt; pose(g); crowd.person(g); } } for (const m of G.bodies) crowd.person(m); for (const m of G.aides) crowd.person(m); if (!cine && !blue) for (const m of G.ward) crowd.person(m);
   for (const f of G.foes) if (f.y > -3) { crowd.person(f); if (!f.dead && f.z < .5) crowd.xray(f, Math.abs(f.x) < 2.3 && f.z < 1 ? HOT : undefined); }
-  for (const a of G.arrows) { const l = hypot(a.vx, a.vy, a.vz); crowd.arrow(a.x, a.y, a.z, a.vx / l, a.vy / l, a.vz / l, a.big ? 2.8 : 1.9); } streak(dt); for (const a of G.stuck) crowd.arrow(a.x + a.dx * .15, a.y + a.dy * .15, a.z + a.dz * .15, a.dx, a.dy, a.dz, a.big ? 2.1 : 1);
+  for (const a of G.arrows) { const l = hypot(a.vx, a.vy, a.vz); crowd.arrow(a.x, a.y, a.z, a.vx / l, a.vy / l, a.vz / l, a.big ? 2.8 : 1.9, a.by.mine && !a.pierce && using('smithy', 'arrow') ? STEEL : undefined); } streak(dt); for (const a of G.stuck) crowd.arrow(a.x + a.dx * .15, a.y + a.dy * .15, a.z + a.dz * .15, a.dx, a.dy, a.dz, a.big ? 2.1 : 1);
   for (const p of G.props) crowd.prop(p); drawBits(crowd, dt); crowd.end(); war.draw(dt); markMen();
   for (let i = floats.length - 1; i >= 0; i--) { const f = floats[i]; f.t += dt; if (f.t > 1.15) { f.e.remove(); floats.splice(i, 1); continue; } const p = proj(f.x, f.y + f.t * 1.3, f.z); if (p) f.e.style.transform = `translate(${p[0]}px,${p[1]}px) translateX(-50%)`; f.e.style.opacity = min(1, (1.15 - f.t) * 3); }
   if (G.day && !cut && !blue && !cine) for (const e of pins.values()) if (e.style.display !== 'none') { const q = e.p, p = proj(q.x, q.y + (e.className.includes('on') ? 3 : 1.1), q.z); if (p) e.style.transform = `translate(${p[0]}px,${p[1]}px)`; }

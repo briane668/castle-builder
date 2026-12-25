@@ -12,13 +12,13 @@
 7. 手機和電腦都要能玩。
 
 ## 程式速查
-- 規則改 `js/game.js`（波次、敵人、價格）、`js/lord.js`（城主）、`js/crew.js`（守軍分工、弩砲、投石車）、`js/scars.js`（破損與修補）、`js/react.js`（倒地物理、裝備脫落）、`js/medic.js`（傷兵與帳篷）。軍情、專長、內院買賣和隊長的規則也在 `js/game.js`。它們不能依賴畫面，要能在 Node 直接跑。
+- 規則改 `js/game.js`（波次、敵人、價格）、`js/lord.js`（城主）、`js/crew.js`（守軍分工、弩砲、投石車）、`js/scars.js`（破損與修補）、`js/react.js`（倒地物理、裝備脫落）、`js/medic.js`（傷兵與帳篷）。軍情、專長、內院買賣和隊長的規則也在 `js/game.js`，房屋用途和市集客人在 `js/estate.js`。它們不能依賴畫面，要能在 Node 直接跑。
 - 鏡頭、拖曳、擺人和介面改 `js/main.js`，戰鬥時的點擊命令和提示改 `js/war.js`，城誌視窗改 `js/ledger.js`，內院房屋和城外產區的模型改 `js/village.js`。
 - 尺寸和站位、機械位置、走得到的地面和路點只在 `js/layout.js` 改；改了城堡模型的樓梯，`floors()` 和 `navOf()` 要一起改。姿勢只在 `js/pose.js` 改，繪製和命中共用同一副骨架。
 - 其他檔案和規則細節見 [docs/architecture.md](docs/architecture.md)，設計理由和構想見 [docs/design.md](docs/design.md)，只讀需要的那份。不要讀 `lib/`。
 
 ## 每次改完
-1. 改到程式就在提交前跑一次 `node tools/check.js`（四部分同時跑，四核心的雲端機器約三分鐘，也可只跑 `rules`、`games`、`idle` 或 `web`），全部 PASS 才能提交。`games` 只印 FAIL 而沒有內容，多半是撞到 170 秒上限，要單獨重跑 `node tools/check.js games` 確認。新行為要加檢查。只改文件不用跑。
+1. 改到程式就在提交前跑一次 `node tools/check.js`（四部分同時跑，四核心的雲端機器約三分鐘，也可只跑 `rules`、`games`、`idle` 或 `web`），全部 PASS 才能提交。新行為要加檢查。只改文件不用跑。
 2. 畫面有變才用 Playwright 截圖，合併成一張再看。
 3. 玩家規則改 README，實作細節改 `docs/architecture.md`，設計理由改 `docs/design.md`。直接改舊段落。
 4. commit 用中文，一行說明玩家感受到什麼。`tools/deploy.sh` 會推到 `main` 並等待 GitHub Pages。
@@ -28,5 +28,4 @@
 - 手機真機的流暢度、觸控手感和聲音還沒驗證。
 - 難度只用機器人測過。
 - 專長、內院地塊、軍情、城誌與隊長、獸人都還沒有作者的試玩回饋。
-- `tools/check.js` 的 `games` 太慢，會撞到時間上限，可拆成每局一個程序平行跑。
-- 開發順序以 [docs/design.md](docs/design.md#開發順序與構想) 為準。現在是第四階段「試出不同的建城路線」：房屋不要都只是金幣收入，一次只試一項連動，試玩後再加下一項。火、天氣與夜戰延後，等第四階段試玩後再評估。
+- 開發順序以 [docs/design.md](docs/design.md#開發順序與構想) 為準。現在是第四階段「試出不同的建城路線」：房屋不要都只是金幣收入，七種用途的第一版已完成，等作者試玩後決定留哪些。火、天氣與夜戰延後，等第四階段試玩後再評估。
