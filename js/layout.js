@@ -6,8 +6,11 @@ export const PLOT_LIMIT = [2,4,5,6];
 export const LAY = {
   gate: { tx: 6.9, tz: -3.6, r: 4.6, back: -8.6, roof: 9.4 }, wallZ: -4, wallIn: 11, wallOut: 23.5, cr: 3.7, back: -32,
   screenZ: 9, screenHalf: 2,
-  portZ: -.75, doorZ: -7.2, stairX: 12.6, hall: { x: 0, z: -25.5 }, flag: { x: 3.6, z: -15.5 }, ladderFoot: -.7, spawnZ: 66,
+  portZ: -.75, doorZ: -7.2, stairX: 12.6, flag: { x: 3.6, z: -15.5 }, ladderFoot: -.7, spawnZ: 66,
 };
+/** 主塔：w 半寬，front／back 前後牆面。頂樓往前挑出一條木造走道，弓弩手站在上面。 */
+LAY.keep = { x: 0, z: -25.5, w: 4.1, front: -21.1, back: -29.9, gal: -19.5 };
+export const KEEPF = [.16, 5.2, 10.4], KEEPH = 15.6, KEEPTOP = [0, 5.2, 10.4, KEEPH];
 export const WALLH = [3.4, 6.2], TOWERH = 11, CORNERH = 9, WATCHH = 6.8;
 export const wallTop = () => WALLH[LAY.stage >= 3 ? 1 : 0];
 
@@ -27,6 +30,7 @@ for (const [s, k] of [[-1, 'L'], [1, 'R']]) {
   [-.8, .8].forEach((q, n) => add('T' + k + (n + 1), 'bow', s * LAY.wallOut + q, WATCHH, LAY.wallZ + .55, 0, { need: 'watch' + k }));
 }
 [[-1.5, -11.6], [1.5, -11.6], [0, -12.8], [-3, -13], [3.2, -12.6], [0, -14.8]].forEach(([x, z], i) => add('Y' + (i + 1), 'sword', x, 0, z, 0, { yard: 1, need: i > 2 ? 'barracks' : null }));
+[-2, 0, 2].forEach((x, i) => add('K' + (i + 1), 'bow', x, KEEPH, -20.2, 0, { st: 3 })); // 主塔頂，全城最高
 export const POSTS = posts;
 export const HERO = { x: 0, y: 0, z: 0 };
 const { abs, hypot, min, round } = Math;
@@ -47,8 +51,8 @@ export function applyStage(n) {
   if (n > 1) Object.assign(MACH, { stone: { x: 0, y: 9.4, z: -6.9, r: 1.6 }, winch: { x: -G.tx, y: TOWERH, z: -6, r: 1.4 } });
   if (n > 2) for (const k in SLOTS) { const [x, y, z] = SLOTS[k].at; MACH[k] = { x, y, z: z - (k === 'EY' ? 2.6 : 2), r: 1.5 }; }
 }
-/** 站位屬於哪一片：top 城門和塔頂、wL／wR 城牆、kL／kR 瞭望台或角塔、yard 內院。 */
-export const groupOf = p => p.yard ? 'yard' : p.side ? 'w' + p.side : p.id[0] === 'T' ? 'k' + p.id[1] : 'top';
+/** 站位屬於哪一片：donjon 主塔頂、top 城門和塔頂、wL／wR 城牆、kL／kR 瞭望台或角塔、yard 內院。 */
+export const groupOf = p => p.id[0] === 'K' ? 'donjon' : p.yard ? 'yard' : p.side ? 'w' + p.side : p.id[0] === 'T' ? 'k' + p.id[1] : 'top';
 
 // ---- 走得到的地方 ----
 // 每塊地面是 [高度, 區域 zone, 分區 reg]。zone 給戰鬥判定用，reg 相同代表可以直線走過去；reg 是「低>高」時代表斜坡，兩端是路點名稱。
@@ -81,7 +85,8 @@ const KEEP = ['roof', 'tL', 'tR'];
 export function stands(x, z) {
   const o = [], st = LAY.stage, s = x < 0 ? 'L' : 'R', a = abs(x);
   for (const [y, , r] of floors(x, z)) { if (r.includes('>') || r[0] === 'k' && abs(a - LAY.wallOut) < 1.6 && abs(z + 4.1) < 1.8) continue; o.push([y, KEEP.includes(r) ? 'top' : r]); }
-  if (st < 3 && LAY.watch && LAY.watch[s] && abs(a - LAY.wallOut) < 1.15 && abs(z - LAY.wallZ - .2) < .75) o.push([WATCHH, 'k' + s]); return o;
+  if (st < 3 && LAY.watch && LAY.watch[s] && abs(a - LAY.wallOut) < 1.15 && abs(z - LAY.wallZ - .2) < .75) o.push([WATCHH, 'k' + s]);
+  if (st > 2 && z > -20.5 && z < -19.9 && [-2, 0, 2].some(p => abs(x - p) < .3)) o.push([KEEPH, 'donjon']); return o;
 }
 const GAP = .8, clash = (x, z, g, list) => list.some(q => q.g === g && hypot(q.x - x, q.z - z) < GAP);
 export const standAt = p => stands(p.x, p.z).find(s => s[1] === p.g);
@@ -89,7 +94,7 @@ let tileKey = '', tileList = [];
 /** 每一格站得了人的地方 [x, y, z, g]，擺人時畫出來，也用來找最近的空位。 */
 export function tiles() {
   const k = [LAY.stage, LAY.barr, LAY.watch && LAY.watch.L, LAY.watch && LAY.watch.R].join(); if (k === tileKey) return tileList; tileKey = k; tileList = [];
-  for (let x = -26; x <= 26; x += .4) for (let z = -19; z < 0; z += .4) for (const [y, g] of stands(x, z)) tileList.push([x, y, z, g]); return tileList;
+  for (let x = -26; x <= 26; x += .4) for (let z = -20.6; z < 0; z += .4) for (const [y, g] of stands(x, z)) tileList.push([x, y, z, g]); return tileList;
 }
 /** 把位置修正到同一片裡最近的空位。整片都滿了就退到內院。 */
 export function fit(p, list) {

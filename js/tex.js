@@ -73,6 +73,10 @@ export function materials() {
       const y = v * 8, r = y | 0, x = (u * 7 + (r % 2) * .5) % 7, i = x | 0, fx = x % 1, fy = y % 1, k = .7 + hash(i, r) * .45 + fbm(u * 16, v * 16, 16, 2) * .2 - (fy > .86 ? .3 : 0), e = Math.min(1, Math.min(fx, 1 - fx) / .08);
       return [158 * k * (.6 + .4 * e), 84 * k * (.6 + .4 * e), 56 * k * (.6 + .4 * e), (1 - fy) * .8 * e];
     }), { side: T.DoubleSide }),
+    shingle: std(make(256, 2.2, (u, v) => {
+      const y = v * 8, r = y | 0, x = (u * 7 + (r % 2) * .5) % 7, i = x | 0, fx = x % 1, fy = y % 1, k = .7 + hash(i, r) * .45 + fbm(u * 16, v * 16, 16, 2) * .2 - (fy > .86 ? .3 : 0), e = Math.min(1, Math.min(fx, 1 - fx) / .08);
+      return [112 * k * (.6 + .4 * e), 88 * k * (.6 + .4 * e), 66 * k * (.6 + .4 * e), (1 - fy) * .8 * e];
+    }), { side: T.DoubleSide }),
     ground: std(make(512, 7, (u, v) => { const a = fbm(u * 8, v * 8, 8, 5), b = noise(u * 96, v * 96, 96), k = 150 + a * 110 + (b - .5) * 58; return [k, k, k * .96, a * .6 + b * .4]; }), { vertexColors: true, roughness: 1 }),
     thatch: std(make(256, 2.4, (u, v) => { const n = noise(u * 60, v * 9, 60), r = (v * 4) % 1, k = .62 + n * .5 - (r > .9 ? .22 : 0); return [196 * k, 160 * k, 96 * k, n * .7 + (1 - r) * .3]; }), { side: T.DoubleSide }),
     dirt: std(make(256, 5, (u, v) => { const a = fbm(u * 8, v * 8, 8), k = .72 + a * .5; return [138 * k, 112 * k, 76 * k, a]; }), { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),

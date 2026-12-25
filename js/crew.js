@@ -1,5 +1,5 @@
 // 守軍自己找事做：城裡每件待辦是一張工作單，每隔一下分派給最適合的人。純規則，不用 LLM，也不碰畫面。
-import { LAY, MACH, WATCHH, floors, navOf, wallTop } from './layout.js';
+import { LAY, MACH, WATCHH, KEEPH, floors, navOf, wallTop } from './layout.js';
 import * as X from './game.js';
 import { turn } from './util.js';
 import { rescues, rescue, reach, letGo } from './medic.js';
@@ -74,9 +74,9 @@ function seek() {
   if (!G.foes.some(f => alive(f) && f.zone === 'field' && f.z < 50)) return; let free = null;
   // 一邊的牆被大批敵人爬上來，另一邊閒著的弓弩手過來幫忙射
   const hot = s => G.foes.filter(f => alive(f) && f.x * s > 5 && (f.zone === 'climb' || f.zone === 'L' || f.zone === 'R')).length, w = hot(-1), e = hot(1), s = max(w, e) > 3 && max(w, e) > 2 * min(w, e) ? (w > e ? -1 : 1) : 0;
-  if (s && G.t - (G.aidT ?? -9) > 3) { G.aidT = G.t; const P = X.openPosts(false).filter(p => p.x * s > 0 && (LAY.stage > 2 || p.y !== WATCHH) && !S.men.some(o => o.spot && hypot(o.spot.x - p.x, o.spot.z - p.z) < .8)); let b = null, d = 1e9; for (const m of S.men) if (m.kind !== 'sword' && !m.job && !m.away && !X.perch(m) && m.x * s < -5) for (const p of P) { const q = far(m, p); if (q < d) { d = q; b = [m, p]; } } if (b) shift(...b, '我去支援那邊！'); }
+  if (s && G.t - (G.aidT ?? -9) > 3) { G.aidT = G.t; const P = X.openPosts(false).filter(p => p.x * s > 0 && p.y !== KEEPH && (LAY.stage > 2 || p.y !== WATCHH) && !S.men.some(o => o.spot && hypot(o.spot.x - p.x, o.spot.z - p.z) < .8)); let b = null, d = 1e9; for (const m of S.men) if (m.kind !== 'sword' && !m.job && !m.away && !X.perch(m) && m.x * s < -5) for (const p of P) { const q = far(m, p); if (q < d) { d = q; b = [m, p]; } } if (b) shift(...b, '我去支援那邊！'); }
   for (const m of S.men) { if (m.kind === 'sword' || m.job || m.away || X.perch(m) || !(m.zone === 'yard' ? m.idle > 2 : m.blind > 2)) continue; m.idle = m.blind = 0;
-    free ||= X.openPosts(false).filter(p => LAY.stage > 2 || p.y !== WATCHH); let b = null, d = 60; for (const p of free) { if (S.men.some(o => o.spot && hypot(o.spot.x - p.x, o.spot.z - p.z) < .8)) continue; const q = far(m, p); if (q < d) { d = q; b = p; } } if (b) shift(m, b, '我換個位置射！'); }
+    free ||= X.openPosts(false).filter(p => p.y !== KEEPH && (LAY.stage > 2 || p.y !== WATCHH)); let b = null, d = 60; for (const p of free) { if (S.men.some(o => o.spot && hypot(o.spot.x - p.x, o.spot.z - p.z) < .8)) continue; const q = far(m, p); if (q < d) { d = q; b = p; } } if (b) shift(m, b, '我換個位置射！'); }
 }
 /** 民居的村民：不打仗，專門把傷兵抬回帳篷，讓守軍留在崗位上。 */
 function aides(dt) {

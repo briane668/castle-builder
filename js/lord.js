@@ -1,4 +1,5 @@
 // 城主：戰鬥時主角在城裡走動，一顆動作鍵依位置決定做什麼。不碰畫面，能在 Node 直接跑。
+import { rest } from './keep.js';
 import { woodMax } from './estate.js';
 import { LAY, MACH, floors, wallTop } from './layout.js';
 import { clamp, turn } from './util.js';
@@ -87,7 +88,7 @@ function follow(h, o) {
 export function step(h, dt) {
   if (!h.lord) { G.wood = woodMax(); Object.assign(h, { lord: 1, mv: 0, phase: 0, swing: 0, zone: 'top', yaw: 0 }); }
   h.t += dt; h.stag = max(0, (h.stag || 0) - dt); h.cool = max(0, h.cool - dt); h.reach = h.cool > 0 ? clamp(sin(h.cool / .42 * PI) * 1.2, 0, 1) : 0;
-  if (h.down > 0) { h.down -= dt; h.fall = min(1, (h.fall || 0) + dt * 3); h.mv = 0; h.draw = 0; h.shoot = null; if (h.down <= 0) { h.fall = 0; h.hp = 70; } inp.hit = false; return void pose(h); }
+  if (h.down > 0) { h.down -= dt; h.fall = min(1, (h.fall || 0) + dt * 3); h.mv = 0; h.draw = 0; h.shoot = null; if (h.down <= 0) { h.fall = 0; h.hp = rest().hp; } inp.hit = false; return void pose(h); }
   h.hp = min(100, h.hp + dt * 3); if (hypot(inp.x, inp.z) > .1 || inp.act || inp.hit) G.order = null; const od = G.order, au = od ? follow(h, od) : {}; if (au.done) G.order = null;
   const c = can(h), press = inp.act || inp.hit || au.press, hit = inp.hit || au.hit, inl = min(1, hypot(inp.x, inp.z)); let busy = null, sp = 5.6;
 

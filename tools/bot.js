@@ -1,5 +1,5 @@
 // 測試用的城主機器人：會走路、救火、買東西。check.js 用它玩整局。
-module.exports = (X, Q, K, LAY, E) => {
+module.exports = (X, Q, K, LAY, E, D) => {
   const { S, G } = X, I = Q.inp, dt = 1 / 30, press = v => { if (v && !I.act) I.hit = true; I.act = v; }, rel = () => { I.x = I.z = 0; I.act = I.hit = false; };
   const mk = () => ({ plan: [], goal: null, stuck: 0 });
   /** 用真正的搖桿輸入走到一點，到了回傳 true。 */
@@ -20,6 +20,7 @@ module.exports = (X, Q, K, LAY, E) => {
   const LIST = 'farm homes quarry farm homes mill lumber smithy quarry farm market homes smithy market lumber'.split(' ');
   /** 每天的房屋選擇：錢夠用就留糧，請得起就請傭兵。pick 可固定某項選擇。 */
   function habits(pick = {}) {
+    for (const [k, r] of Object.entries({ base: 'armory', hall: 'feast', lord: 'chamber', ...pick.rooms })) D.choose(k, r);
     const rich = S.stage > 2 || S.wave > 8; if (S.up.farm) E.choose('farm', pick.farm || (rich ? 'store' : 'sell'));
     if (S.up.smithy) E.choose('smithy', pick.smithy || (S.wave > 4 ? 'arrow' : 'shield')); if (S.up.market && S.gold > 200) E.invite('merc');
   }

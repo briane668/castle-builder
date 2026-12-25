@@ -1,5 +1,5 @@
 // 城誌只顯示當局資料。城名用文字節點，避免玩家輸入被解析成標記。
-import { S, G, KIND, RANK, rank, banners, heraldry, appoint } from './game.js';
+import { S, G, KIND, RANK, rank, banners, heraldry, appoint, relieve, isCaptain } from './game.js';
 
 export function setupLedger(onSave, onFocus) {
   const book = document.querySelector('#ledger'), get = q => book.querySelector(q);
@@ -13,7 +13,7 @@ export function setupLedger(onSave, onFocus) {
     list.replaceChildren();
     for (const m of rows) {
       const row = document.createElement('div'), info = document.createElement('div');
-      const captain = m.seed === S.captain, serving = S.men.includes(m);
+      const captain = isCaptain(m), serving = S.men.includes(m);
       const status = m.wave ? `第 ${m.wave} 波陣亡` : serving ? KIND[m.kind].n : '休養中';
       const title = document.createElement('b');
       title.textContent = (captain ? '★ 隊長 ' : '') + m.name + ' · ' + RANK[rank(m)];
@@ -26,7 +26,7 @@ export function setupLedger(onSave, onFocus) {
       }
       if (serving) action('找人', () => { book.close(); onFocus(m); });
       if (captain || (serving && rank(m))) action(captain ? '卸任' : '任命', () => {
-        if (appoint(captain ? null : m)) records();
+        if (captain ? relieve(m) : appoint(m)) records();
       });
       list.append(row);
     }

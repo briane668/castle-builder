@@ -1,3 +1,5 @@
+import * as D from './keep.js';
+import { keepFolk } from './donjon.js';
 import { setupLedger } from './ledger.js';
 // 畫面、鏡頭、輸入與介面。規則都在 game.js。
 import * as T from '../lib/three.module.min.js';
@@ -39,7 +41,7 @@ function paintFlag() {
   currentBanner = S.banner;
 }
 const terr = buildTerrain(mats); scene.add(terr); const vill = makeVillage(scene, mats); let gate = null; const crowd = new Crowd(scene);
-R.localClippingEnabled = true; const drop = o => { if (!o) return; scene.remove(o); o.traverse(m => m.geometry && m.geometry.dispose()); }, ups = (n = S.stage) => ({ ...S.up, plots: S.plots, use: S.use, guest: S.guest, fallen: S.memorial.length, screen: X.pathLevel('gate'), volley: X.pathLevel('arrow'), trade: X.pathLevel('trade'), eng: S.eng, scars: S.scars.wall, live: n === S.stage, stage: n });
+R.localClippingEnabled = true; const drop = o => { if (!o) return; scene.remove(o); o.traverse(m => m.geometry && m.geometry.dispose()); }, ups = (n = S.stage) => ({ ...S.up, plots: S.plots, use: S.use, guest: S.guest, rooms: S.rooms, fallen: S.memorial.length, screen: X.pathLevel('gate'), volley: X.pathLevel('arrow'), trade: X.pathLevel('trade'), eng: S.eng, scars: S.scars.wall, live: n === S.stage, stage: n });
 const scarKey = []; let castle = null, cut = false, engs = []; function rebuild() { paintFlag(); drop(castle); if (gate) drop(gate.g); engs.forEach(drop); engs = G.eng.map(e => { const g = buildEngine(mats, e); g.e = e; scene.add(g); return g; }); castle = buildCastle(mats, ups(), cut); gate = buildGate(mats, ups()); scarKey.length = 0; scene.add(castle, gate.g); G.hero.gear = S.up.bow; G.hero.look = null; vill.rebuild(ups()); }
 
 // ---- 戰鬥痕跡：有變化才重建那一塊；白天有工人在修 ----
@@ -110,7 +112,7 @@ hooks.sfx = (k, o) => { const p = o && o.x !== undefined && proj(o.x, o.y || 0, 
  let alT; hooks.alert = t => { const a = $('#al'); a.textContent = t; a.style.opacity = 1; clearTimeout(alT); alT = setTimeout(() => a.style.opacity = 0, 2600); };
 
 // ---- 鏡頭 ----
-const VIEW = { home: () => ({ x: 0, y: 2, z: -23, d: 76, a: .02, e: 1.14 }), war: () => ({ x: 0, y: 1, z: -2, d: S.stage > 1 ? 118 : 106, a: .5, e: .88 }), day: () => ({ x: 1, y: 3, z: [-9, -8, -6][min(2, S.stage || 0)], d: 90, a: .72, e: .66 }) }, C = VIEW.day(), to = VIEW.day(); let shakeT = 0;
+const VIEW = { home: () => ({ x: 0, y: 2, z: -23, d: 76, a: .02, e: 1.14 }), war: () => ({ x: 0, y: S.stage > 2 ? 4 : 1, z: S.stage > 2 ? -6 : -2, d: [106, 106, 118, 126][S.stage || 0], a: .5, e: .88 }), day: () => ({ x: 1, y: S.stage > 2 ? 6 : 3, z: [-9, -9, -9, -11][S.stage || 0], d: [90, 90, 94, 108][S.stage || 0], a: .72, e: .66 }) }, C = VIEW.day(), to = VIEW.day(); let shakeT = 0;
 const fit = () => max(1, 1.5 / cam.aspect) ** .8;
 function camera(dt) { const k = 1 - Math.exp(-dt * (G.day ? 7 : war.fresh() ? 2.6 : 6)); if (G.shakeHit) { shakeT = G.shakeHit; G.shakeHit = 0; } for (const q in C) C[q] += (to[q] - C[q]) * k; const d = C.d * fit(), s = shakeT > 0 ? (shakeT -= dt, shakeT * .5) : 0; cam.position.set(C.x + sin(C.a) * cos(C.e) * d, C.y + sin(C.e) * d + (Math.random() - .5) * s, C.z + cos(C.a) * cos(C.e) * d); cam.lookAt(C.x, C.y, C.z); cam.updateMatrixWorld(); }
 const clampCam = () => { to.d = min(130, max(24, to.d)); to.e = min(1.35, max(.32, to.e)); to.x = min(G.day ? 74 : 34, max(-34, to.x)); to.z = min(56, max(to.x > 24 ? -62 : -34, to.z)); };
@@ -123,7 +125,7 @@ const ray = new T.Raycaster(), ndc = new T.Vector2();
 /** 從鏡頭沿著游標往下找，第一塊碰到的地面就是看得到的那塊。list(x, z) 回傳 [[高度, …]]；點在牆面上就當成點牆頂。 */
 function scan(px, py, list, ok = () => true) {
   ndc.set(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2); ray.setFromCamera(ndc, cam); const o = ray.ray.origin, d = ray.ray.direction, at = y => [o.x + d.x * (o.y - y) / -d.y, o.z + d.z * (o.y - y) / -d.y]; if (d.y > -.05) return null; let x, z, wall = false;
-  for (let y = 14; y > -.1; y -= .08) { [x, z] = at(y); const f = list(x, z).find(f => f[0] <= y + .08 && f[0] > y && ok(f)); if (f) return { x, y: f[0], z, f }; if (X.solid(x, y, z)) { wall = true; break; } }
+  for (let y = S.stage > 2 ? 18 : 14; y > -.1; y -= .08) { [x, z] = at(y); const f = list(x, z).find(f => f[0] <= y + .08 && f[0] > y && ok(f)); if (f) return { x, y: f[0], z, f }; if (X.solid(x, y, z)) { wall = true; break; } }
   let b = null, q0 = wall ? 6 : 4; for (const t of tiles()) { if (wall && !t[1]) continue; const f = list(t[0], t[2]).find(f => Math.abs(f[0] - t[1]) < .1 && ok(f)); if (!f) continue; const q = hypot(t[0] - x, t[2] - z); if (q < q0) { q0 = q; b = { x: t[0], y: t[1], z: t[2], f }; } } return b;
 }
 const manAt = (x, y, r = touchy ? 30 : 21) => { let b = null; for (const m of S.men) { const p = proj(m.x, m.y + 1.3, m.z); if (!p) continue; const d = hypot(p[0] - x, p[1] - y); if (d < r) { r = d; b = m; } } return b; };
@@ -151,14 +153,17 @@ function tap(e) { ndc.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerH
     const i = PLOTS.findIndex(([x,z],n) => (n < X.plotLimit() || S.plots[n]) && Math.abs(h.point.x-x)<2.95 && Math.abs(h.point.z-z)<2.95);
     if (i >= 0) return selectPlot(i);
   }
+  if (h && S.stage && Math.abs(h.point.x) < 5 && h.point.z < -20.6 && h.point.z > -31) return openKeep();
   const l = h && near(h.point.x, h.point.z);
   if (l && X.UP[l[0]]?.home) return selectPlot(Math.max(0,S.plots.indexOf(l[0])));
   if (l) { sel = null; tab = l; } else { sel = null; tab = null; } panel(); }
+/** 議事廳：後面兩波的軍情。 */
+const ahead = w => `<p class="fore"><b>斥候回報 · 第 ${w.n + 1} 波 ${w.name}</b><br>${[['步卒', w.militia], ['盾兵', w.shields], ['重甲', w.knights], ['弓手', w.bows], ['雲梯', w.ladders], ['攻城槌', w.r]].filter(q => q[1]).map(q => q.join(' ')).join('、')}</p>`;
 function briefing() {
   const w = X.waveOf(S.wave), slots = S.stage + 1 - S.paths.length;
   const available = slots && S.gold >= X.pathCost;
   let h = `<h2>第 ${S.wave + 1} 波 · ${w.name}</h2>
-    <div class="scout"><button id="enemy" aria-label="切換敵軍">${S.orcs ? '獸人' : '人類'} ⇄</button>${[[S.orcs ? '掠奪者' : '民兵', w.militia], [S.orcs ? '盾衛' : '盾兵', w.shields], [S.orcs ? '勇士' : '重甲兵', w.knights], [S.orcs ? '獵手' : '弓手', w.bows], ['雲梯', w.ladders], ['攻城槌', w.r]].filter(([, n]) => n).map(([label, n]) => '<span>' + label + ' ' + n + '</span>').join(' ')}<p>${w.tip}</p></div>
+    <div class="scout"><button id="enemy" aria-label="切換敵軍">${S.orcs ? '獸人' : '人類'} ⇄</button>${[[S.orcs ? '掠奪者' : '民兵', w.militia], [S.orcs ? '盾衛' : '盾兵', w.shields], [S.orcs ? '勇士' : '重甲兵', w.knights], [S.orcs ? '獵手' : '弓手', w.bows], ['雲梯', w.ladders], ['攻城槌', w.r]].filter(([, n]) => n).map(([label, n]) => '<span>' + label + ' ' + n + '</span>').join(' ')}<p>${w.tip}</p>${D.forecast().map(ahead).join('')}</div>
     <h2>城堡專長 · 餘 ${slots} 格</h2>
     <p class="nt">每階一格，可混搭或累加，選定後本局不能更換。${slots ? '' : S.stage < 3 ? '升階後再選。' : '已選滿。'}</p>`;
   for (const [key, path] of Object.entries(X.paths)) {
@@ -226,15 +231,32 @@ function estateMenu() {
   return h;
 }
 
+// ---- 主塔 ----
+let asking = null; const keepView = () => { const n = max(1, S.stage); return { x: 0, y: [0, 3, 5.6, 8.6][n], z: -25, d: [0, 34, 40, 54][n], a: .95, e: .38 }; };
+function openKeep() {
+  wipe(); clearTimeout(admire.t); sel = asking = null; tab = 'keep'; if (cut !== 'keep') { cut = 'keep'; rebuild(); }
+  panel(); Object.assign(to, keepView()); pan(-$('#pan').offsetWidth / 2, 0); hud();
+}
+function keepMenu() {
+  let h = '<h2>主塔</h2><p class="nt">每升一階多一層，每層二選一。選定不用花錢，但本局不能換。</p>';
+  for (const f of [...D.FLOORS].reverse()) {
+    const now = S.rooms[f.k], lock = f.st > S.stage; h += `<h3 class="floor">${f.n}${lock ? ` <small>${X.STAGES[f.st].n}開放</small>` : ''}</h3>`; if (lock) { h += `<p class="nt">${Object.values(f.rooms).map(o => o.n).join('或')}</p>`; continue; }
+    for (const [r, o] of Object.entries(f.rooms)) { if (now && now !== r) continue; const ask = asking === r;
+      h += `<div class="it"><b>${o.n}</b><p>${o.d}</p><button data-room="${f.k}:${r}" class="${ask ? 'pri' : ''}" ${now ? 'disabled' : ''}>${now ? '已選定' : ask ? '確定？' : '選這間'}</button></div>`; }
+  }
+  return h + `<p class="nt">${S.stage > 2 ? '塔頂走道有三個射擊位置，把弓箭手或弩手拖上去。敵弓手射不到他們，適合支援兩翼；正前方有城門塔擋著，他們也不會下來幫忙。' : '蓋成完整城堡後，塔頂能站三名弓弩手。'}</p>`;
+}
 function panel() {
-  const p = $('#pan'); if (pv && !tab && !(sel && sel.slot)) preview(); if (!G.day || blue || (!sel && !tab)) { p.style.display = 'none'; pinsUp(); return; } p.style.display = tab === 'scout' ? '' : 'block'; let h = '<button class="x" aria-label="關閉">✕</button>'; p.className = tab === 'all' || tab === 'home' ? '' : 'fit';
+  if (cut === 'keep' && (tab !== 'keep' || !G.day)) { cut = false; rebuild(); }
+  const p = $('#pan'); if (pv && !tab && !(sel && sel.slot)) preview(); if (!G.day || blue || (!sel && !tab)) { p.style.display = 'none'; pinsUp(); return; } p.style.display = tab === 'scout' ? '' : 'block'; let h = '<button class="x" aria-label="關閉">✕</button>'; p.className = tab === 'all' || tab === 'home' || tab === 'keep' ? '' : 'fit';
   if (sel && sel.slot) { const k0 = S.eng[sel.slot], s = SLOTS[sel.slot]; h += `<h2>${s.n}的器具槽位</h2>${k0 ? `<p>現在架著${X.ENG[k0].n}。換掉會退回一半的錢。</p>` : '<p>守軍會自己上去操作，你站上去就由你接手。</p>'}`; for (const k in X.ENG) { if (s.only && s.only !== k) continue; const q = X.ENG[k]; h += `<div class="it pv" data-pv="${sel.slot}:${k}"><b>${q.n}</b><p>${q.d}</p><button data-eng="${k}" ${k === k0 || S.gold < X.price(k) ? 'disabled' : ''}>${k === k0 ? '已架設' : X.price(k) + ' 金'}</button></div>`; } }
   else if (sel) {
-    const m = sel.man, k = X.KIND[m.kind]; h += `<h2>${m.seed === S.captain ? "★ 隊長 " : ""}${m.name}</h2><p>${X.RANK[X.rank(m)]}${k.n}</p><p>擊倒 ${m.kills} 人${m.kind !== 'sword' && m.shots ? `，${m.shots} 箭命中 ${Math.round(m.hits / m.shots * 100)}%` : ''}</p><p style="font-size:13px;color:#5d4a35">按住他拖曳就能換位置。擊倒 5 人升老兵，15 人升精銳，會更準更穩。</p><button data-fire="1">遣散，退回 ${k.cost >> 1} 金</button>`;
+    const m = sel.man, k = X.KIND[m.kind]; h += `<h2>${X.isCaptain(m) ? "★ 隊長 " : ""}${m.name}</h2><p>${X.RANK[X.rank(m)]}${k.n}</p><p>擊倒 ${m.kills} 人${m.kind !== 'sword' && m.shots ? `，${m.shots} 箭命中 ${Math.round(m.hits / m.shots * 100)}%` : ''}</p><p style="font-size:13px;color:#5d4a35">按住他拖曳就能換位置。擊倒 5 人升老兵，15 人升精銳，會更準更穩。</p><button data-fire="1">遣散，退回 ${k.cost >> 1} 金</button>`;
   } else if (tab === 'scout') { h += briefing();
   } else if (tab === 'hire') {
     const full = X.force() >= X.cap(); h += `<h2>雇用守軍 <small>${X.force()}/${X.cap()}</small></h2><p style="font-size:13px;color:#5d4a35">新兵先到內院集合，再把他拖到城牆、塔頂或城門上。開打後他們會自己戰鬥。</p>`; for (const k in X.KIND) { const q = X.KIND[k]; h += `<div class="it"><b>${q.n} <small>${S.men.filter(m => m.kind === k).length} 人</small></b><p>${q.d}</p><button data-hire="${k}" ${full || S.gold < q.cost ? 'disabled' : ''}>${q.cost} 金</button></div>`; } if (full) h += `<p>人數滿了。${S.stage < 3 ? '升級城堡' : ''}${S.stage < 3 && S.stage && !S.up.barracks ? '或' : ''}${S.stage && !S.up.barracks ? '蓋兵舍' : ''}${S.up.homes < 3 ? (S.stage < 3 || !S.up.barracks ? '或' : '') + '在基地蓋民居' : ''}${S.stage < 3 || !S.up.barracks || S.up.homes < 3 ? '能帶更多人。' : ''}</p>`;
   } else if (tab === 'home') h += estateMenu();
+  else if (tab === 'keep') h += keepMenu();
   else {
     const all = tab === 'all';
     h += `<h2>${all ? '建造與強化' : '強化這裡'}</h2><p class="nt">${touchy ? '點項目' : '游標移到項目上'}就能看到預覽。</p>`;
@@ -262,6 +284,10 @@ $('#pan').addEventListener('click', e => { const b = e.target.closest('button');
     wipe(); if (removing && X.demolish(plot)) selectPlot(plot < X.plotLimit() ? plot : 0);
     hud(); return;
   }
+  if (d.room) {
+    const [k, r] = d.room.split(':'); if (asking !== r) { asking = r; panel(); return; }
+    asking = null; if (D.choose(k, r)) { play('build'); rebuild(); const o = D.FLOORS.find(f => f.k === k).rooms[r]; hooks.alert(o.n + '佈置好了'); } panel(); hud(); return;
+  }
   if (d.outside !== undefined) { wipe(); clearTimeout(admire.t); const [x,y,z,distance] = SITE[S.plots[plot]]; Object.assign(to,{x,y,z,d:distance,a:.4,e:.86}); pan(-$('#pan').offsetWidth/2,0); return; }
   if (d.use || d.guest) {
     const k = S.plots[plot]; if (!(d.use ? choose(k, d.use) : invite(d.guest))) return;
@@ -269,7 +295,7 @@ $('#pan').addEventListener('click', e => { const b = e.target.closest('button');
     hooks.alert(d.guest ? (d.guest === 'merc' ? `${mercs()} 名傭兵答應幫這一波，開戰時上崗` : '工匠到了，今天第一次拆房全額退款') : using('farm', 'store') && k === 'farm' ? `留糧：守軍體力多 ${Math.round((foodHp() - 1) * 100)}%${bread() ? '，傷兵當晚歸隊' : ''}` : USES[k][d.use].n + '：' + USES[k][d.use].d);
     panel(); hud(); return;
   }
-  if (d.buy || d.eng) wipe(); if (b.id === 'enemy') { if (X.toggleEnemy()) hooks.alert(S.orcs ? '獸人來襲' : '人類來襲'); } else if (d.path) choosePath(d.path); else if (d.hire) { if (X.hire(d.hire)) play('coin'); } else if (d.buy) { if (X.buy(d.buy, tab === 'home' ? plot : undefined)) { removing = false; admire(d.buy); } } else if (d.eng) { const id = sel.slot; if (X.build(id, d.eng)) { sel = null; admire(id); } } else if (d.fire) { X.dismiss(sel.man); sel = null; } else { if (tab === 'home') Object.assign(to, VIEW.day()); sel = tab = null; } panel(); hud(); });
+  if (d.buy || d.eng) wipe(); if (b.id === 'enemy') { if (X.toggleEnemy()) hooks.alert(S.orcs ? '獸人來襲' : '人類來襲'); } else if (d.path) choosePath(d.path); else if (d.hire) { if (X.hire(d.hire)) play('coin'); } else if (d.buy) { if (X.buy(d.buy, tab === 'home' ? plot : undefined)) { removing = false; admire(d.buy); } } else if (d.eng) { const id = sel.slot; if (X.build(id, d.eng)) { sel = null; admire(id); } } else if (d.fire) { X.dismiss(sel.man); sel = null; } else { if (tab === 'home' || tab === 'keep') Object.assign(to, VIEW.day()); sel = tab = null; } panel(); hud(); });
 const homeView = () => {
   const v = VIEW.home(), width = $('#pan').getBoundingClientRect().left;
   // 以面板左側的可見寬度框住整排地塊。
@@ -331,34 +357,35 @@ $('#top').onclick = e => {
 };
 let hudKey = '', botKey = ''; function hud() {
   const nx = X.STAGES[S.stage + 1], cost = nx && X.stagePrice(S.stage + 1), last = X.WAVES.length, t = (G.day ? `<button id="book" aria-label="城誌與守軍名冊" style="background:${X.banners[S.banner].color}">${X.banners[S.banner].sign} ${escapeText(S.castleName)} · 城誌</button><b>${X.STAGES[S.stage].n}</b>` : '') + `<span>第 ${min(last, S.wave + 1)}/${last} 波</span>` + (G.day ? (nx ? bar(nx.n, S.gold / cost * 100, '#c8922e') : '') + `<span>金 ${S.gold}</span>` : '') + `<span>守軍 ${G.day ? X.force() + '/' + X.cap() : S.men.length}</span>` + (S.hurt.length ? `<span>休養 ${S.hurt.length}</span>` : '') + (G.day ? '' : `<span>敵 ${G.foes.filter(f => !f.dead).length + G.spawn.reduce((a, s) => a + (s.team ? 4 : 1), 0)}</span>` + (S.stage ? bar('閘門', G.portHp / X.maxPort() * 100, '#77797c') : '') + bar('城門', G.doorHp / X.maxDoor() * 100, '#8a5a2c') + bar('城旗', G.flag, '#27477c') + bar('你', G.hero.hp, '#3f7a3c')); if (t !== hudKey) $('#top').innerHTML = hudKey = t;
-  const b = G.day ? (S.wave < last ? btn('scout', S.paths.length <= S.stage ? '軍情・專長 +' : '軍情・專長', 'scout') : '') + btn('hir', '雇用') + (S.men.some(m => m.raw) ? btn('aut', '新兵自動就位') : '') + btn('all', '建造') + btn('hom', '基地') + (nx ? btn('blu', (S.gold >= cost ? '升階：' : '藍圖：') + nx.n, S.gold >= cost ? 'gold' : '') : '') + (S.stage > 1 ? btn('cut', cut ? '合上城堡' : '剖面') : '') + btn('tou', '欣賞') + (S.wave < last ? btn('go', '敵襲，開戰', 'pri') : btn('fin', '重新建一座', 'pri')) : ''; if (b !== botKey) { $('#bot').innerHTML = botKey = b; }
-  $('#tip').textContent = G.day ? (pv ? pv.t : cut ? '拖曳移動，右鍵或雙指旋轉，滾輪或雙指縮放。' : S.men.some(m => m.raw) ? '把黃圈的新兵拖到城牆、塔頂或城門上。' : S.wave < last ? X.waveOf(S.wave).name + '｜' + X.waveOf(S.wave).tip : '城堡已經守住，可以繼續建造和欣賞。') : ''; $('#tip').style.display = G.day && tab !== 'scout' && tab !== 'home' ? '' : 'none';
+  const b = G.day ? (S.wave < last ? btn('scout', S.paths.length <= S.stage ? '軍情・專長 +' : '軍情・專長', 'scout') : '') + btn('hir', '雇用') + (S.men.some(m => m.raw) ? btn('aut', '新兵自動就位') : '') + btn('all', '建造') + btn('hom', '基地') + (S.stage ? btn('kee', D.openFloors().length ? '主塔 +' : '主塔') : '') + (nx ? btn('blu', (S.gold >= cost ? '升階：' : '藍圖：') + nx.n, S.gold >= cost ? 'gold' : '') : '') + (S.stage > 1 ? btn('cut', cut ? '合上城堡' : '剖面') : '') + btn('tou', '欣賞') + (S.wave < last ? btn('go', '敵襲，開戰', 'pri') : btn('fin', '重新建一座', 'pri')) : ''; if (b !== botKey) { $('#bot').innerHTML = botKey = b; }
+  $('#tip').textContent = G.day ? (pv ? pv.t : cut ? '拖曳移動，右鍵或雙指旋轉，滾輪或雙指縮放。' : S.men.some(m => m.raw) ? '把黃圈的新兵拖到城牆、塔頂或城門上。' : S.wave < last ? X.waveOf(S.wave).name + '｜' + X.waveOf(S.wave).tip : '城堡已經守住，可以繼續建造和欣賞。') : ''; $('#tip').style.display = G.day && tab !== 'scout' && tab !== 'home' && tab !== 'keep' ? '' : 'none';
   if (G.day) $('#tip').style.bottom = (innerHeight - $('#bot').getBoundingClientRect().top + 9) + 'px';
 }
-$('#bot').addEventListener('click', e => { unlock(); const id = e.target.id; if (id === 'scout') { wipe(); sel = null; tab = tab === 'scout' ? null : 'scout'; Object.assign(to, VIEW.day()); panel(); } if (id === 'all') { sel = null; tab = tab === 'all' ? null : 'all'; panel(); } if (id === 'hir') { sel = null; tab = tab === 'hire' ? null : 'hire'; panel(); } if (id === 'hom') { sel = null; const on = tab === 'home'; wipe(); if (cut) { cut = false; rebuild(); } if (!on) return selectPlot(Math.max(0, X.freePlot())); tab = null; panel(); Object.assign(to, on ? VIEW.day() : homeView()); } if (id === 'aut') { X.muster(); play('build'); } if (id === 'cut') { wipe(); cut = !cut; sel = tab = null; Object.assign(to, cut ? { x: 1, z: -4, d: 47, a: .72, e: .72 } : VIEW.day()); rebuild(); panel(); } if (id === 'go') battle(); if (id === 'blu') openBlue(); if (id === 'tou') { wipe(); if (cut) { cut = false; rebuild(); } setTour(true); } if (id === 'fin') { X.load(true); back(); } hud(); });
+$('#bot').addEventListener('click', e => { unlock(); const id = e.target.id; if (id === 'scout') { wipe(); sel = null; tab = tab === 'scout' ? null : 'scout'; Object.assign(to, VIEW.day()); panel(); } if (id === 'all') { sel = null; tab = tab === 'all' ? null : 'all'; panel(); } if (id === 'hir') { sel = null; tab = tab === 'hire' ? null : 'hire'; panel(); } if (id === 'hom') { sel = null; const on = tab === 'home'; wipe(); if (cut) { cut = false; rebuild(); } if (!on) return selectPlot(Math.max(0, X.freePlot())); tab = null; panel(); Object.assign(to, on ? VIEW.day() : homeView()); } if (id === 'kee') { if (tab === 'keep') { tab = null; panel(); Object.assign(to, VIEW.day()); } else openKeep(); } if (id === 'aut') { X.muster(); play('build'); } if (id === 'cut') { wipe(); cut = !cut; sel = tab = null; Object.assign(to, cut ? { x: 1, z: -4, d: 47, a: .72, e: .72 } : VIEW.day()); rebuild(); panel(); } if (id === 'go') battle(); if (id === 'blu') openBlue(); if (id === 'tou') { wipe(); if (cut) { cut = false; rebuild(); } setTour(true); } if (id === 'fin') { X.load(true); back(); } hud(); });
 function battle() { wipe(); clearTimeout(admire.t); if (cut) { cut = false; rebuild(); } sel = tab = null; X.startWave(); panel(); Object.assign(to, VIEW.war()); war.begin(); hooks.alert(X.waveOf(S.wave).tip); hud(); }
-function dialog(h) { const d = $('#dlg'); d.firstElementChild.innerHTML = h; d.style.display = 'flex'; } $('#dlg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; unlock(); $('#dlg').style.display = 'none'; if (b.id === 'retry') { X.load(); back(); } if (b.id === 'reset') { X.load(true); back(); } if (b.id === 'next') openBlue(); if (b.id === 'tour') setTour(true); });
+function dialog(h) { const d = $('#dlg'); d.firstElementChild.innerHTML = h; d.style.display = 'flex'; } $('#dlg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; unlock(); $('#dlg').style.display = 'none'; if (b.id === 'retry') { const n = D.retry(); back(); if (n) { play('coin'); hooks.alert(`地窖裡藏著 ${n} 金，重整旗鼓`); } } if (b.id === 'reset') { X.load(true); back(); } if (b.id === 'next') openBlue(); if (b.id === 'tour') setTour(true); });
 function back() { wipe(); cut = false; drag = null; sel = tab = null; war.end(); rebuild(); Object.assign(to, VIEW.day()); panel(); hud(); }
 const hurtText = () => { const n = S.scars.wall.filter(g => g.fix < 1).length, d = ['', '門板裂開', '門板被撞斷幾片', '門板破了大洞', '城門被撞倒'][doorLv()], t = [n && `牆頂 ${n} 處缺口`, d].filter(Boolean).join('，'); return t ? `<p>${t}。工人已經開始修補。</p>` : ''; };
 hooks.dawn = r => { const c = r.did; r.did = c.push || c.stone || c.bal || c.cat || c.med ? `<p>守軍${[c.push && `推倒雲梯 ${c.push} 架`, c.stone && `丟石頭 ${c.stone} 次`, c.bal && `弩砲發射 ${c.bal} 次`, c.cat && `投石車發射 ${c.cat} 次`, c.med && `救回傷兵 ${c.med} 人`].filter(Boolean).join('、')}。</p>` : ''; back(); play('victory'); const end = S.wave >= X.WAVES.length, nx = X.STAGES[S.stage + 1], can = nx && S.gold >= X.stagePrice(S.stage + 1), crop = r.crop.reduce((a, c) => a + c[1], 0); r.crop.forEach(([k, n]) => hooks.say({ x: estateSite(k)[0], y: 4, z: estateSite(k)[2] }, '+' + n, 'gold'));
   const news = (r.promoted.length ? `<p>晉升 · ${r.promoted.join('、')}</p>` : '') + (r.lost.length ? `<p>追念 · ${r.lost.join('、')}</p>` : '');
   const best = end ? [...S.men, ...S.hurt, ...S.memorial].filter(m => m.kills).sort((a,b) => b.kills - a.kills).slice(0,3) : [];
   const helped = r.houses.length ? `<p class="helped"><b>房屋的功勞</b>　${r.houses.map(([k, t]) => `${X.UP[k].n}：${t}`).join('。')}。</p>` : '';
-  dialog(end ? `<h1>${escapeText(S.castleName)}守住了</h1>${news}${best.length ? `<p>守城功臣 · ${best.map(m => m.name + '（擊倒 ' + m.kills + ' 人）').join('、')}</p>` : ''}<p>你從一圈木柵開始，帶著守軍把它蓋成了「${X.STAGES[S.stage].n}」。一共擊倒 ${S.kills} 人。</p><button id="tour" class="pri">欣賞我的城堡</button>${nx ? '<button id="next">看看下一座城</button>' : ''}` : `<h1>第 ${S.wave} 波守住了</h1><p>擊倒 ${r.kills} 人，獎金 ${r.bonus} 金。${crop ? `基地送來 ${crop} 金（${r.crop.map(([k, n]) => X.UP[k].n + ' ' + n).join('、')}）。` : ''}${r.fallen ? `陣亡 ${r.fallen} 人。` : r.hurt.length ? '沒有人陣亡。' : '守軍全員平安。'}${r.hurt.length ? `重傷 ${r.hurt.length} 人（${r.hurt.join('、')}），在帳篷休養一波。` : ''}${r.back.length ? `${r.back.join('、')}傷好歸隊。` : ''}</p>${news}${r.did}${helped}${hurtText()}${nx ? `<p><b>${can ? `金幣夠了，可以蓋「${nx.n}」。` : `距離「${nx.n}」還差 ${X.stagePrice(S.stage + 1) - S.gold} 金。`}</b></p>` : ''}<button class="pri">回到城堡</button>`); };
-hooks.over = () => { hooks.alert('城旗倒下'); setTimeout(() => dialog(`<h1>城旗倒下了</h1><p>撐到第 ${S.wave + 1} 波。可以回到這一波開戰前，調整守軍再試一次。</p><button id="retry" class="pri">回到開戰前</button><button id="reset">重新開始</button>`), 1200); };
-const helpT = `<h1>築城</h1><p>你只有一圈木柵和兩個人。守住每一波，把賺來的錢蓋成真正的城堡。</p><p><b>城誌</b>　白天按左上城名改旗、查名冊、任命隊長。金色腰帶代表隊長。</p><p><b>敵軍</b>　白天在「軍情・專長」按「獸人 ⇄」可切換成人類，保留進度。</p><p><b>白天</b>　按「雇用」買人，再把人拖到你要的位置，城牆、塔頂、城門上都可以。點「藍圖」看下一座城的樣子。${touchy ? '單指拖曳移動，雙指縮放旋轉。' : '拖曳移動，右鍵旋轉，滾輪縮放。'}</p><p><b>基地</b>　到內院選地蓋房。從兩格擴建到六格，升級不占新地。可拆除改建，退回各級原價總和的一半。穀倉、木材坊和石料坊會在城外開闢產區。</p><p><b>戰鬥</b>　你看得到整座城，鏡頭照樣能拖曳、旋轉和縮放。頭上有金色記號的就是你。${touchy ? '點地面就會走過去；' : '點地面，或用 WASD 移動；'}點敵人就去打他或射他，點雲梯就去推，點機械就去操作，點警示標記就趕過去處理。${touchy ? '右下大按鈕' : '空白鍵'}對付眼前的敵人，可以按住。${touchy ? '' : '按 F 把鏡頭移到自己身上。'}</p><p><b>守軍</b>　照你擺的位置守著，也會自己分工推雲梯、丟石頭、修門和操作器具。有人重傷倒地時，等附近沒有敵人，同伴會把傷兵拖回帳篷；你先清掉旁邊的敵人，傷兵就有救。你站上去就由你接手，而且做得比他們快。敵人砍倒內院的城旗就輸了。</p>`;
+  dialog(end ? `<h1>${escapeText(S.castleName)}守住了</h1>${news}${best.length ? `<p>守城功臣 · ${best.map(m => m.name + '（擊倒 ' + m.kills + ' 人）').join('、')}</p>` : ''}<p>你從一圈木柵開始，帶著守軍把它蓋成了「${X.STAGES[S.stage].n}」。一共擊倒 ${S.kills} 人。</p><button id="tour" class="pri">欣賞我的城堡</button>${nx ? '<button id="next">看看下一座城</button>' : ''}` : `<h1>第 ${S.wave} 波守住了</h1><p>擊倒 ${r.kills} 人，獎金 ${r.bonus} 金。${crop ? `基地送來 ${crop} 金（${r.crop.map(([k, n]) => X.UP[k].n + ' ' + n).join('、')}）。` : ''}${r.fallen ? `陣亡 ${r.fallen} 人。` : r.hurt.length ? '沒有人陣亡。' : '守軍全員平安。'}${r.hurt.length ? `重傷 ${r.hurt.length} 人（${r.hurt.join('、')}），在帳篷休養一波。` : ''}${r.back.length ? `${r.back.join('、')}傷好歸隊。` : ''}${r.joined ? `${r.joined}在宴會上決定留下，正在內院等你安排。` : ''}</p>${news}${r.did}${helped}${hurtText()}${nx ? `<p><b>${can ? `金幣夠了，可以蓋「${nx.n}」。` : `距離「${nx.n}」還差 ${X.stagePrice(S.stage + 1) - S.gold} 金。`}</b></p>` : ''}<button class="pri">回到城堡</button>`); };
+hooks.over = () => { hooks.alert('城旗倒下'); setTimeout(() => dialog(`<h1>城旗倒下了</h1><p>撐到第 ${S.wave + 1} 波。可以回到這一波開戰前，調整守軍再試一次。${D.hoard() ? `地窖裡還藏著 ${D.hoard()} 金。` : ''}</p><button id="retry" class="pri">回到開戰前</button><button id="reset">重新開始</button>`), 1200); };
+const helpT = `<h1>築城</h1><p>你只有一圈木柵和兩個人。守住每一波，把賺來的錢蓋成真正的城堡。</p><p><b>城誌</b>　白天按左上城名改旗、查名冊、任命隊長。金色腰帶代表隊長。</p><p><b>敵軍</b>　白天在「軍情・專長」按「獸人 ⇄」可切換成人類，保留進度。</p><p><b>白天</b>　按「雇用」買人，再把人拖到你要的位置，城牆、塔頂、城門上都可以。點「藍圖」看下一座城的樣子。${touchy ? '單指拖曳移動，雙指縮放旋轉。' : '拖曳移動，右鍵旋轉，滾輪縮放。'}</p><p><b>基地</b>　到內院選地蓋房。從兩格擴建到六格，升級不占新地。可拆除改建，退回各級原價總和的一半。穀倉、木材坊和石料坊會在城外開闢產區。</p><p><b>主塔</b>　石門起在內院立起主塔，每升一階多一層。按「主塔」掀開牆面，每層二選一，選定後本局不能換。</p><p><b>戰鬥</b>　你看得到整座城，鏡頭照樣能拖曳、旋轉和縮放。頭上有金色記號的就是你。${touchy ? '點地面就會走過去；' : '點地面，或用 WASD 移動；'}點敵人就去打他或射他，點雲梯就去推，點機械就去操作，點警示標記就趕過去處理。${touchy ? '右下大按鈕' : '空白鍵'}對付眼前的敵人，可以按住。${touchy ? '' : '按 F 把鏡頭移到自己身上。'}</p><p><b>守軍</b>　照你擺的位置守著，也會自己分工推雲梯、丟石頭、修門和操作器具。有人重傷倒地時，等附近沒有敵人，同伴會把傷兵拖回帳篷；你先清掉旁邊的敵人，傷兵就有救。你站上去就由你接手，而且做得比他們快。敵人砍倒內院的城旗就輸了。</p>`;
 $('#help').onclick = () => dialog(helpT + '<button class="pri">知道了</button><button id="reset">重新開始</button>'); const sb = () => $('#snd').textContent = snd.on ? '聲音 開' : '聲音 關'; $('#snd').onclick = () => { unlock(); toggle(); sb(); }; sb();
 
 // ---- 主迴圈 ----
 const guests = [[.3 + 1.5 * sin(0), .4 + 1.5, PI], [.3 + 1.5 * sin(2.1), .4 + 1.5 * cos(2.1), -1.04], [.3 + 1.5 * sin(4.2), .4 + 1.5 * cos(4.2), 1.05]].map(([x, z, y], i) => ({ x: -LAY.gate.tx + x, z: LAY.gate.tz + z, y: 0, yaw: y, act: 'sit', mine: 1, kind: 'archer', seed: .21 + i * .27, t: i, tier: 2 }));
 guests.push({ x: LAY.gate.tx - 1, z: LAY.gate.tz - .6, y: 5.3, yaw: .9, act: 'idle', mine: 1, kind: 'sword', seed: .66, t: 0 }, { x: LAY.gate.tx + .9, z: LAY.gate.tz - .9, y: .16, yaw: .4, act: 'carry', mine: 1, kind: 'archer', seed: .83, t: 0 }, { x: -LAY.gate.tx + .5, z: LAY.gate.tz - 1.2, y: 5.3, yaw: .7, act: 'bow', mine: 1, kind: 'archer', seed: .43, t: 0 }); guests.forEach(g => g.tier = 2);
+let lodge = [], lodgeKey; const lodgers = () => { const k = Object.values(S.rooms).join(); if (k !== lodgeKey) { lodgeKey = k; lodge = keepFolk(S.rooms); } return lodge; };
 const v3 = V(0, 0, 0); const proj = (x, y, z) => { v3.set(x, y, z).project(cam); return v3.z > 1 ? null : [(v3.x + 1) / 2 * innerWidth, (1 - v3.y) / 2 * innerHeight]; };
 const HOT = new T.Color(4, 5, 5); let night = 0; function frame(dt, sim = true) {
   const paused = $('#dlg').style.display === 'flex'; if (sim && !paused && !cine) { let q = dt; if (G.slow > 0) { G.slow -= dt; q *= .25; } war.input(); while (q > 1e-4) { const s = min(q, 1 / 40); X.step(s); q -= s; } }
   if (tour) to.a += dt * .16; keyCam(dt); camera(dt); if (G.heroHurt) { G.heroHurt = 0; shakeT = .5; const h = $('#hurt'); h.style.opacity = 1; setTimeout(() => h.style.opacity = 0, 120); }
   night += ((G.day ? 0 : 1) - night) * min(1, dt * .8); const sx = G.day ? min(48, max(0, Math.round(C.x / 12) * 12)) : 0, sz = G.day && sx ? 9 - Math.round(sx / 12) * 8 : 9; sun.target.position.set(sx, 0, sz); sun.position.set(sx - 46 - night * 12, 74 - night * 16, sz + 46); sun.color.setRGB(1, .9 - night * .08, .74 - night * .16); sky.intensity = 2.1;
   updateGate(gate, G, G.t); drawGear(); crowd.begin(); if (cine) cineTick(dt); scarTick(dt); vill.draw(dt, crowd, G.day && !cine && !blue);
-  for (const g of engs) aimEngine(g.head, g.e); if (!cine && !blue) { for (const m of S.men) if (!(cut && m.at.g === 'top')) crowd.person(m, m.seed === S.captain); if (!cut) war.hero(crowd); else for (const g of guests) { g.t += dt; pose(g); crowd.person(g); } } for (const m of G.bodies) crowd.person(m); for (const m of G.aides) crowd.person(m); if (!cine && !blue) for (const m of G.ward) crowd.person(m);
+  for (const g of engs) aimEngine(g.head, g.e); if (!cine && !blue) { for (const m of S.men) if (!(cut === true && m.at.g === 'top')) crowd.person(m, X.isCaptain(m)); if (cut !== true) war.hero(crowd); if (cut) for (const g of [...(cut === true ? guests : []), ...lodgers()]) { g.t += dt; pose(g); crowd.person(g); } } for (const m of G.bodies) crowd.person(m); for (const m of G.aides) crowd.person(m); if (!cine && !blue) for (const m of G.ward) crowd.person(m);
   for (const f of G.foes) if (f.y > -3) { crowd.person(f); if (!f.dead && f.z < .5) crowd.xray(f, Math.abs(f.x) < 2.3 && f.z < 1 ? HOT : undefined); }
   for (const a of G.arrows) { const l = hypot(a.vx, a.vy, a.vz); crowd.arrow(a.x, a.y, a.z, a.vx / l, a.vy / l, a.vz / l, a.big ? 2.8 : 1.9, a.by.mine && !a.pierce && using('smithy', 'arrow') ? STEEL : undefined); } streak(dt); for (const a of G.stuck) crowd.arrow(a.x + a.dx * .15, a.y + a.dy * .15, a.z + a.dz * .15, a.dx, a.dy, a.dz, a.big ? 2.1 : 1);
   for (const p of G.props) crowd.prop(p); drawBits(crowd, dt); crowd.end(); war.draw(dt); markMen();

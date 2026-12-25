@@ -3,6 +3,7 @@ import * as T from '../lib/three.module.min.js';
 import { rand, noise } from './tex.js';
 import { gapW } from './scars.js';
 import { toRoad } from './village.js';
+import { buildKeep } from './donjon.js';
 import { LAY, TOWERH, CORNERH, WATCHH, MACH, SLOTS, wallTop, MED } from './layout.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z), smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -77,7 +78,7 @@ const flat = (h, k) => { const f = () => h; f.k = k; return f; };
 function ringMerlons(B, cx, cz, r, y, skip) { // 垛口在 30° 的倍數，人就站在那裡
   for (let i = 0; i < 12; i++) { const a = (i + .5) * Math.PI / 6; if (skip && skip(a)) continue; const w = r * .33; B.box('stone', cx + Math.sin(a) * (r - .28), y, cz + Math.cos(a) * (r - .28), w, 1.05, .6, a); B.box('flag', cx + Math.sin(a) * (r - .28), y + 1.05, cz + Math.cos(a) * (r - .28), w + .12, .14, .74, a); }
 }
-function slit(B, x, y, z, a) { const dx = Math.sin(a), dz = Math.cos(a); B.box('flag', x + dx * .01, y - .15, z + dz * .01, .62, 1.9, .12, a); B.box('black', x + dx * .06, y, z + dz * .06, .16, 1.55, .1, a); B.box('black', x + dx * .06, y + .72, z + dz * .06, .44, .16, .1, a); }
+export function slit(B, x, y, z, a) { const dx = Math.sin(a), dz = Math.cos(a); B.box('flag', x + dx * .01, y - .15, z + dz * .01, .62, 1.9, .12, a); B.box('black', x + dx * .06, y, z + dz * .06, .16, 1.55, .1, a); B.box('black', x + dx * .06, y + .72, z + dz * .06, .44, .16, .1, a); }
 
 function drum(B, cx, cz, r, h, cut, o = {}) { // 圓塔：厚牆、樓板、屋頂平台、垛口
   const inCut = a => { let d = ((a - CUT) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI; return Math.abs(d); }, w = 1.3, ph = h + 1.1;
@@ -140,6 +141,7 @@ function tent(B, x, z, r, ry) { const s = Math.sin(ry), c = Math.cos(ry), P = (u
 
 /** 建出某一階段的城堡。up.stage 決定輪廓，其他升級加在上面。尺寸讀 LAY，要先 applyStage。 */
 export function buildCastle(mats, up, cut) {
+  const kc = cut; if (cut === 'keep') cut = false; // 只掀開主塔
   const B = new Batch(), G = LAY.gate, st = up.stage, zf = .55, zb = G.back, w = 2.35, H = G.roof;
   if (st >= 2) {
     drum(B, -G.tx, G.tz, G.r, TOWERH, cut, { guard: 1, gap: Math.PI / 2, slits: [[-.5, 5.6], [.45, 5.6], [-1.3, 3.2], [0, 2.4], [-.9, 8]] });
@@ -229,14 +231,13 @@ export function buildCastle(mats, up, cut) {
   }
   if (up.stakes) for (let x = -30; x <= 30; x += 1.25) { if (Math.abs(x) < 2.6 || [16.5, 19.6, 14].some(q => Math.abs(Math.abs(x) - q) < 1)) continue; for (const [z, o] of [[14.2, 0], [16, .4]]) for (const q of [-1, 1]) { const p = V(x + o + q * .42, 1.5, z + .35), f = V(x + o - q * .42, -.3, z); B.beam('log', f, p, .1, 6); B.geo('log', new T.ConeGeometry(.1, .4, 6), new T.Matrix4().compose(p.clone().add(p.clone().sub(f).normalize().multiplyScalar(.2)), new T.Quaternion().setFromUnitVectors(V(0, 1, 0), p.clone().sub(f).normalize()), V(1, 1, 1))); }; }
   // 內院：跟著階段從營地長成聚落
-  const hall = LAY.hall; { // 醫療帳篷：前面排著草墊，旁邊有水桶、布條和擔架
+  { // 醫療帳篷：前面排著草墊，旁邊有水桶、布條和擔架
     tent(B, MED.x, MED.z, MED.r, 0); const f = MED.z + MED.r * 1.3; for (const s of [-1, 1]) { B.beam('log', V(MED.x + s * MED.r, 0, f), V(MED.x, MED.r * 1.35, f), .06); B.beam('dark', V(MED.x + s * MED.r, .9, f - .3), V(MED.x + s * (MED.r + 1), 0, f - .1), .02, 4); }
     for (const [x, z] of MED.beds) { B.box('wood', x, 0, z, 1.02, .16, 2.75); B.box('straw', x, .16, z, .94, .12, 2.65); B.box('canvas', x, .28, z + .05, .8, .03, 2.4); B.box('canvas', x, .28, z - 1.1, .7, .11, .36); }
     barrel(B, 13.7, 0, -17.4); B.box('wood', 13.6, 0, -16, .7, .55, .9, .1); for (let i = 0; i < 3; i++) B.cyl('canvas', 13.45 + i * .16, .55, -16.25 + i * .22, .07, .07, .2, 8);
   }
-  if (st === 0) { house(B, hall.x, hall.z, 5.5, 8, 2.9, 0, 'wood', 'straw'); tent(B, -16.5, -16, 1.5, -.3); B.cyl('rubble', -6, 0, -17, .9, .8, .25, 9); B.cyl('glow', -6, .2, -17, .35, .05, .8, 6); }
-  if (st === 1) { house(B, hall.x, hall.z, 7.5, 11, 4.4, 0); }
-  if (st >= 2) { house(B, hall.x, hall.z, 9, 13, 6.2, 0, 'stone'); B.box('stone', hall.x - 5.4, 0, hall.z + 3, 3.4, 12, 3.4); for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) B.box('stone', hall.x - 5.4 + i * 1.35, 12, hall.z + 3 + j * 1.35, .8, .9, .8); slit(B, hall.x - 5.4, 8, hall.z + 4.7, 0); }
+  if (st === 0) { house(B, LAY.keep.x, LAY.keep.z, 5.5, 8, 2.9, 0, 'wood', 'straw'); tent(B, -16.5, -16, 1.5, -.3); B.cyl('rubble', -6, 0, -17, .9, .8, .25, 9); B.cyl('glow', -6, .2, -17, .35, .05, .8, 6); }
+  buildKeep(B, st, up.rooms, kc);
   if (up.barracks) { const bx = LAY.barrX; house(B, bx, -11.3, 4.6, 6, 3.3, 1.55); B.box('dark', bx + 3.9, 0, -13.5, .12, 1.3, 2.4); for (let i = 0; i < 5; i++) B.box('dark', bx + 4.1, 0, -14.4 + i * .45, .05, 2.4, .05, 0, 0, .12); }
   ring(B, 'rubble', 'rubble', 7.5, -14, .8, 1.15, 0, () => .95, 0, Math.PI * 2, 20); disc(B, 'black', 7.5, -14, .85, .5, .1); for (const s of [-1, 1]) B.box('dark', 7.5 + s, .9, -14, .16, 1.6, .16); B.beam('log', V(6.3, 2.4, -14), V(8.7, 2.4, -14), .12);
   for (const [x, z, r] of [[10.5, -17, 1], [11.6, -16.3, .75]]) B.cyl('straw', x, 0, z, r, r * .55, r * 1.3, 10);
