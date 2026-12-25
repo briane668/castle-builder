@@ -122,6 +122,14 @@ function boulders(dt) {
     b.y = b.r * .8; b.done = .01; b.vx *= .12; b.vz *= .12; let n = 0; hooks.fx('dust', b.x, .2, b.z); hooks.fx('chips', b.x, .4, b.z); hooks.sfx('crash'); G.shakeHit = max(G.shakeHit || 0, .16);
     for (const f of G.foes) if (alive(f)) { const d = hypot(f.x - b.x, f.z - b.z); if (d > BR || f.y > 3) continue; X.hurtFoe(f, (d < 1.3 ? 150 : 82) * (f.armor && d > 1.3 ? .8 : 1), b.by); if (f.dead) { n++; f.falling = 1; f.imp = null; f.vy = 3.5 + random() * 3; f.vx = (f.x - b.x) / (d || 1) * 3.5; f.vz = (f.z - b.z) / (d || 1) * 3.5 + 1.2; } else if (!f.team) floor(f, b); else f.stag = .8; }
     for (const f of G.foes) if (alive(f) && !f.team && !f.kd && f.y < 3 && f.zone !== 'climb' && hypot(f.x - b.x, f.z - b.z) < BR + 1.6) floor(f, b); for (const t of G.teams) if (t.kind === 'ram' && hypot(t.x - b.x, t.z - b.z) < BR + 1) t.hp -= 130;
+    if (n > 1) {
+      G.shakeHit = max(G.shakeHit || 0, .38);
+      hooks.sfx('impact');
+      for (let i = 0; i < 7; i++) hooks.fx('dust', b.x + 2 * cos(i * .9), .1, b.z + 2 * sin(i * .9));
+      for (const f of G.foes) if (alive(f) && f.zone === 'field' && !f.team && !f.kd && hypot(f.x - b.x, f.z - b.z) < BR + 3) {
+        f.stag = max(f.stag || 0, .46); f.stagDir = 1;
+      }
+    }
     if (n > 2) hooks.say(b, `砸倒 ${n} 人`, 'hot'); return true;
   });
 }

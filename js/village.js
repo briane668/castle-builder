@@ -57,6 +57,16 @@ export function buildVillage(mats, up) {
   if (up.smithy) { patch(B, 'dirt', 36, -4.4, 5.4, 4.4); shed(B, 36, -6, 5.6, 5, 3, 'roof', false); smoke.push([...chimney(B, 34.3, -7.5, 5.6), 1.6]); B.box('rubble', 34.6, 0, -6, 1.9, 1.05, 1.8); B.box('glow', 34.6, 1.04, -6, 1.1, .06, 1); B.cyl('log', 36.7, 0, -5.2, .4, .36, .75, 10); B.box('iron', 36.7, .75, -5.2, .34, .32, .95, .5); barrel(B, 38.2, 0, -7.3); man(37.6, -4.4, -2.5, 'melee', { axe: 1 }); for (let i = 0; i < 8; i++) B.beam('iron', V(38.75, .1, -7.6 + i * .5), V(38.95, 1.7, -7.55 + i * .5), .035, 4); }
   if (up.smithy > 1) { house(B, 30.8, -8.5, 4.6, 5.6, 3.2, .15, 'plaster', 'roof'); for (let i = 0; i < 12; i++) B.cyl(i % 3 ? 'iron' : 'dark', 31 + R() * 2.2, .02 + (i >> 2) * .16, -3.7 + R() * 1.6, .3, .1, .26, 9); cart(B, 40.8, -1.6, 2.3, at => { for (let i = 0; i < 6; i++) at('iron', -.5 + (i % 3) * .5, .9 + (i > 2 ? .22 : 0), .2 * (i % 2), .16, .16, 2.2); }); man(35.3, -4.3, 2.7, 'push'); man(32.2, -1.8, 2.9, 'tend'); }
   // 市集
+  // 商街沿著市集南緣向東延伸，保留中央市集用地。
+  if (up.trade >= 2) {
+    patch(B, 'grit', 50 + (up.trade - 1) * 2.6, 4, up.trade * 2.8, 3);
+    for (let i = 0; i < up.trade; i++) {
+      const x = 50 + i * 5.2;
+      stall(B, x, 5, PI, ['green', 'red', 'cloth', 'canvas'][i], ['wood', 'straw']);
+      man(x, 5.9, PI, 'idle'); man(x + 1, 2.9, 0, 'idle');
+    }
+    cart(B, 46, 3, .2, at => at('straw', 0, .95, 0, 1.3, .75, 2.3));
+  }
   if (up.market) { patch(B, 'grit', 59, -4, 8.4, 6.4); const x = 59, z = -4; for (let i = 0; i < 3; i++) B.cyl('flag', x, i * .28, z, 1.7 - i * .45, 1.7 - i * .45, .28, 8); B.box('stone', x, .84, z, .42, 3.1, .42); B.box('stone', x, 3, z, 1.5, .34, .34); [[54.6, -7, .7, 'red', ['straw', 'cabbage']], [59.6, -9.2, 0, 'cloth', ['wood', 'canvas']], [64.6, -7.2, -.7, 'red', ['cabbage', 'soil']]].forEach(([a, b, r, c, g]) => { stall(B, a, b, r, c, g); man(a - sin(r) * .9, b - cos(r) * .9, r, 'idle'); }); man(55.9, -4.6, -2.4, 'idle'); man(60, -6.6, PI, 'idle'); man(62.6, -4.6, 2.4, 'idle', { sack: 1 }); }
   if (up.market > 1) { [[53.6, -.8, 1.6, 'cloth', ['canvas', 'straw']], [65.2, -1, -1.6, 'green', ['wood', 'red']]].forEach(([a, b, r, c, g]) => { stall(B, a, b, r, c, g); man(a - sin(r) * .9, b - cos(r) * .9, r, 'idle'); }); cart(B, 59.6, 2.2, 1.45, at => { at('cloth', 0, .87, -.4, 1.2, .8, 1.5); }); house(B, 74, -6.5, 6, 7.4, 4.6, -.4, 'plaster', 'roof'); smoke.push(chimney(B, 75.6, -10.3, 8.6)); for (let i = 0; i < 4; i++) barrel(B, 57 + (i % 2) * 1, i > 3 ? 1 : 0, -.4 + (i >> 1)); man(61.8, .4, 3, 'idle'); man(56.2, -1.5, -1.5, 'idle'); man(58.2, .6, 2, 'tend'); }
   return { B, smoke, men, sails, wheat };
@@ -69,7 +79,7 @@ export function makeVillage(scene, mats) {
   const ear = new T.BufferGeometry(), P = [], N = []; for (let k = 0; k < 4; k++) { const a = k * 1.6 + .3, x = cos(a), z = sin(a); P.push(x * .1 - z * .05, 0, z * .1 + x * .05, x * .1 + z * .05, 0, z * .1 - x * .05, x * .26, .95 + k % 2 * .16, z * .26); N.push(.2, .9, .2, .2, .9, .2, .2, .9, .2); } ear.setAttribute('position', new T.Float32BufferAttribute(P, 3)); ear.setAttribute('normal', new T.Float32BufferAttribute(N, 3));
   const LV = ['homes', 'farm', 'mill', 'lumber', 'quarry', 'smithy', 'market'];
   const V2 = {
-    rebuild(up) { const k = LV.map(q => up[q]).join(); if (k === key) return; key = k; if (g) { scene.remove(g); g.traverse(m => m.geometry && m.geometry !== ear && m.geometry.dispose()); } now = buildVillage(mats, up); g = now.B.build(mats); sails = null;
+    rebuild(up) { const k = [...LV.map(q => up[q]), up.trade].join(); if (k === key) return; key = k; if (g) { scene.remove(g); g.traverse(m => m.geometry && m.geometry !== ear && m.geometry.dispose()); } now = buildVillage(mats, up); g = now.B.build(mats); sails = null;
       if (now.sails) { sails = now.sails.build(mats); const [x, y, z, a] = now.sails.at; sails.position.set(x, y, z); sails.rotation.set(0, a, 0, 'YXZ'); g.add(sails); }
       if (now.wheat.length) { const I = new T.InstancedMesh(ear, mats.wheat, now.wheat.length), c = new T.Color(); now.wheat.forEach(([x, y, z, r, s], i) => { I.setMatrixAt(i, M.compose(V(x, y, z), Q.setFromAxisAngle(V(0, 1, 0), r), V(s, s, s))); I.setColorAt(i, c.setHSL(.115 + r * .003, .62, .5 + s * .1)); }); I.receiveShadow = true; I.frustumCulled = false; g.add(I); }
       scene.add(g); folk.length = 0; now.men.forEach((m, i) => folk.push({ ...m, y: 0, x0: m.x, mine: 1, folk: 1, kind: 'archer', seed: (i * .618 + .13) % 1, t: i * 1.7, phase: 0, unarmed: m.axe ? 0 : 1, mv: 0 }));

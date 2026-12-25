@@ -2,6 +2,7 @@
 import { clamp } from './util.js';
 export const LAY = {
   gate: { tx: 6.9, tz: -3.6, r: 4.6, back: -8.6, roof: 9.4 }, wallZ: -4, wallIn: 11, wallOut: 23.5, cr: 3.7, back: -32,
+  screenZ: 9, screenHalf: 2,
   portZ: -.75, doorZ: -7.2, stairX: 12.6, hall: { x: 0, z: -25.5 }, flag: { x: 3.6, z: -15.5 }, ladderFoot: -.7, spawnZ: 66,
 };
 export const WALLH = [3.4, 6.2], TOWERH = 11, CORNERH = 9, WATCHH = 6.8;

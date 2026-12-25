@@ -199,11 +199,33 @@ export function buildCastle(mats, up, cut) {
     s < 0 ? run(-xo, zB, -xo, z) : run(xo, z, xo, zB); s < 0 ? run(0, zB, -xo, zB) : run(xo, zB, 0, zB);
     if (lv) { drum(B, s * xo, z, LAY.cr, CORNERH, false, { slits: [[s * .6, 4.5], [s * 1.5, 3], [0, 3]] }); drum(B, s * xo, zB, LAY.cr * .86, CORNERH * .92, false, {}); }
     else { if (watch) timber(B, s * xo, z, WATCHH); else timber(B, s * xo, z, h, 1.2, false); timber(B, s * xo, zB, h + (st ? 1.6 : 0), 1.3, st > 0); }
+    if (up.volley >= 2) {
+      // 角塔外緣掛雙尾旗，旗杆旁放備用箭束。
+      const y = lv ? CORNERH : WATCHH, x = s * (xo + (lv ? 2.5 : 1.65));
+      B.beam('log', V(x, y, z), V(x, y + 5, z), .09);
+      for (let i = 0; i < 2; i++) {
+        const a = y + 4.8 - i * .85;
+        B.quad(i ? 'canvas' : 'red', V(x, a, z), V(x + s * 2.6, a - .2, z + .3), V(x + s * 2.2, a - .7, z + .3), V(x, a - .65, z), V(0, 0, 1), [[0, 1], [1, 1], [1, 0], [0, 0]]);
+      }
+      B.cyl('wood', x, y, z - .7, .34, .28, 1, 10);
+      for (let j = -2; j <= 2; j++) B.beam('log', V(x, y + .8, z - .7), V(x + j * .19, y + 1.8, z - .7), .035);
+    }
     if (up.hoard && !lv) { // 牆頂木棚
       const a = s * 11.4, b = s * 21.4, l = Math.abs(b - a), m = (a + b) / 2, y = h + 3.35; for (let i = 0; i <= 4; i++) { const x = a + (b - a) * i / 4; B.beam('log', V(x, h, z - 1.05), V(x, y, z - 1.05), .11); }
       for (const [z0, z1] of [[z - .05, z - 1.75]]) B.quad('straw', V(m - l / 2 - .3, y - .45, z0), V(m + l / 2 + .3, y - .45, z0), V(m + l / 2 + .3, y + .45, z1), V(m - l / 2 - .3, y + .45, z1), V(0, 1, z0 > z ? 1 : -1), [[0, 0], [1, 0], [1, 1], [0, 1]]);
     }
     const sx = s * LAY.stairX, n = Math.round(h / .42); for (let i = 0; i < n; i++) B.box(lv ? 'flag' : 'wood', sx, 0, z - 1.5 - (i + .5) * .42, 1.9, h * (1 - (i + .5) / n), .43);
+  }
+  if (up.screen >= 2) {
+    for (let x = -28; x <= 28; x += 4) {
+      const z = LAY.screenZ, h = .65 + up.screen * .18;
+      for (const side of [-1, 1]) {
+        const a = x + side * 1.35;
+        for (const d of [-1, 1]) B.beam('log', V(a, 0, z - d * .85), V(a, h, z + d * .85), .13);
+      }
+      B.beam('log', V(x - 1.8, h / 2, z), V(x + 1.8, h / 2, z), .18);
+      if (x % 8 === 0) B.box('red', x, h / 2, z, .5, .38, .39);
+    }
   }
   if (up.stakes) for (let x = -30; x <= 30; x += 1.25) { if (Math.abs(x) < 2.6 || [16.5, 19.6, 14].some(q => Math.abs(Math.abs(x) - q) < 1)) continue; for (const [z, o] of [[14.2, 0], [16, .4]]) for (const q of [-1, 1]) { const p = V(x + o + q * .42, 1.5, z + .35), f = V(x + o - q * .42, -.3, z); B.beam('log', f, p, .1, 6); B.geo('log', new T.ConeGeometry(.1, .4, 6), new T.Matrix4().compose(p.clone().add(p.clone().sub(f).normalize().multiplyScalar(.2)), new T.Quaternion().setFromUnitVectors(V(0, 1, 0), p.clone().sub(f).normalize()), V(1, 1, 1))); }; }
   // 內院：跟著階段從營地長成聚落

@@ -54,7 +54,7 @@ function strikeFoes(h) { // 一劍掃過面前的人；連續第三劍會把人�
     else if (big && f.shield && !f.dead) { splitShield(f, dx / d * 3, dz / d * 3); f.stag = .7; hooks.say(f, '盾牌劈開！', 'hot'); }
     else if (!f.dead && f.zone !== 'climb') { const k = big ? 1.1 : .35; f.stag = big ? .7 : .35; if (f.zone === 'yard') { f.x += dx / d * k; f.z += dz / d * k; } else f.x += Math.sign(dx || 1) * k; }
   }
-  if (n) { G.slow = big ? .14 : .05; G.shakeHit = big ? .25 : .1; }
+  if (n) { if (big) hooks.sfx('heavy'); G.slow = big ? .14 : .05; G.shakeHit = big ? .25 : .1; }
 }
 function aimAt(h, want) { // 自動挑最近、而且城牆沒有擋住的敵人；want 是玩家點的那個，射得到就先射他
   const L = [...(want && alive(want) && want.z < 48 ? [[-99, want]] : []), ...G.foes.filter(f => alive(f) && f.z > .6 && f.z < 48).map(f => [hypot(f.x - h.x, f.z - h.z) - (f.team ? 5 : 0) - (f.kind === 'bow' ? 4 : 0), f])].sort((a, b) => a[0] - b[0]).slice(0, 7);

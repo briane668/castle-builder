@@ -2,11 +2,82 @@
 import * as T from '../lib/three.module.min.js';
 import { SCALE, shieldOf, PARTS } from './pose.js';
 
+const HIDE = [0x74844c, 0x687357, 0x889458, 0x52664a];
 const CAP = 420, C = h => new T.Color(h);
 function paint(g, fn) { g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const q = fn(p.getX(i), p.getY(i), p.getZ(i)); c.set([q.r, q.g, q.b], i * 3); } g.setAttribute('color', new T.BufferAttribute(c, 3)); return g; }
 function merge(L) { const n = { position: [], normal: [], color: [] }; for (let g of L) { if (!g.attributes.color) g = paint(g, () => C(0xffffff)); if (g.index) g = g.toNonIndexed(); for (const k in n) for (const v of g.attributes[k].array) n[k].push(v); } const o = new T.BufferGeometry(); for (const k in n) o.setAttribute(k, new T.Float32BufferAttribute(n[k], 3)); return o; }
 const lathe = (P, n = 10) => new T.LatheGeometry(P.map(([r, y]) => new T.Vector2(r, y)), n), at = (g, x, y, z, rx = 0, ry = 0, rz = 0) => { g.rotateX(rx); g.rotateY(ry); g.rotateZ(rz); return g.translate(x, y, z); }, tint = (g, h) => paint(g, () => C(h));
 const box = (w, h, d, x = 0, y = 0, z = 0) => new T.BoxGeometry(w, h, d).translate(x, y, z);
+
+// 所有獸人共用幾何。臉部零件保留固定色，皮膚與衣料再依個體選色。
+function orcParts() {
+  const spike = (r, h, x, y, z, tilt, color) => tint(at(new T.ConeGeometry(r, h, 6), x, y, z, .12, 0, tilt), color);
+  const rust = g => paint(g, (x, y, z) => C(Math.sin(92*x + 31*y + 60*z) > .32 ? 0x8b5032 : 0x494443));
+  const parts = {};
+  for (const [i, skin] of HIDE.entries()) {
+    const flesh = g => paint(g, (x,y,z) => C(skin).multiplyScalar(.87 + .2 * Math.sin(x*76 + y*42 + z*73)));
+    const face = [
+      flesh(new T.SphereGeometry(.119, 10, 8).scale(.99,1.1,.93)),
+      flesh(box(.173,.087,.141,0,-.081,.064)),
+      flesh(box(.072,.048,.055,0,-.016,.117)),
+      tint(box(.147,.021,.026,0,-.059,.131),0x29170f),
+      tint(at(box(.015,.1,.012),.061,-.023,.115,0,0,-.35),0x702d1c)
+    ];
+    for (const s of [-1,1]) {
+      face.push(flesh(at(new T.ConeGeometry(.05,.17,5),s*.135,.012,-.035,-.5,0,-s*1.04)),
+        tint(box(.065,.03,.03,s*.05,.012,.096),0x191711),
+        tint(box(.032,.012,.008,s*.049,.01,.114),0xffb528),
+        flesh(at(box(.096,.032,.056),s*.05,.035,.098,0,0,s*.32)),
+        spike(.019, s === 1 && i === 1 ? .045 : .085,s*.061,-.041,.145,s*.17,0xe4c98c));
+    }
+    parts['orc'+i] = merge(face);
+  }
+  const harness = [
+    tint(at(box(.058,.96,.036),0,.54,.124,0,0,-.29),0x372517),
+    rust(box(.075,.105,.036,.034,.63,.15)),
+    rust(at(new T.SphereGeometry(.126,8,5,0,6.29,0,1.86),-.192,.84,0)),
+    spike(.035,.19,-.278,.969,0,.62,0x988267),
+    spike(.031,.153,-.195,1,0,.22,0x786855)
+  ];
+  for (let i=0;i<5;i++) {
+    const x=(i-2)*.066;
+    harness.push(tint(at(box(.068,.54+(i*3%5)*.08,.025),x,-.12,.152-Math.abs(x)*.27,0,0,x*.6),i%2?0x5d2519:0x3b3125));
+  }
+  parts.harness = merge(harness);
+  parts.scrap = merge([rust(at(new T.SphereGeometry(.15,10,6,0,6.29,0,1.68),0,.034,0)),
+    rust(box(.038,.112,.03,0,.036,.152)),
+    ...[-1,1].map(s=>spike(.039,.164,s*.116,.147,0,-s*.53,0x827568))]);
+  parts.cleaver = merge([tint(box(.038,.81,.038,0,.26,0),0x49311d),
+    rust(box(.068,.34,.138,0,.53,.055)),rust(at(box(.043,.244,.062),0,.55,.143,.19)),
+    spike(.038,.147,0,.711,0,.04,0xb39971)]);
+  // 缺角的木盾，鐵箍橫跨五片不同長度的木板。
+  const boards = [];
+  for (let i=-2;i<=2;i++) {
+    const h = [.64,.86,.96,.81,.72][i+2];
+    boards.push(tint(box(.119,h,.06,i*.123,.37-h/2-(i===1?.08:0),0), [0x573321,0x82452c,0x642b1d,0x713d25,0x502d24][i+2]));
+    boards.push(tint(at(box(.035,.44-i*.04,.012),i*.077,.06,.038,0,0,-.28),0xc2a779));
+  }
+  for (const y of [-.24,.24]) {
+    boards.push(rust(box(.64,.059,.09,0,y,0)));
+    for(const x of [-.25,.25]) boards.push(tint(box(.036,.036,.03,x,y,.051),0xa09883));
+  }
+  boards.push(rust(at(new T.ConeGeometry(.1,.19,7),0,0,.11,Math.PI/2)));
+  parts.boards = merge(boards);
+  const plates = [rust(at(new T.SphereGeometry(.14,8,6,0,6.29,0,1.95),.18,.85,0))];
+  for (let i=0;i<3;i++) {
+    plates.push(rust(at(box(.31+i*.018,.17,.055),0,.35+i*.17,.142,0,0,(i-1)*.09)));
+    plates.push(spike(.035,.17,.14+i*.06,1.01,0,-.22*i,0xaea086));
+  }
+  parts.plates = merge(plates);
+  const tatters = lathe([[.15,0],[.193,.45],[.22,1]], 18), pos = tatters.attributes.position;
+  for (let i=0;i<pos.count;i++) if (pos.getY(i)>.9) {
+    const n = Math.round(Math.atan2(pos.getX(i),pos.getZ(i))*9/Math.PI);
+    pos.setY(i,.81 + .31*Math.cos(n*2.7) + .11*Math.sin(n*1.6));
+  }
+  tatters.computeVertexNormals();
+  parts.tatters = paint(tatters, (x,y,z) => C(0xffffff).multiplyScalar((1-.55*y)*(.85+.15*Math.sin(x*62+z*34))));
+  return parts;
+}
 
 function geos() {
   const skin = 0xd2a07a, W = 0xffffff, iron = 0x9a9c9e, wood = 0x7a5533;
@@ -17,7 +88,7 @@ function geos() {
   const glove = tint(new T.SphereGeometry(.047, 7, 6).scale(1, .7 / .29 * .5, 1).translate(0, 1.05, 0), skin);
   const bow = new T.TubeGeometry(new T.CatmullRomCurve3([[-.02, -.5], [.03, -.42], [.02, -.25], [0, 0], [.02, .25], [.03, .42], [-.02, .5]].map(([z, y]) => new T.Vector3(0, y, z > .01 ? -z * 9 : z < -.01 ? -.36 : -z * 9)).map((v, i) => { v.z = [-1, -.72, -.22, 0, -.22, -.72, -1][i]; return v; })), 18, .013, 5); // z 方向 -1..0，繪製時縮放成弓臂深度
   return {
-    head, torso: merge([torso, belt]), skirt: lathe([[.15, 0], [.2, .5], [.235, 1]], 12), arm: limb(.058, .046, .04), fore: merge([limb(.047, .036, .033), glove]), thigh: limb(.085, .06, .055),
+    ...orcParts(), head, torso: merge([torso, belt]), skirt: lathe([[.15, 0], [.2, .5], [.235, 1]], 12), arm: limb(.058, .046, .04), fore: merge([limb(.047, .036, .033), glove]), thigh: limb(.085, .06, .055),
     shin: paint(limb(.06, .043, .046), (x, y) => C(y > .3 ? 0x4a3322 : W)), foot: tint(box(.09, .075, .25, 0, 0, .06), 0x3c2918),
     hair: tint(at(new T.SphereGeometry(.115, 10, 6, 0, 6.3, 0, 1.75), 0, .012, -.012, -.25), W), beard: at(new T.SphereGeometry(.07, 8, 6).scale(1, 1, .8), 0, -.085, .05),
     kettle: merge([at(new T.SphereGeometry(.122, 12, 6, 0, 6.3, 0, 1.6), 0, .035, 0), at(new T.CylinderGeometry(.115, .2, .045, 14), 0, .04, 0)]), nasal: merge([at(new T.ConeGeometry(.125, .21, 12), 0, .125, 0), at(new T.CylinderGeometry(.128, .128, .05, 12), 0, .035, 0), box(.026, .1, .02, 0, -.01, .125)]),
@@ -60,14 +131,17 @@ export class Crowd {
     if (A.rag) { const a = j[9] - j[12], b = j[10] - j[13], e = j[11] - j[14]; fx = b * U[2] - e * U[1]; fy = e * U[0] - a * U[2]; fz = a * U[1] - b * U[0]; const n = Math.hypot(fx, fy, fz) || 1; fx /= n; fy /= n; fz /= n; } // 躺著時由肩線決定正面
     const sx = j[9] - j[12], sy = j[10] - j[13], sz = j[11] - j[14], tf = [sy * U[2] - sz * U[1], sz * U[0] - sx * U[2], sx * U[1] - sy * U[0]].map(v => -v); // 胸口跟著肩線轉
     if (tf[0] * fx + tf[1] * fy + tf[2] * fz < 0) for (let i = 0; i < 3; i++) tf[i] *= -1;
-    this.seg('torso', ...pel, ...nk, ...tf, L.top, S * L.bulk); const kx = (j[33] + j[36]) / 2, ky = (j[34] + j[37]) / 2, kz = (j[35] + j[38]) / 2, m = L.robe; this.seg('skirt', pel[0] + U[0] * .06, pel[1] + U[1] * .06, pel[2] + U[2] * .06, pel[0] + (kx - pel[0]) * m, pel[1] + (ky - pel[1]) * m, pel[2] + (kz - pel[2]) * m, fx, fy, fz, L.top, S * L.bulk * .95, S * (.8 + (A.mv || 0) * .3));
-    sg('arm', 3, 5, L.sleeve); sg('arm', 4, 6, L.sleeve); sg('fore', 5, 7, L.sleeve); sg('fore', 6, 8, L.sleeve); sg('thigh', 9, 11, L.leg); sg('thigh', 10, 12, L.leg); sg('shin', 11, 13, L.leg); sg('shin', 12, 14, L.leg);
+    this.seg('torso', ...pel, ...nk, ...tf, L.top, S * L.bulk); const kx = (j[33] + j[36]) / 2, ky = (j[34] + j[37]) / 2, kz = (j[35] + j[38]) / 2, m = L.robe; this.seg(A.orc ? 'tatters' : 'skirt', pel[0] + U[0] * .06, pel[1] + U[1] * .06, pel[2] + U[2] * .06, pel[0] + (kx - pel[0]) * m, pel[1] + (ky - pel[1]) * m, pel[2] + (kz - pel[2]) * m, fx, fy, fz, L.top, S * L.bulk * .95, S * (.8 + (A.mv || 0) * .3));
+    if (A.orc) this.seg('harness', ...pel, ...nk, ...tf, WHITE, S * L.bulk);
+    if (A.orc && A.armor) this.seg('plates', ...pel, ...nk, ...tf, WHITE, S * L.bulk);
+    const armWidth = A.orc ? S * L.bulk * 1.12 : S;
+    sg('arm', 3, 5, L.sleeve, armWidth); sg('arm', 4, 6, L.sleeve, armWidth); sg('fore', 5, 7, L.sleeve, armWidth); sg('fore', 6, 8, L.sleeve, armWidth); sg('thigh', 9, 11, L.leg); sg('thigh', 10, 12, L.leg); sg('shin', 11, 13, L.leg); sg('shin', 12, 14, L.leg);
     for (const i of [13, 14]) { const [x, y, z] = P(i); this.seg('foot', x, y, z, x + U[0] * .1, y + U[1] * .1, z + U[2] * .1, fx, fy, fz, WHITE, S, S, S); }
-    const top = (k, col, q = S) => this.seg(k, ...hd, hd[0] + U[0], hd[1] + U[1], hd[2] + U[2], fx, fy, fz, col, q, q, q); top('head', L.skin); if (L.beard) top('beard', L.hair); if (L.helm && !A.bare) top(L.helm, L.hc); else top('hair', L.hair);
+    const top = (k, col, q = S) => this.seg(k, ...hd, hd[0] + U[0], hd[1] + U[1], hd[2] + U[2], fx, fy, fz, col, q, q, q); top(L.face || 'head', L.skin); if (L.beard) top('beard', L.hair); if (L.helm && !A.bare) top(L.helm, L.hc); else if (!A.orc) top('hair', L.hair);
     if (A.band) { top('band', LINEN); this.seg('sash', ...pel, ...nk, ...tf, LINEN, S * L.bulk); }
     if (L.cape) this.seg('cape', pel[0] - fx * .05 - U[0] * .55, pel[1] - .55 * U[1], pel[2] - fz * .05 - U[2] * .55, nk[0], nk[1], nk[2], fx, fy, fz, L.cape, S * 1.05);
     if (L.quiver) { const q = [nk[0] - fx * .24 - c * .1, nk[1] - .28 - fy * .24, nk[2] - fz * .24 + s * .1]; this.seg('quiver', ...q, q[0] - c * .25, q[1] + 1, q[2] + s * .25, fx, fy, fz, WHITE, S, S, S); }
-    const down = A.dead || (A.fall || 0) > .4; if (A.shield) { if (down) { const h = P(7); this.seg('kite', ...h, h[0] + s, h[1] + .1, h[2] + c, 0, 1, 0, L.sh, S, S, S); } else if (['climb', 'push', 'drag', 'tend'].includes(A.act)) this.seg('kite', nk[0] - s * .3, nk[1] - .35, nk[2] - c * .3, nk[0] - s * .3, nk[1] + 1, nk[2] - c * .3, -s, 0, -c, L.sh, S, S, S); else { const h = shieldOf(A); this.seg('kite', h.x, h.y, h.z, h.x, h.y + 1, h.z, s, 0, c, L.sh, S, S, S); if (A.sa) for (const q of A.sa) this.arrow(h.x + q.x * c - s * .05, h.y + q.y, h.z - q.x * s - c * .05, q.d[0] * c + q.d[2] * s, q.d[1], -q.d[0] * s + q.d[2] * c); } }
+    const shield = A.orc ? 'boards' : 'kite', down = A.dead || (A.fall || 0) > .4; if (A.shield) { if (down) { const h = P(7); this.seg(shield, ...h, h[0] + s, h[1] + .1, h[2] + c, 0, 1, 0, L.sh, S, S, S); } else if (['climb', 'push', 'drag', 'tend'].includes(A.act)) this.seg(shield, nk[0] - s * .3, nk[1] - .35, nk[2] - c * .3, nk[0] - s * .3, nk[1] + 1, nk[2] - c * .3, -s, 0, -c, L.sh, S, S, S); else { const h = shieldOf(A); this.seg(shield, h.x, h.y, h.z, h.x, h.y + 1, h.z, s, 0, c, L.sh, S, S, S); if (A.sa) for (const q of A.sa) this.arrow(h.x + q.x * c - s * .05, h.y + q.y, h.z - q.x * s - c * .05, q.d[0] * c + q.d[2] * s, q.d[1], -q.d[0] * s + q.d[2] * c); } }
     const R = P(8), Lh = P(7);
     if (A.unarmed) { /* 武器已經脫手 */ } else if (A.act === 'melee') { const w = A.swing || 0, fo = [R[0] - j[18], R[1] - j[19], R[2] - j[20]], n = Math.hypot(...fo) || 1; if (A.spear) this.seg('spear', ...R, R[0] + s * .9, R[1] + (down ? 0 : w ? .05 : .75), R[2] + c * .9, 0, 1, 0, WHITE, S, S, S); else { const b = w ? .5 : 1.1; this.seg(L.arm, ...R, R[0] + fo[0] / n * .7 + s * .2, R[1] + fo[1] / n * .5 + (down ? 0 : b), R[2] + fo[2] / n * .7 + c * .2, s, 0, c, WHITE, S, S, S); } }
     else if (A.act === 'bow' && !A.dead) {
@@ -88,6 +162,16 @@ function look(A) {
   if (A.mine && !tier) return { ...o, top: C(A.kind === 'sword' ? 0x4c5f7a : 0x5a6a78), sleeve: pick([0xa89878, 0x8f7f60, 0xb8a888], 2), leg: pick([0x5b4a36, 0x6a5a44, 0x4a4238], 4), helm: A.kind === 'sword' ? 'kettle' : r(6) > .5 ? 'hood' : null, hc: A.kind === 'sword' ? C(0x7c7468) : C(0x5a4a34), sh: C(0x7a5a38), quiver: A.kind === 'archer', robe: .55 };
   if (A.mine && tier > 1) return { ...o, top: C(A.kind === 'sword' ? 0x1f3f86 : 0x2c5aa6), sleeve: A.kind === 'archer' ? mail : plate, leg: A.kind === 'archer' ? C(0x4a4238) : mail, helm: A.kind === 'sword' ? 'great' : A.kind === 'xbow' ? 'nasal' : 'kettle', hc: plate, quiver: A.kind === 'archer', bulk: A.kind === 'sword' ? 1.2 : 1.08, robe: .95, wood: C(0xb07a35) };
   if (A.mine) return { ...o, top: C(A.kind === 'sword' ? 0x274b8a : A.kind === 'xbow' ? 0x33598c : 0x3a68a8), sleeve: A.kind === 'sword' ? C(0x85888c) : pick([0xc9bd9c, 0xb8a888, 0xd6ccb4], 2), leg: pick([0x5b4a36, 0x6a5a44, 0x4a4238], 4), helm: A.kind === 'archer' ? (r(6) > .5 ? 'hood' : 'kettle') : A.kind === 'xbow' ? 'kettle' : 'nasal', hc: A.kind === 'archer' && r(6) > .5 ? C(0x46505c) : C(0xb4b7ba), quiver: A.kind === 'archer', bulk: A.kind === 'sword' ? 1.1 : 1, robe: A.kind === 'sword' ? .9 : .6 };
+  if (A.orc) {
+    const hunter = A.kind === 'bow', heavy = A.kind === 'knight', guard = A.kind === 'shield';
+    const face = r(4)*4 | 0;
+    return { ...o, face: 'orc'+face, skin: WHITE, beard: false, bulk: A.build,
+      helm: heavy || guard || (!hunter && r(6) > .6) ? 'scrap' : null, hc: WHITE,
+      sleeve: heavy ? C(0x665749) : C(HIDE[face]),
+      top: heavy ? C(0x483e39) : hunter ? C(0x615131) : pick([0x782b1b,0x53241e,0x76432a],3),
+      sh: WHITE, leg: C(0x40342d), robe: .7 + r(8)*.35,
+      quiver: hunter, arm: heavy || r(9) > .42 ? 'cleaver' : 'axe' };
+  }
   if (A.kind === 'knight') return { ...o, top: C(0x8e1f1c), sleeve: C(0x7c7f83), leg: C(0x777a7e), helm: 'great', hc: C(0xa9acaf), bulk: 1.22, robe: 1, beard: false };
   if (A.kind === 'shield') return { ...o, top: C(0xa33a2a), sleeve: C(0x77706a), leg: C(0x4c4034), helm: 'nasal', sh: C(0xa3261f), bulk: 1.08 };
   if (A.kind === 'bow') return { ...o, top: C(0x7d5a2c), sleeve: C(0xa99878), leg: C(0x4e4030), helm: r(6) > .5 ? 'hood' : null, hc: C(0x5c4426), quiver: 1 };

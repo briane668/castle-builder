@@ -20,14 +20,14 @@ export function pose(A) {
   if (A.rag) return A.j; // 倒下的人交給 react.js 的關節物理
   const mv = A.mv || 0, ph = A.phase || 0, act = A.act, fall = A.fall || 0, st = A.stag || 0;
   const knee = A.knee || 0, c = A.crouch || 0, sit = act === 'sit', climb = act === 'climb';
-  let lean = (A.lean || 0) + mv * .08 - st * .35 * (A.stagDir || 1) + c * .35 + knee * .3, tw = (A.jolt || 0) * Math.min(1, st * 2.5);
+  let lean = (A.orc ? .105 : 0) + (A.lean || 0) + mv * .08 - st * .35 * (A.stagDir || 1) + c * .35 + knee * .3, tw = (A.jolt || 0) * Math.min(1, st * 2.5);
   const limp = A.limp ? Math.max(0, Math.sin(ph)) * .1 : 0, breath = Math.sin((A.t || 0) * 1.7 + (A.seed || 0) * 9) * .006;
   if (act === 'push') lean += .4; if (act === 'drag') lean += .62; if (act === 'tend') lean += .25;
   const aim = act === 'bow' ? A.raise || 0 : 0;
   if (aim) tw = 1.15 * aim;
   const pel = [0, sit ? .5 : .93 - c * .36 - limp - knee * .4 + Math.abs(Math.cos(ph)) * .025 * mv, 0], sl = Math.sin(lean), cl = Math.cos(lean);
-  const at = (h, z = 0) => [0, pel[1] + h * cl - z * sl, h * sl + z * cl], neck = at(.5 + breath), head = at(.7 + breath, .03);
-  const sc = at(.44 + breath), sx = Math.cos(tw) * .2, sz = Math.sin(tw) * .2, shL = [sx, sc[1], sc[2] + sz], shR = [-sx, sc[1], sc[2] - sz];
+  const at = (h, z = 0) => [0, pel[1] + h * cl - z * sl, h * sl + z * cl], neck = at(.5 + breath), head = at(.7 + breath, A.orc ? .085 : .03);
+  const sc = at(.44 + breath), width = .2 * (A.build || 1), sx = Math.cos(tw) * width, sz = Math.sin(tw) * width, shL = [sx, sc[1], sc[2] + sz], shR = [-sx, sc[1], sc[2] - sz];
   const s = Math.sin(ph), k = Math.cos(ph), sp = aim * .2;
   let foL = [.11 + sp * .2, .06 + Math.max(0, k) * .15 * mv, s * .34 * mv + sp], foR = [-.11 - sp * .2, .06 + Math.max(0, -k) * .15 * mv, -s * .34 * mv - sp];
   if (knee) { foL = L(foL, [.14, .06, .3], knee); foR = L(foR, [-.12, .08, -.4], knee); }
@@ -55,6 +55,11 @@ export function pose(A) {
   else if (act === 'tend') { const q = (A.t || 0) * 5; haL = [.13, .42 + sin(q) * .05, .5]; haR = [-.1 + cos(q) * .08, .45 + cos(q) * .07, .48 + sin(q) * .05]; }
   else if (climb) { haL = [.17, sc[1] + .12 + Math.max(0, -s) * .3, .3]; haR = [-.17, sc[1] + .12 + Math.max(0, s) * .3, .3]; }
   else if (sit) { haL = [.17, .86, .4]; haR = [-.17, .86, .38]; }
+  if (A.roar > 0 && !A.swing && !A.stag && !A.team && act === 'melee' && !fall) {
+    const lift = Math.sin(A.roar * Math.PI / .75);
+    haR = L(haR, [-.42, sc[1] + .49, .08], lift);
+    head[2] -= lift * .07;
+  }
   if (knee && !A.shield && act !== 'tend') haL = L(haL, [.13, .55, .3], knee); // 一手撐著腿
   if (A.shield && !climb && act !== 'carry' && act !== 'push' && act !== 'drag' && act !== 'tend') { const u = A.guard || 0; haL = L([.27, sc[1] - .3, .22], [.12, sc[1] - .06 + (A.pitchUp || 0) * .1, .38], u); }
   if (act === 'lie') { const b = .05 * sin((A.t || 0) * 1.6); haL = [.16, 1.12, .2 + b]; haR = [-.3, .82, .08]; foL = [.13, .06, .04]; foR = [-.15, A.seed > .5 ? .2 : .06, .02]; }
