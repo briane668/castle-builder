@@ -66,7 +66,8 @@ async function rules(X, L, Q, K, B) {
   { put(1, { home: 1 }, [], true, [['sword', 'Y1'], ['archer', 'WR2']]); const p = S.men[1], m = S.men[0]; m.hp = 9999; const enemy = () => { G.spawn = [{ t: 0, kind: 'militia', x: 0 }, ...foe]; X.step(dt); const f = G.foes[G.foes.length - 1]; Object.assign(f, { zone: 'yard', goal: 'gate', y: 0, sp: 0, dmg: 0, hp: 60 }); return f; };
     down(p, -4, 0, -11, 'yard'); let f = enemy(); f.hp = 9e9; f.x = -4; f.z = -13; run(6); const wait = !p.wound.by && !p.wound.lay; f.hp = 1; run(20, () => m.med && m.act === 'drag' && p.wound.by); run(1); const grab = p.wound.by === m; f = enemy(); f.x = m.x; f.z = m.z - 3; X.step(dt); X.step(dt); const drop = !p.wound.by && !m.med; run(15, () => f.dead); const won = f.dead; run(40, () => !p.wound || p.wound.done); ok('敵人在旁邊就先打，打完再回去拖', wait && grab && drop && won && p.wound && p.wound.done, [wait, grab, drop, won, p.wound && p.wound.done].join(' ')); }
   { put(1, { home: 1 }, [], true, [['archer', 'WR2'], ['sword', 'Y1']]); const p = S.men[0]; S.men.length = 1; down(p, 17, 3.4, -4.5, 'R'); run(MD.BLEED + 3); ok('沒人救會撐不住', !p.wound && p.rag.sleep && !S.hurt.length); }
-  { put(1, { home: 1 }, [], false, [['archer', 'WR2'], ['sword', 'Y1']]); const p = S.men[0]; p.kills = 7; down(p, 17, 3.4, -4.5, 'R'); const end = () => { G.spawn = []; G.foes = []; for (let i = 0; i < 4 / dt && !G.day; i++) X.step(dt); }; end(); const a = S.hurt.length === 1 && G.ward.length === 1 && S.men.length === 1; X.load(); const b = S.hurt.length === 1; X.startWave(); end(); const q = S.men.find(m => m.name === p.name); ok('傷兵休養一波，存檔後照樣歸隊，戰績還在', a && b && !S.hurt.length && q && q.at.g === 'wR' && Math.hypot(q.x - p.at.x, q.z - p.at.z) < .1 && q.kills === 7);
+  { put(1, { home: 1 }, [], false, [['archer', 'WR2'], ['sword', 'Y1']]); const p = S.men[0]; p.kills = 7; S.captain = p.seed; down(p, 17, 3.4, -4.5, 'R'); const end = () => { G.spawn = []; G.foes = []; for (let i = 0; i < 4 / dt && !G.day; i++) X.step(dt); }; end(); const a = S.hurt.length === 1 && G.ward.length === 1 && S.men.length === 1; X.load(); const b = S.hurt.length === 1; X.startWave(); end(); const q = S.men.find(m => m.name === p.name); ok('傷兵休養一波，存檔後照樣歸隊，戰績還在', a && b && !S.hurt.length && q && q.at.g === 'wR' && Math.hypot(q.x - p.at.x, q.z - p.at.z) < .1 && q.kills === 7);
+    ok('隊長休養不列陣亡，歸隊仍保留職務與參戰紀錄', q && q.seed === S.captain && q.served === 1 && !S.memorial.length);
     const w = L.POSTS.find(p => p.id === 'WR2'), apart = () => S.men.every(m => S.men.every(o => o === m || Math.hypot(o.x - m.x, o.z - m.z) > .75 || Math.abs(o.y - m.y) > 1)); S.hurt.push({ at: { x: w.x, z: w.z, g: 'wR' }, kind: 'archer', name: '測試', kills: 0, seed: .4, n: 0 }); MD.rejoin(); const c = S.men.find(m => m.name === '測試'); ok('位置有人就站到旁邊', c && c.at.g === 'wR' && apart());
     // 擺人、集合、上限、升階、舊存檔
     X.load(true); S.gold = 9999; let n = 0; while (X.hire(n % 2 ? 'sword' : 'archer')) n++; const full = S.men.length === X.cap() && S.men.slice(2).every(m => m.zone === 'yard') && apart();
@@ -86,9 +87,16 @@ async function rules(X, L, Q, K, B) {
     put(st, { home: 1 }, [{ t: 0, team: 'ladder', side: 'R', wx: 16.5 }], true, [['sword', 'Y1'], ['sword', 'Y2'], ['sword', 'SL1']]); const early = run(45, () => S.men.some(m => m.zone === 'R') && !G.ladders.some(l => l.up >= 1)) === true;
     put(st, { home: 1 }, [0, 1, 2, 3].map(i => ({ t: 0, kind: 'militia', x: i })), true, [['sword', 'SL1'], ['sword', 'SR1'], ['sword', 'SL2'], ['sword', 'SR2']]); run(.3); G.foes.forEach((f, i) => Object.assign(f, { zone: 'yard', goal: 'gate', x: [-12, 12, -6, 6][i], z: -10.5, y: 0, sp: 0, dmg: 0 })); run(1.2); const hunt = new Set(S.men.map(m => m.hunt).filter(Boolean)).size; run(35, () => S.kills > 3); ok(`${NAME[st]}：守軍會先去支援，也會下牆找敵人打`, early && hunt > 1 && S.kills > 3, `${early} ${hunt} ${S.kills}`); }
   { put(1, { home: 1 }, [{ t: 0, team: 'ladder', side: 'R', wx: 16.5 }, { t: 0, kind: 'knight', x: 16 }]); run(60, () => { for (const f of G.foes) if (!f.team) f.goal = 'climb'; return G.ladders.some(l => l.up > .3); }); G.foes.filter(f => f.team).forEach(f => X.killFoe(f)); S.men.length = 0; run(6); const f = G.foes.find(f => !f.dead); ok('架梯的人死光，排隊的敵人會改攻城門', !G.ladders.length && f && f.goal === 'gate', f && f.goal); }
-  { X.load(true); S.gold = 9999; const c0 = X.cap(); for (const k of ['farm', 'homes', 'mill', 'lumber']) X.buy(k); ok('家鄉：沒升到石門就買不到採石場', !X.buy('quarry') && !X.buy('market')); ok('家鄉：麥田、民居、磨坊每波送錢，民居多兩個兵額', X.harvest().map(a => a[1]).join() === '39,28' && X.cap() === c0 + 2, X.harvest().join());
-    const w = X.price('stakes'), g = S.gold; X.buy('stakes'); ok('家鄉：伐木場讓強化便宜', w < X.UP.stakes.cost[0] && g - S.gold === w, w); X.setStage(1); X.buy('quarry'); const p = X.stagePrice(2), q = S.gold; X.ascend(); ok('家鄉：採石場讓升階便宜', p < X.STAGES[2].cost && q - S.gold === p, p);
-    let r = null; const d0 = X.hooks.dawn; X.hooks.dawn = x => r = x; X.buy('smithy'); X.startWave(); G.spawn.length = 0; G.waveKills = 20; const e = S.gold; run(4, () => G.day); X.hooks.dawn = d0; ok('家鄉：守住一波就收成，鐵匠鋪回收兵器', r && r.crop.length === 3 && r.crop[2][1] === 10 && S.gold - e === r.bonus + 77, r && r.crop.join(' ')); }
+  { X.load(true); S.gold = 9999; const c0 = X.cap(); ok('木寨限兩格，選址不可覆蓋或越界', X.plotLimit() === 2 && X.buy('farm',1) && !X.buy('homes',1) && !X.buy('homes',2) && X.buy('homes',0) && !X.buy('mill'));
+    X.load(); ok('木寨民居增加兩名守軍上限', X.cap() === c0 + 2); ok('讀檔保留指定地塊', S.plots[1] === 'farm' && S.plots[0] === 'homes');
+     ok('基地：沒升到石門就買不到採石場', !X.buy('quarry') && !X.buy('market'));
+    X.setStage(1); X.buy('mill'); X.buy('lumber');
+    ok('石門開四格，原地升級不需新地', X.freePlot() < 0 && X.buy('lumber') && S.plots.filter(Boolean).length === 4);
+    ok('基地：麥田、民居、磨坊每波送錢', X.harvest().map(a => a[1]).join() === '39,28', X.harvest().join());
+    const w = X.price('stakes'), g = S.gold; X.buy('stakes'); ok('基地：伐木場讓強化便宜', w < X.UP.stakes.cost[0] && g - S.gold === w, w);
+    const money = S.gold; ok('拆木材坊退回原價一半並移除折扣', X.demolish(3) && S.gold === money + 62 && X.price('watchL') === X.UP.watchL.cost[0]);
+    X.buy('quarry'); const p = X.stagePrice(2), q = S.gold; X.ascend(); ok('基地：採石場讓升階便宜', p < X.STAGES[2].cost && q - S.gold === p, p);
+    let r = null; const d0 = X.hooks.dawn; X.hooks.dawn = x => r = x; X.buy('smithy'); X.startWave(); G.spawn.length = 0; G.waveKills = 20; const e = S.gold; run(4, () => G.day); X.hooks.dawn = d0; ok('基地：守住一波就收成，鐵匠鋪回收兵器', r && r.crop.length === 3 && r.crop[2][1] === 10 && S.gold - e === r.bonus + 77, r && r.crop.join(' ')); }
   { X.load(true); X.setStage(3); S.wave = 8; X.startWave(); G.hero.hp = 1e9; let two = 0, wide = 0, near = 0, all = 0; run(45, () => { G.hero.hp = 100; const t = G.teams.filter(t => t.kind === 'ladder'); if (new Set(t.map(t => t.wx)).size < t.length) two++; const F = G.foes.filter(f => !f.dead && !f.team && f.zone === 'field' && f.z > 20 && f.z < 50); if (F.length > 12) { all++; const x = F.map(f => f.x); if (Math.max(...x) - Math.min(...x) > 26) wide++; if (F.filter(f => F.some(o => o !== f && Math.hypot(o.x - f.x, o.z - f.z) < .6)).length > F.length * .15) near++; } }); ok('敵人散開前進，不疊在一起；每架雲梯各有位置', all > 50 && wide > all * .8 && near < all * .1 && !two, [all, wide, near, two].join(' ')); }
   {
     X.load(true); const plan = S.campaign.join(), hp = X.maxDoor();
@@ -136,6 +144,38 @@ async function rules(X, L, Q, K, B) {
     const crew = [...G.teams[0].crew]; G.teams[0].hp = 0; X.step(dt);
     ok('攻城槌破碎時震倒扛槌者', crew.every(f => f.kd > 0 && !f.team));
   }
+  {
+    X.load(true);
+    ok('城名與旗幟驗證', !X.heraldry('  ', 1) && !X.heraldry('城', 9) && X.heraldry('松風堡', 2));
+    const lead = S.men[0];
+    ok('新兵不得任命', !X.appoint(lead));
+    lead.kills = 5; X.appoint(lead); X.load();
+    const [c, m] = S.men;
+    ok('城名、旗幟、隊長存檔', S.banner === 2 && S.castleName === '松風堡' && S.captain === c.seed);
+    X.startWave(); G.spawn = [];
+    ok('戰鬥中不能換隊長或旗幟', !X.appoint(null) && !X.heraldry('改名', 0));
+    Object.assign(m, {x:c.x, y:c.y, z:c.z});
+    const hp = m.hp; X.hurtMan(m, 10);
+    ok('隊長只掩護附近同袍', m.hp === hp - 8 && !X.protectedByCaptain(c) && !X.protectedByCaptain({...m, x:c.x+7}));
+    X.hurtMan(c, 1000); c.wound = null;
+    m.kills = 5;
+    const dawn = X.hooks.dawn; let report;
+    X.hooks.dawn = r => report = r; run(4, () => G.day); X.hooks.dawn = dawn;
+    ok('戰報記錄晉升和犧牲', report?.promoted.length === 1 && report.lost[0] === c.name);
+    X.load();
+    ok('陣亡隊長留名、撤銷任命', S.captain === null && S.memorial[0]?.served === 1 && S.memorial[0].wave === 1 && S.men[0].served === 1);
+    X.load(true); ok('新局清空紀錄', !S.memorial.length && !S.banner);
+  }
+  {
+    X.load(true); S.gold = 9999; X.buy('homes'); X.buy('farm');
+    while (X.hire('archer')) {}
+    ok('民居拆除不得超額', !X.demolish(0));
+    X.startWave(); ok('開戰後不得拆建', !X.demolish(1) && !X.buy('farm'));
+    const old = JSON.parse(db.castle2); delete old.plots;
+    for (const k of X.estates) old.up[k] = 1;
+    old.stage = 3; db.castle2 = JSON.stringify(old); X.load();
+    ok('舊存檔保留七座，拆除額外地塊後恢復上限', new Set(S.plots).size === 7 && X.demolish(6) && X.freePlot() === -1);
+  }
   // 其他
   { X.load(true); S.gold = 100; const no = X.ascend(); S.gold = 300; const yes = X.ascend(), c1 = S.men[0]; ok('金幣夠才能升階，守軍跟著上城門，有人投奔', !no && yes && S.stage === 1 && S.men.length === 4 && S.gold === 80 && c1.y === 8); }
   { put(0, { home: 1 }, [0, 1].map(i => ({ t: 0, kind: 'militia', x: i })), false, [['archer', 'C1']]); const st = new Set(), m = S.men[0]; run(30, () => { st.add(m.st); }); ok('弓箭手會自己瞄準射箭', m.shots > 0 && ['nock', 'turn', 'draw', 'hold'].every(s => st.has(s)), [...st].join('>')); }
@@ -154,6 +194,9 @@ async function web() {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), errs = [], url = `http://localhost:${srv.address().port}/index.html`;
   const open = async o => { const c = await b.newContext(o), pg = await c.newPage(); pg.setDefaultTimeout(12000); pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => m.type() === 'error' && !/404/.test(m.text()) && errs.push(m.text().slice(0, 300))); await pg.goto(url); await pg.waitForFunction('window.FORT'); await pg.evaluate('FORT.hold=1'); await pg.click('#dlg button'); return pg; };
   const pg = await open({ viewport: { width: 640, height: 400 } }), ev = c => pg.evaluate(c);
+  await pg.click('#book'); await pg.fill('#castle-name', '松風堡'); await pg.click('.flags label:nth-child(3)'); await pg.click('#ledger .pri');
+  ok('城誌保存城名和旗幟', await ev('FORT.S.castleName === "松風堡" && JSON.parse(localStorage.castle2).banner === 2'));
+  await ev('FORT.view({ x:1,y:3,z:-9,d:90,a:.72,e:.66 });FORT.frame(.01,false)');
   await pg.click('#scout'); await pg.click('#enemy');
   ok('軍情面板切換敵軍', await ev('!FORT.S.orcs'));
   await pg.click('#enemy'); await pg.click('[data-path=gate]');
@@ -163,7 +206,7 @@ async function web() {
   await pg.waitForSelector('#hir'); await pg.click('#hir'); await pg.click('[data-hire=archer]'); await pg.click('#pan .x'); const n0 = await man(2); let a = await at(n0.x, n0.y + 1.2, n0.z), b0 = await at(n0.x, n0.y, n0.z), c0 = await at(-15, 3.4, -4.4); await pg.mouse.move(...a); await pg.mouse.down(); await pg.mouse.move(a[0] - 20, a[1]); await pg.mouse.move(c0[0] + a[0] - b0[0], c0[1] + a[1] - b0[1]); await ev('FORT.frame(.0001,false)'); await pg.mouse.up(); const n1 = await man(2); ok('雇用後把人拖上城牆', n0.raw && n0.zone === 'yard' && n1.zone === 'L' && Math.hypot(n1.x + 15, n1.z + 4.4) < 1 && !n1.raw, JSON.stringify(n1));
   a = await at(n1.x, n1.y + 1.2, n1.z); await pg.mouse.click(...a); ok('點人看資料', await pg.isVisible('[data-fire]')); await pg.click('#pan .x');
   const seen = []; await ev('FORT.S.gold=2000;FORT.frame(.02)'); await pg.click('#all'); for (const k of ['stakes', 'watchR', 'hoard', 'door']) { await pg.hover(`[data-pv=${k}]`); await pg.waitForFunction(k => FORT.pv && FORT.pv.id === k, k); if (!await ev('FORT.pv.g && FORT.pv.g.children[0].geometry.attributes.position.count > 100')) seen.push(k); } await pg.mouse.move(40, 200); await pg.waitForFunction('!FORT.pv'); await pg.click('[data-buy=stakes]'); ok('游標移到項目看得到預覽，移開就收掉，按下才會買', !seen.length && await ev('FORT.S.up.stakes === 1 && !FORT.S.up.watchR && !FORT.pv'), seen.join()); await pg.click('#pan .x');
-  await pg.click('#hom'); await pg.hover('[data-pv=farm]'); await pg.waitForFunction('FORT.pv && FORT.pv.id === "farm"'); const gh = await ev('FORT.pv.g.children[0].geometry.attributes.position.count'); await pg.click('[data-buy=farm]'); await ev('FORT.frame(.02)'); ok('家鄉看得到預覽，買了就長出建築和村民', gh > 100 && await ev('FORT.S.up.farm === 1 && FORT.vill.g.children.length > 3 && FORT.vill.folk.length > 2'), gh); await pg.click('#pan .x');
+  await pg.click('#hom'); await pg.click('[data-plot="1"]'); await pg.hover('[data-pv=farm]'); await pg.waitForFunction('FORT.pv && FORT.pv.id === "farm"'); const gh = await ev('FORT.pv.g.children[0].geometry.attributes.position.count'); await pg.click('[data-buy=farm]'); await ev('FORT.frame(.02)'); ok('基地看得到預覽，買了就長出建築和村民', gh > 100 && await ev('FORT.S.plots[1] === "farm" && FORT.S.up.farm === 1 && FORT.vill.g.children.length > 3 && FORT.vill.folk.length > 2'), gh); await pg.click('#pan .x');
   for (let s = 1; s < 4; s++) { await ev('FORT.S.gold=2000;FORT.frame(.02)'); await pg.click('#blu'); await ev('FORT.frame(.02)'); const plan = await pg.isVisible('#plan'); await pg.click('#bb'); await ev('for (let i = 0; i < 40 && FORT.cine; i++) FORT.frame(.4);clearTimeout(0)'); ok(`看藍圖，升到${NAME[s]}`, plan && await ev('!FORT.cine && FORT.S.stage') === s); }
   await ev('FORT.S.gold=2000;FORT.view(FORT.to);FORT.frame(.02);document.querySelector(\'.pin[aria-label="東角塔器具槽位"]\').click()'); await pg.click('[data-eng=cat]'); ok('點槽位架投石車', await ev('FORT.S.eng.ER') === 'cat' && await ev('FORT.G.eng.length') === 1);
   await ev('FORT.S.scars.wall=[{x:16.5,n:2,fix:0}];FORT.S.scars.door=2;for(let i=0;i<80;i++)FORT.frame(.05)'); const mid = await ev('FORT.S.scars.wall[0].fix'); await ev('for(let i=0;i<500;i++)FORT.X.step(.05);FORT.frame(.02)'); ok('白天畫面會跑修補', mid > .1 && mid < 1 && await ev('FORT.S.scars.wall[0].fix') === 1, mid);

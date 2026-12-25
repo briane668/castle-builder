@@ -234,14 +234,13 @@ export function buildCastle(mats, up, cut) {
     for (const [x, z] of MED.beds) { B.box('wood', x, 0, z, 1.02, .16, 2.75); B.box('straw', x, .16, z, .94, .12, 2.65); B.box('canvas', x, .28, z + .05, .8, .03, 2.4); B.box('canvas', x, .28, z - 1.1, .7, .11, .36); }
     barrel(B, 13.7, 0, -17.4); B.box('wood', 13.6, 0, -16, .7, .55, .9, .1); for (let i = 0; i < 3; i++) B.cyl('canvas', 13.45 + i * .16, .55, -16.25 + i * .22, .07, .07, .2, 8);
   }
-  if (st === 0) { house(B, hall.x, hall.z, 5.5, 8, 2.9, 0, 'wood', 'straw'); tent(B, -12, -20, 1.7, .4); tent(B, -16.5, -16, 1.5, -.3); for (let i = 0; i < 6; i++) B.beam('log', V(6 + i * .4, .2, -21), V(6 + i * .4, .2, -18.5), .18); B.cyl('rubble', -6, 0, -17, .9, .8, .25, 9); B.cyl('glow', -6, .2, -17, .35, .05, .8, 6); }
-  if (st === 1) { house(B, hall.x, hall.z, 7.5, 11, 4.4, 0); house(B, -17.5, -20, 5, 7, 3.2, .04, 'plaster', 'straw'); }
-  if (st >= 2) { house(B, hall.x, hall.z, 9, 13, 6.2, 0, 'stone'); B.box('stone', hall.x - 5.4, 0, hall.z + 3, 3.4, 12, 3.4); for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) B.box('stone', hall.x - 5.4 + i * 1.35, 12, hall.z + 3 + j * 1.35, .8, .9, .8); slit(B, hall.x - 5.4, 8, hall.z + 4.7, 0); house(B, -17.5, -20, 5.5, 9, 3.6, .04); house(B, 17.6, -22, 5.5, 8, 3.4, -.05); }
-  if (st >= 1) house(B, 9.8, -21.8, 4.6, 5, 2.9, 0, 'plaster', st > 1 ? 'roof' : 'straw');
+  if (st === 0) { house(B, hall.x, hall.z, 5.5, 8, 2.9, 0, 'wood', 'straw'); tent(B, -16.5, -16, 1.5, -.3); B.cyl('rubble', -6, 0, -17, .9, .8, .25, 9); B.cyl('glow', -6, .2, -17, .35, .05, .8, 6); }
+  if (st === 1) { house(B, hall.x, hall.z, 7.5, 11, 4.4, 0); }
+  if (st >= 2) { house(B, hall.x, hall.z, 9, 13, 6.2, 0, 'stone'); B.box('stone', hall.x - 5.4, 0, hall.z + 3, 3.4, 12, 3.4); for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) B.box('stone', hall.x - 5.4 + i * 1.35, 12, hall.z + 3 + j * 1.35, .8, .9, .8); slit(B, hall.x - 5.4, 8, hall.z + 4.7, 0); }
   if (up.barracks) { const bx = LAY.barrX; house(B, bx, -11.3, 4.6, 6, 3.3, 1.55); B.box('dark', bx + 3.9, 0, -13.5, .12, 1.3, 2.4); for (let i = 0; i < 5; i++) B.box('dark', bx + 4.1, 0, -14.4 + i * .45, .05, 2.4, .05, 0, 0, .12); }
   ring(B, 'rubble', 'rubble', 7.5, -14, .8, 1.15, 0, () => .95, 0, Math.PI * 2, 20); disc(B, 'black', 7.5, -14, .85, .5, .1); for (const s of [-1, 1]) B.box('dark', 7.5 + s, .9, -14, .16, 1.6, .16); B.beam('log', V(6.3, 2.4, -14), V(8.7, 2.4, -14), .12);
-  for (const [x, z, r] of [[10.5, -17, 1], [11.6, -16.3, .75], [-9.8, -25, .9]]) B.cyl('straw', x, 0, z, r, r * .55, r * 1.3, 10);
-  for (const [x, z] of [[-8.6, -11.2], [-7.8, -11], [8.6, -9.4], [-10.6, -20.4]]) barrel(B, x, 0, z); B.box('wood', 9.6, 0, -9.6, 1.1, .9, .9, .3); B.box('wood', 9.8, .9, -9.6, .8, .7, .8, -.3);
+  for (const [x, z, r] of [[10.5, -17, 1], [11.6, -16.3, .75]]) B.cyl('straw', x, 0, z, r, r * .55, r * 1.3, 10);
+  for (const [x, z] of [[-8.6, -11.2], [-7.8, -11], [8.6, -9.4]]) barrel(B, x, 0, z); B.box('wood', 9.6, 0, -9.6, 1.1, .9, .9, .3); B.box('wood', 9.8, .9, -9.6, .8, .7, .8, -.3);
   const g = B.build(mats); for (const s of [-1, 1]) if (up.live) g.add(g[s] = buildCrest(mats, s, up.scars)); else g.add(...buildCrest(mats, s, []).children); return g;
 }
 
@@ -282,7 +281,18 @@ export function buildGate(mats, up) {
   const doors = [-1, 1].map(s => { const d = new T.Group(); d.position.set(s * 1.95, 0, LAY.doorZ); g.add(d); return d; });
   const setDoor = (lv, boards) => doors.forEach((d, i) => { d.children.slice().forEach(m => { d.remove(m); m.geometry.dispose(); }); const B = new Batch(); doorLeaf(B, i ? 1 : -1, up, dh, lv, boards); d.add(...B.build(mats).children); }); setDoor(0, 0);
   const F = LAY.flag; part(B => { B.cyl('rubble', F.x, 0, F.z, 1.5, 1.2, .6, 10); B.beam('log', V(F.x, .4, F.z), V(F.x, 10, F.z), .12); });
-  const fg = new T.PlaneGeometry(3.4, 2, 12, 4); fg.translate(1.7, 0, 0); const flag = new T.Mesh(fg, mats.cloth); flag.position.set(F.x, 8.9, F.z); flag.castShadow = true; g.add(flag);
+  if (up.fallen) part(B => {
+    // 在旗座上加銘牌與花環，保持原有走道。
+    B.box('stone', F.x, .55, F.z + .68, 1.55, 1, .28);
+    B.box('iron', F.x, .67, F.z + .84, 1.34, .76, .06);
+    for (let i = 0; i < Math.min(12, up.fallen); i++)
+      B.box('straw', F.x - .49 + i % 6 * .195, .84 - Math.floor(i / 6) * .29, F.z + .89, .11, .14, .03);
+    for (let i = 0; i < 18; i++) {
+      const a = i * .35;
+      B.box(i % 3 ? 'green' : 'red', F.x + Math.sin(a) * .64, 1.09, F.z + Math.cos(a) * .38, .26, .13, .23, a);
+    }
+  });
+  const fg = new T.PlaneGeometry(3.4, 2, 12, 4); fg.translate(1.7, 0, 0); const flag = new T.Mesh(fg, mats.standard); flag.position.set(F.x, 8.9, F.z); flag.castShadow = true; g.add(flag);
   return { g, port, doors, flag, setDoor };
 }
 /** 一扇門板。lv 是破損 0～4：裂痕、斷板、破洞；boards 是釘上去的補丁。 */

@@ -1,0 +1,49 @@
+// 城誌只顯示當局資料。城名用文字節點，避免玩家輸入被解析成標記。
+import { S, G, KIND, RANK, rank, banners, heraldry, appoint } from './game.js';
+
+export function setupLedger(onSave, onFocus) {
+  const book = document.querySelector('#ledger'), get = q => book.querySelector(q);
+  const name = get('input'), list = get('.records');
+  get('.flags').innerHTML = banners.map((b,i) => `<label style="--ink:${b.color}">
+    <input type="radio" name="banner" value="${i}"><span>${b.sign} ${b.name}</span></label>`).join('');
+  function records() {
+    const active = [...S.men].sort((a,b) => b.kills - a.kills);
+    const rows = [...active, ...S.hurt, ...S.memorial.slice().reverse()];
+    get('.counts').textContent = `在役 ${active.length}　休養 ${S.hurt.length}　陣亡 ${S.memorial.length}`;
+    list.replaceChildren();
+    for (const m of rows) {
+      const row = document.createElement('div'), info = document.createElement('div');
+      const captain = m.seed === S.captain, serving = S.men.includes(m);
+      const status = m.wave ? `第 ${m.wave} 波陣亡` : serving ? KIND[m.kind].n : '休養中';
+      const title = document.createElement('b');
+      title.textContent = (captain ? '★ 隊長 ' : '') + m.name + ' · ' + RANK[rank(m)];
+      info.append(title, document.createElement('br'), `${status}　出戰 ${m.served || 0} 波　擊倒 ${m.kills} 人`);
+      row.append(info);
+      if (m.wave) row.className = 'fallen';
+      function action(text, fn) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = text; b.onclick = fn; row.append(b);
+      }
+      if (serving) action('找人', () => { book.close(); onFocus(m); });
+      if (captain || (serving && rank(m))) action(captain ? '卸任' : '任命', () => {
+        if (appoint(captain ? null : m)) records();
+      });
+      list.append(row);
+    }
+  }
+  get('form').onsubmit = e => {
+    e.preventDefault();
+    if (!heraldry(name.value, Number(get(':checked').value))) {
+      name.setCustomValidity('請輸入城名'); name.reportValidity(); return;
+    }
+    book.close(); onSave();
+  };
+  name.oninput = () => name.setCustomValidity('');
+  get('.close').onclick = () => book.close();
+  return () => {
+    if (!G.day || book.open) return;
+    name.value = S.castleName; name.setCustomValidity('');
+    get(`[value="${S.banner}"]`).checked = true;
+    records(); book.showModal(); book.scrollTop = 0;
+  };
+}

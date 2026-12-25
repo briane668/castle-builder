@@ -1,5 +1,8 @@
 // 城堡尺寸與站位。模型、遊戲規則都從這裡取數字。
 import { clamp } from './util.js';
+// 城堡後院。最後一格只安置舊檔的第七種建築，前院通道從 z > -19 開始。
+export const PLOTS = [[-11,-22],[10,-22],[-17.5,-22],[17,-22],[-11,-28],[10,-28],[-17.5,-28]];
+export const PLOT_LIMIT = [2,4,5,6];
 export const LAY = {
   gate: { tx: 6.9, tz: -3.6, r: 4.6, back: -8.6, roof: 9.4 }, wallZ: -4, wallIn: 11, wallOut: 23.5, cr: 3.7, back: -32,
   screenZ: 9, screenHalf: 2,

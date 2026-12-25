@@ -124,7 +124,7 @@ export class Crowd {
     if (p.k !== 'arm') return void this.seg(p.k, ...at, ...up, ...p.r, L.sh, S, S, S); if (A.act === 'bow') this.seg('bow', ...at, ...up, p.u[2], 0, -p.u[0], L.wood, 1.25, .17 * L.bow, 1.32 * L.bow); else this.seg(A.act === 'xbow' ? 'xbow' : A.spear ? 'spear' : L.arm, ...at, ...up, ...p.r, WHITE, S, S, S);
   }
   xray(A, col = WHITE) { const j = A.j; for (const [a, b] of [[0, 2], [3, 7], [4, 8], [9, 13], [10, 14]]) this.seg('xr', j[a * 3], j[a * 3 + 1], j[a * 3 + 2], j[b * 3], j[b * 3 + 1], j[b * 3 + 2], 1, 0, .2, col, a ? .9 : 1.9); }
-  person(A) {
+  person(A, captain = false) {
     const j = A.j, L = A.look || (A.look = look(A)), s = Math.sin(A.yaw), c = Math.cos(A.yaw), S = SCALE, P = i => [j[i * 3], j[i * 3 + 1], j[i * 3 + 2]], sg = (k, a, b, col, w) => this.seg(k, j[a * 3], j[a * 3 + 1], j[a * 3 + 2], j[b * 3], j[b * 3 + 1], j[b * 3 + 2], s, 0, c, col, w);
     const pel = P(0), nk = P(1), hd = P(2), ux = nk[0] - pel[0], uy = nk[1] - pel[1], uz = nk[2] - pel[2], ul = Math.hypot(ux, uy, uz) || 1, U = [ux / ul, uy / ul, uz / ul];
     let fx = s, fy = 0, fz = c; const dt = fx * U[0] + fz * U[2]; fx -= U[0] * dt; fy = -U[1] * dt; fz -= U[2] * dt; if (Math.hypot(fx, fy, fz) < .3) { fx = 0; fy = A.fallDir > 0 ? -1 : 1; fz = 0; }
@@ -138,6 +138,7 @@ export class Crowd {
     sg('arm', 3, 5, L.sleeve, armWidth); sg('arm', 4, 6, L.sleeve, armWidth); sg('fore', 5, 7, L.sleeve, armWidth); sg('fore', 6, 8, L.sleeve, armWidth); sg('thigh', 9, 11, L.leg); sg('thigh', 10, 12, L.leg); sg('shin', 11, 13, L.leg); sg('shin', 12, 14, L.leg);
     for (const i of [13, 14]) { const [x, y, z] = P(i); this.seg('foot', x, y, z, x + U[0] * .1, y + U[1] * .1, z + U[2] * .1, fx, fy, fz, WHITE, S, S, S); }
     const top = (k, col, q = S) => this.seg(k, ...hd, hd[0] + U[0], hd[1] + U[1], hd[2] + U[2], fx, fy, fz, col, q, q, q); top(L.face || 'head', L.skin); if (L.beard) top('beard', L.hair); if (L.helm && !A.bare) top(L.helm, L.hc); else if (!A.orc) top('hair', L.hair);
+    if (captain) this.seg('sash', ...pel, ...nk, ...tf, GOLD, S * L.bulk * 1.14);
     if (A.band) { top('band', LINEN); this.seg('sash', ...pel, ...nk, ...tf, LINEN, S * L.bulk); }
     if (L.cape) this.seg('cape', pel[0] - fx * .05 - U[0] * .55, pel[1] - .55 * U[1], pel[2] - fz * .05 - U[2] * .55, nk[0], nk[1], nk[2], fx, fy, fz, L.cape, S * 1.05);
     if (L.quiver) { const q = [nk[0] - fx * .24 - c * .1, nk[1] - .28 - fy * .24, nk[2] - fz * .24 + s * .1]; this.seg('quiver', ...q, q[0] - c * .25, q[1] + 1, q[2] + s * .25, fx, fy, fz, WHITE, S, S, S); }
@@ -153,7 +154,7 @@ export class Crowd {
     else if (A.arrows) for (const q of A.arrows) { const [, a, b] = PARTS[q.b], x = j[a * 3] + (j[b * 3] - j[a * 3]) * q.t, y = j[a * 3 + 1] + (j[b * 3 + 1] - j[a * 3 + 1]) * q.t, z = j[a * 3 + 2] + (j[b * 3 + 2] - j[a * 3 + 2]) * q.t, dx = q.d[0] * c + q.d[2] * s, dz = -q.d[0] * s + q.d[2] * c, f = A.fall || 0, e = A.fallDir || 1; let dy = q.d[1] * (1 - f), fz2 = f * e * q.d[1]; this.arrow(x + dx * .1, y + dy * .1, z + dz * .1, dx + s * fz2, dy - f * Math.max(0, .5), dz + c * fz2); }
   }
 }
-const WHITE = C(0xffffff), STR = C(0xe9e0c8), LINEN = C(0xf1ead8);
+const GOLD = C(0xffcb42), WHITE = C(0xffffff), STR = C(0xe9e0c8), LINEN = C(0xf1ead8);
 function look(A) {
   const r = n => ((A.seed || .37) * 7919 * n) % 1, pick = (L, n) => C(L[r(n) * L.length | 0]), hair = pick([0x2a1c12, 0x4a3018, 0x6e4a24, 0x181412, 0x7d7568], 3), o = { skin: C(0xffffff).multiplyScalar(.82 + r(5) * .25), hair, beard: r(7) > .5, bulk: 1, robe: .55, arm: 'sword', wood: C(0x8a5a2c), bow: 1, sh: C(0x27477c), hc: C(0xb4b7ba) };
   const tier = A.tier || 0, mail = C(0x8a8d91), plate = C(0xaeb3b8);
