@@ -106,7 +106,8 @@ const drawGear = makeGear(scene, mats); hooks.fx = fx;
 
 // ---- 飄字 ----
 const floats = []; hooks.say = (o, text, cls = '') => { const e = document.createElement('div'); e.className = 'fl ' + cls; e.textContent = text; $('#pins').append(e); floats.push({ e, x: o.x, y: (o.y || 0) + 2.9, z: o.z, t: 0 }); if (floats.length > 26) floats.shift().e.remove(); };
-hooks.sfx = k => play(k); let alT; hooks.alert = t => { const a = $('#al'); a.textContent = t; a.style.opacity = 1; clearTimeout(alT); alT = setTimeout(() => a.style.opacity = 0, 2600); };
+hooks.sfx = (k, o) => { const p = o && o.x !== undefined && proj(o.x, o.y || 0, o.z ?? 0); play(k, p ? max(-.85, min(.85, (p[0] / innerWidth * 2 - 1) * .8)) : 0); }; // 聲音從畫面上發生的那一側傳來
+ let alT; hooks.alert = t => { const a = $('#al'); a.textContent = t; a.style.opacity = 1; clearTimeout(alT); alT = setTimeout(() => a.style.opacity = 0, 2600); };
 
 // ---- 鏡頭 ----
 const VIEW = { home: () => ({ x: 0, y: 2, z: -23, d: 76, a: .02, e: 1.14 }), war: () => ({ x: 0, y: 1, z: -2, d: S.stage > 1 ? 118 : 106, a: .5, e: .88 }), day: () => ({ x: 1, y: 3, z: [-9, -8, -6][min(2, S.stage || 0)], d: 90, a: .72, e: .66 }) }, C = VIEW.day(), to = VIEW.day(); let shakeT = 0;
@@ -184,9 +185,12 @@ function estateSite(k) {
   const [x,z] = PLOTS[S.up[k] ? S.plots.indexOf(k) : plot];
   return [x,2,z,43];
 }
+/** 點到房子時聽得出是哪一棟。 */
+const VOICE = { farm: 'dirt', mill: 'mill', homes: 'wood', smithy: 'anvil', lumber: 'saw', quarry: 'stone', market: 'coin' };
 function selectPlot(i) {
   wipe(); clearTimeout(admire.t);
   plot = i; removing = false; tab = 'home'; sel = null;
+  if (S.plots[i]) play(VOICE[S.plots[i]]);
   panel(); $('#pan').scrollTop = 0;
   Object.assign(to, homeView());
 }
@@ -292,7 +296,7 @@ function pinsUp() {
   lotPins.forEach((e,i) => {
     const key = S.plots[i];
     e.style.display = free() && tab === 'home' && (i < X.plotLimit() || key) ? '' : 'none';
-    e.p.y = key ? 3.3 : 0;
+    e.p.y = key ? 3.3 : 0; e.innerHTML = `${i + 1}${key ? ` <b>${X.UP[key].n}</b>` : ''}`; e.classList.toggle('named', !!key);
     e.classList.toggle('chosen', plot === i);
     e.setAttribute('aria-label', (i+1)+'號地 '+(key ? X.UP[key].n : '空地'));
   });
@@ -339,7 +343,8 @@ const hurtText = () => { const n = S.scars.wall.filter(g => g.fix < 1).length, d
 hooks.dawn = r => { const c = r.did; r.did = c.push || c.stone || c.bal || c.cat || c.med ? `<p>守軍${[c.push && `推倒雲梯 ${c.push} 架`, c.stone && `丟石頭 ${c.stone} 次`, c.bal && `弩砲發射 ${c.bal} 次`, c.cat && `投石車發射 ${c.cat} 次`, c.med && `救回傷兵 ${c.med} 人`].filter(Boolean).join('、')}。</p>` : ''; back(); play('victory'); const end = S.wave >= X.WAVES.length, nx = X.STAGES[S.stage + 1], can = nx && S.gold >= X.stagePrice(S.stage + 1), crop = r.crop.reduce((a, c) => a + c[1], 0); r.crop.forEach(([k, n]) => hooks.say({ x: estateSite(k)[0], y: 4, z: estateSite(k)[2] }, '+' + n, 'gold'));
   const news = (r.promoted.length ? `<p>晉升 · ${r.promoted.join('、')}</p>` : '') + (r.lost.length ? `<p>追念 · ${r.lost.join('、')}</p>` : '');
   const best = end ? [...S.men, ...S.hurt, ...S.memorial].filter(m => m.kills).sort((a,b) => b.kills - a.kills).slice(0,3) : [];
-  dialog(end ? `<h1>${escapeText(S.castleName)}守住了</h1>${news}${best.length ? `<p>守城功臣 · ${best.map(m => m.name + '（擊倒 ' + m.kills + ' 人）').join('、')}</p>` : ''}<p>你從一圈木柵開始，帶著守軍把它蓋成了「${X.STAGES[S.stage].n}」。一共擊倒 ${S.kills} 人。</p><button id="tour" class="pri">欣賞我的城堡</button>${nx ? '<button id="next">看看下一座城</button>' : ''}` : `<h1>第 ${S.wave} 波守住了</h1><p>擊倒 ${r.kills} 人，獎金 ${r.bonus} 金。${crop ? `基地送來 ${crop} 金（${r.crop.map(([k, n]) => X.UP[k].n + ' ' + n).join('、')}）。` : ''}${r.fallen ? `陣亡 ${r.fallen} 人。` : r.hurt.length ? '沒有人陣亡。' : '守軍全員平安。'}${r.hurt.length ? `重傷 ${r.hurt.length} 人（${r.hurt.join('、')}），在帳篷休養一波。` : ''}${r.back.length ? `${r.back.join('、')}傷好歸隊。` : ''}</p>${news}${r.did}${hurtText()}${nx ? `<p><b>${can ? `金幣夠了，可以蓋「${nx.n}」。` : `距離「${nx.n}」還差 ${X.stagePrice(S.stage + 1) - S.gold} 金。`}</b></p>` : ''}<button class="pri">回到城堡</button>`); };
+  const helped = r.houses.length ? `<p class="helped"><b>房屋的功勞</b>　${r.houses.map(([k, t]) => `${X.UP[k].n}：${t}`).join('。')}。</p>` : '';
+  dialog(end ? `<h1>${escapeText(S.castleName)}守住了</h1>${news}${best.length ? `<p>守城功臣 · ${best.map(m => m.name + '（擊倒 ' + m.kills + ' 人）').join('、')}</p>` : ''}<p>你從一圈木柵開始，帶著守軍把它蓋成了「${X.STAGES[S.stage].n}」。一共擊倒 ${S.kills} 人。</p><button id="tour" class="pri">欣賞我的城堡</button>${nx ? '<button id="next">看看下一座城</button>' : ''}` : `<h1>第 ${S.wave} 波守住了</h1><p>擊倒 ${r.kills} 人，獎金 ${r.bonus} 金。${crop ? `基地送來 ${crop} 金（${r.crop.map(([k, n]) => X.UP[k].n + ' ' + n).join('、')}）。` : ''}${r.fallen ? `陣亡 ${r.fallen} 人。` : r.hurt.length ? '沒有人陣亡。' : '守軍全員平安。'}${r.hurt.length ? `重傷 ${r.hurt.length} 人（${r.hurt.join('、')}），在帳篷休養一波。` : ''}${r.back.length ? `${r.back.join('、')}傷好歸隊。` : ''}</p>${news}${r.did}${helped}${hurtText()}${nx ? `<p><b>${can ? `金幣夠了，可以蓋「${nx.n}」。` : `距離「${nx.n}」還差 ${X.stagePrice(S.stage + 1) - S.gold} 金。`}</b></p>` : ''}<button class="pri">回到城堡</button>`); };
 hooks.over = () => { hooks.alert('城旗倒下'); setTimeout(() => dialog(`<h1>城旗倒下了</h1><p>撐到第 ${S.wave + 1} 波。可以回到這一波開戰前，調整守軍再試一次。</p><button id="retry" class="pri">回到開戰前</button><button id="reset">重新開始</button>`), 1200); };
 const helpT = `<h1>築城</h1><p>你只有一圈木柵和兩個人。守住每一波，把賺來的錢蓋成真正的城堡。</p><p><b>城誌</b>　白天按左上城名改旗、查名冊、任命隊長。金色腰帶代表隊長。</p><p><b>敵軍</b>　白天在「軍情・專長」按「獸人 ⇄」可切換成人類，保留進度。</p><p><b>白天</b>　按「雇用」買人，再把人拖到你要的位置，城牆、塔頂、城門上都可以。點「藍圖」看下一座城的樣子。${touchy ? '單指拖曳移動，雙指縮放旋轉。' : '拖曳移動，右鍵旋轉，滾輪縮放。'}</p><p><b>基地</b>　到內院選地蓋房。從兩格擴建到六格，升級不占新地。可拆除改建，退回各級原價總和的一半。穀倉、木材坊和石料坊會在城外開闢產區。</p><p><b>戰鬥</b>　你看得到整座城，鏡頭照樣能拖曳、旋轉和縮放。頭上有金色記號的就是你。${touchy ? '點地面就會走過去；' : '點地面，或用 WASD 移動；'}點敵人就去打他或射他，點雲梯就去推，點機械就去操作，點警示標記就趕過去處理。${touchy ? '右下大按鈕' : '空白鍵'}對付眼前的敵人，可以按住。${touchy ? '' : '按 F 把鏡頭移到自己身上。'}</p><p><b>守軍</b>　照你擺的位置守著，也會自己分工推雲梯、丟石頭、修門和操作器具。有人重傷倒地時，等附近沒有敵人，同伴會把傷兵拖回帳篷；你先清掉旁邊的敵人，傷兵就有救。你站上去就由你接手，而且做得比他們快。敵人砍倒內院的城旗就輸了。</p>`;
 $('#help').onclick = () => dialog(helpT + '<button class="pri">知道了</button><button id="reset">重新開始</button>'); const sb = () => $('#snd').textContent = snd.on ? '聲音 開' : '聲音 關'; $('#snd').onclick = () => { unlock(); toggle(); sb(); }; sb();

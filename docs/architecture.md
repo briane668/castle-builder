@@ -57,6 +57,8 @@
 - **基地**：`layout.js` 的 `PLOTS` 在可行走區後方，`PLOT_LIMIT` 控制各階可用數。地塊存 `S.plots`，等級仍存 `S.up`。`restorePlots()` 依序補入舊檔已購設施，第七格只為舊檔保留。`buy(k, plot)` 驗證位置，省略時自動選空地或原址。`demolish` 先核對兵額，再退半價並清除等級。被鎖定的舊地塊拆後不能重新建設。
 - **生產**：`buildVillage` 先依地塊畫城內房屋，再畫城外資源，預覽只比較內院。村莊快取包含階段、地塊順序與等級。`harvest()` 算收成，`price()`、`stagePrice()` 計算實際扣款。
 - **房屋用途**：`estate.js` 的 `USES` 列出每棟房子的選擇，存 `S.use`；`GUESTS` 是市集客人，存 `S.guest`，天亮清掉，工匠用過會變成 `done`。戰鬥只讀它的倍率函式：`foodHp`、`pierce`、`toughShield`、`woodMax`、`stoneK`。體力倍率記在 `m.fed`，改變後呼叫 `feed()`。
+- **房屋的功勞**：戰鬥中用 `tally()` 累計在 `G.deeds`，天亮前 `deeds()` 整理成句子，交給 `hooks.dawn` 的 `houses`。新的房屋效果要在這裡加一句，玩家才看得到結果。
+- **聲音方位**：`hooks.sfx(k, o)` 的 `o` 帶座標時，`main.js` 換算成左右聲道。警報走 `game.js` 的 `ring()`，同一種在幾秒內只響一次，上牆的鐘分東西兩側計算。
 - **傭兵**：`startWave` 存檔後才加入 `S.men`，帶 `merc`，勝利點名前移除，所以不進存檔、名冊和帳篷。
 - **村民**：`G.aides` 不在 `S.men` 裡，敵人不會打他們。`crew.js` 的 `aides()` 借用守軍的 `rescue()`，認領的傷兵記 `wound.aide`，守軍就不重複去救。有敵人靠近會放手，三秒後再試。
 - **經濟平衡**：敵人加多後調低了擊殺獎金，差額由家鄉補上。機器人有沒有蓋家鄉可以用 `campaign` 的第四個參數比較。

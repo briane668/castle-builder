@@ -78,6 +78,7 @@ export function materials() {
     dirt: std(make(256, 5, (u, v) => { const a = fbm(u * 8, v * 8, 8), k = .72 + a * .5; return [138 * k, 112 * k, 76 * k, a]; }), { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     grit: std(make(256, 4, (u, v) => { const a = fbm(u * 24, v * 24, 24), k = .7 + a * .55; return [162 * k, 150 * k, 124 * k, a]; }), { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     rock: std(make(256, 5, (u, v) => { const a = fbm(u * 6, v * 12, 6), k = .6 + a * .75; return [156 * k, 148 * k, 130 * k, a]; }), {}),
+    slate: std(make(256, 2, (u, v) => { const r = v * 6, o = (r | 0) % 2 * .5, e = r % 1, s = (u * 6 + o) % 1, k = .7 + noise(((u * 6 + o) | 0) * 7 + 3, (r | 0) * 5, 60) * .5 - (e > .9 || s < .06 ? .28 : 0); return [84 * k, 96 * k, 116 * k, .5 + (1 - e) * .4]; }), { side: T.DoubleSide }),
     soil: new T.MeshStandardMaterial({ color: 0x5c4229, roughness: 1 }), stubble: new T.MeshStandardMaterial({ color: 0xa9853c, roughness: 1 }), wheat: new T.MeshLambertMaterial({ side: T.DoubleSide }), green: new T.MeshStandardMaterial({ color: 0x4f6b2c, roughness: 1, flatShading: true }), cabbage: new T.MeshStandardMaterial({ color: 0x7d9a4c, roughness: 1, flatShading: true }), red: new T.MeshStandardMaterial({ color: 0x96382a, roughness: .95, side: T.DoubleSide }),
     iron: new T.MeshStandardMaterial({ color: 0x3a3b3d, roughness: .55, metalness: .6 }),
     black: new T.MeshStandardMaterial({ color: 0x0f0c09, roughness: 1 }),

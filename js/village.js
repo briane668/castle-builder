@@ -80,9 +80,10 @@ function courtyard(B, up, smoke, man) {
       }
       man(x+1.4,z+1.6,-1,'carry',{sack:1});
     } else {
-      shed(B,x,z-.74,3.9,3,2.65,k === 'lumber' ? 'wood' : 'roof',false);
+      shed(B,x,z-.74,3.9,3,2.65,k === 'lumber' ? 'wood' : k === 'smithy' ? 'slate' : 'canvas',false);
       if (k === 'smithy') {
-        smoke.push(chimney(B,x-1,z-1,4.4));
+        smoke.push([...chimney(B,x-1,z-1,5.6),1.5]); // 遠看靠石板瓦、高煙囪和爐火認
+        B.box('glow',x-1.32,.25,z+.61,.64,.5,.04);
         B.box('stone',x-1,0,z,1.3,1,1.2);
         B.box('glow',x-1,1,z,.95,.1,.9);
         B.box('iron',x+.55,.7,z+.52,.85,.32,.43);
@@ -98,6 +99,12 @@ function courtyard(B, up, smoke, man) {
           if(k === 'lumber') B.beam('log',V(a,y,z-1.6),V(a,y,z+1.55),.22,8);
           else B.box('stone',a,y-.2,z+.4,.49,.4,1.65);
         }
+      }
+      if (k === 'quarry') { // 吊石頭的木架，高過城牆就看得到
+        for (const s of [-1,1]) B.beam('log',V(x+1.5+s*.75,0,z+.9),V(x+1.5,5,z+.4),.1,6);
+        B.beam('log',V(x+1.5,4.9,z-.6),V(x+1.5,5.5,z+2.6),.12,6);
+        B.beam('canvas',V(x+1.5,5.4,z+2.4),V(x+1.5,2.1,z+2.4),.035,5);
+        B.box('stone',x+1.5,1.3,z+2.4,.6+level*.2,.8,.7+level*.2,.3);
       }
       if (level > 1) barrel(B,x+1.55,0,z+1.5);
       man(x+.68,z+1.5,PI,'melee',{axe:1});

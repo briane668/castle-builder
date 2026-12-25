@@ -3,7 +3,7 @@ import { LAY, MACH, WATCHH, floors, navOf, wallTop } from './layout.js';
 import * as X from './game.js';
 import { turn } from './util.js';
 import { rescues, rescue, reach, letGo } from './medic.js';
-import { stoneK } from './estate.js';
+import { stoneK, tally } from './estate.js';
 import { pose } from './pose.js';
 const { G, S, hooks } = X, { hypot, atan2, min, max, abs, sin, cos, random } = Math;
 
@@ -91,7 +91,7 @@ function aides(dt) {
     }
     if (m.job) {
       const at = reach(m.job.p);
-      if (!at) drop(); else { Object.assign(m.job, { x: at.x, y: at.y, z: at.z }); if (m.med !== m.job.p) m.act = 'idle'; const r = rescue(m, m.job, dt, travel, stride, turn); if (r) { drop(); if (r !== true) m.rest = 3; } }
+      if (!at) drop(); else { Object.assign(m.job, { x: at.x, y: at.y, z: at.z }); if (m.med !== m.job.p) m.act = 'idle'; const r = rescue(m, m.job, dt, travel, stride, turn); if (r) { const w = m.job.p.wound; if (r === true && w && w.done) { tally('aide'); G.crewDid.med--; } drop(); if (r !== true) m.rest = 3; } }
     } else if (travel(m, m.home, dt)) m.yaw = turn(m.yaw, 0, dt * 3);
     pose(m);
   }
@@ -104,12 +104,12 @@ export function work(m, dt) {
   if (m.stag > .15) { m.mv = 0; return true; } m.cd -= dt; m.knee = max(0, (m.knee || 0) - dt * 2); m.guard = 0; m.scare = 0; const sword = m.kind === 'sword'; m.act = sword ? 'melee' : 'bow'; m.raise = max(0, (m.raise || 0) - dt * 4); if (m.swing) { m.swing += dt * 2; if (m.swing > 1) m.swing = 0; }
   if (m.job && m.job.k === 'med') { const f = rescue(m, m.job, dt, travel, stride, turn); if (f === true) done(m); else if (f) { const z = f.zone === 'stairs' ? 'yard' : f.zone; done(m); m.job = { id: 'fight' + z, k: 'fight', x: f.x, y: z === 'yard' ? 0 : wallTop(), z: f.zone === 'stairs' ? min(f.z, -6 - LAY.run) : f.z, u: 95, n: 1, zone: z, f }; } if (!m.job || m.job.k === 'med') return true; }
   let f = null, fd = sword ? 1.9 : 1.4; for (const q of G.foes) if (alive(q) && !q.team && abs(q.y - m.y) < 1.2) { const d = hypot(q.x - m.x, q.z - m.z); if (d < fd) { fd = d; f = q; } } // 有人擋路先打
-  if (f && f.zone !== 'climb' && f.zone !== 'field') { m.mv = 0; m.act = 'melee'; m.guard = sword ? .9 : 0; m.yaw = turn(m.yaw, atan2(f.x - m.x, f.z - m.z), dt * 9); if (m.cd < 0) { m.cd = 1; m.swing = .01; hooks.sfx('sword'); hooks.fx('blood', f.x, f.y + 1.6, f.z); X.hurtFoe(f, (sword ? 21 : 9) * (f.armor ? .6 : 1), m); } return true; }
+  if (f && f.zone !== 'climb' && f.zone !== 'field') { m.mv = 0; m.act = 'melee'; m.guard = sword ? .9 : 0; m.yaw = turn(m.yaw, atan2(f.x - m.x, f.z - m.z), dt * 9); if (m.cd < 0) { m.cd = 1; m.swing = .01; hooks.sfx('sword', m); hooks.fx('blood', f.x, f.y + 1.6, f.z); X.hurtFoe(f, (sword ? 21 : 9) * (f.armor ? .6 : 1), m); } return true; }
   const j = m.job; if (!j) { const p = X.postOf(m); if (travel(m, p, dt)) { m.away = 0; m.y = p.y; m.zone = p.zone; } return true; }
   if (j.k === 'fight') { let b = null, d = 1e9; for (const q of G.foes) if (alive(q) && (q.zone === j.zone || j.zone === 'yard' && q.zone === 'stairs')) { const s = hypot(q.x - m.x, q.z - m.z) + (S.men.some(o => o !== m && o.hunt === q) ? 4 : 0); if (s < d) { d = s; b = q; } } m.hunt = b; if (b) Object.assign(j, meet(b)); } // 各找各的對手，不全擠在同一個人身上
   if (!travel(m, j, dt, j.k === 'fight' ? 1.2 : j.k === 'push' ? .5 : .15)) return true;
   if (j.k !== 'fight') m.yaw = turn(m.yaw, 0, dt * 9);
-  if (j.k === 'push') { if (j.l.up < 1) return true; m.act = 'push'; j.l.push += dt * .3 * X.heft(j.l); if (j.l.push >= 1 && !j.l.gone) { j.l.gone = 1; j.l.pusher = m; hooks.sfx('wood'); hooks.say(m, '推倒雲梯！', 'hot'); G.crewDid.push = (G.crewDid.push || 0) + 1; done(m); } }
+  if (j.k === 'push') { if (j.l.up < 1) return true; m.act = 'push'; j.l.push += dt * .3 * X.heft(j.l); if (j.l.push >= 1 && !j.l.gone) { j.l.gone = 1; j.l.pusher = m; hooks.sfx('wood', m); hooks.say(m, '推倒雲梯！', 'hot'); G.crewDid.push = (G.crewDid.push || 0) + 1; done(m); } }
   else if (j.k === 'stone') { m.act = 'push'; m.wait += dt; const n = G.foes.filter(inGate).length; if (!(G.murderCd > 0) && (n > 2 || ramIn() || (n > 1 && m.wait > 1.5))) { X.dropStones(); G.murderCd = 10; G.crewDid.stone = (G.crewDid.stone || 0) + 1; done(m); } }
   else if (j.k === 'door') { const q = min(dt * 12, G.wood, X.maxDoor() - G.doorHp); G.doorHp += q; G.wood -= q; m.act = 'melee'; if (!m.swing) { m.swing = .01; hooks.sfx('build'); } G.crewDid.door = (G.crewDid.door || 0) + q; }
   else if (j.k === 'winch') { m.act = 'push'; m.wait += dt; if (m.wait > .7) { if (!G.portWant) X.togglePort(); G.winchT = G.t; G.crewDid.winch = 1; done(m); } }
@@ -141,12 +141,12 @@ function boulders(dt) {
   for (const e of G.eng) e.swing = max(0, e.swing - dt * 1.1);
   G.boulders = G.boulders.filter(b => {
     if (b.done) { b.done += dt; b.x += b.vx * dt; b.z += b.vz * dt; b.vx *= 1 - dt * 3; b.vz *= 1 - dt * 3; return b.done < 9; } b.vy -= X.GRAV * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.y > .5) return true;
-    b.y = b.r * .8; b.done = .01; b.vx *= .12; b.vz *= .12; let n = 0; hooks.fx('dust', b.x, .2, b.z); hooks.fx('chips', b.x, .4, b.z); hooks.sfx('crash'); G.shakeHit = max(G.shakeHit || 0, .16);
-    for (const f of G.foes) if (alive(f)) { const d = hypot(f.x - b.x, f.z - b.z); if (d > BR || f.y > 3) continue; X.hurtFoe(f, (d < 1.3 ? 150 : 82) * K * (f.armor && d > 1.3 ? .8 : 1), b.by); if (f.dead) { n++; f.falling = 1; f.imp = null; f.vy = 3.5 + random() * 3; f.vx = (f.x - b.x) / (d || 1) * 3.5; f.vz = (f.z - b.z) / (d || 1) * 3.5 + 1.2; } else if (!f.team) floor(f, b); else f.stag = .8; }
+    b.y = b.r * .8; b.done = .01; b.vx *= .12; b.vz *= .12; let n = 0; hooks.fx('dust', b.x, .2, b.z); hooks.fx('chips', b.x, .4, b.z); hooks.sfx('crash', b); G.shakeHit = max(G.shakeHit || 0, .16);
+    for (const f of G.foes) if (alive(f)) { const d = hypot(f.x - b.x, f.z - b.z); if (d > BR || f.y > 3) continue; X.hurtFoe(f, (d < 1.3 ? 150 : 82) * K * (f.armor && d > 1.3 ? .8 : 1), b.by); if (f.dead) { n++; tally('stone'); f.falling = 1; f.imp = null; f.vy = 3.5 + random() * 3; f.vx = (f.x - b.x) / (d || 1) * 3.5; f.vz = (f.z - b.z) / (d || 1) * 3.5 + 1.2; } else if (!f.team) floor(f, b); else f.stag = .8; }
     for (const f of G.foes) if (alive(f) && !f.team && !f.kd && f.y < 3 && f.zone !== 'climb' && hypot(f.x - b.x, f.z - b.z) < BR + 1.6) floor(f, b); for (const t of G.teams) if (t.kind === 'ram' && hypot(t.x - b.x, t.z - b.z) < BR + 1) t.hp -= 130;
     if (n > 1) {
       G.shakeHit = max(G.shakeHit || 0, .38);
-      hooks.sfx('impact');
+      hooks.sfx('impact', b);
       for (let i = 0; i < 7; i++) hooks.fx('dust', b.x + 2 * cos(i * .9), .1, b.z + 2 * sin(i * .9));
       for (const f of G.foes) if (alive(f) && f.zone === 'field' && !f.team && !f.kd && hypot(f.x - b.x, f.z - b.z) < BR + 3) {
         f.stag = max(f.stag || 0, .46); f.stagDir = 1;

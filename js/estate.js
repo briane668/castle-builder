@@ -43,6 +43,21 @@ export const woodMax = () => 170 + 70 * S.up.lumber;
 /** 石塊的大小與威力：投石口和投石車共用。 */
 export const stoneK = () => 1 + .2 * S.up.quarry;
 
+// ---- 戰報：這一波每棟房子幫了什麼忙 ----
+/** 戰鬥中累計，天亮時由 deeds() 整理成句子。 */
+export const tally = (k, n = 1) => { G.deeds[k] = (G.deeds[k] || 0) + n; };
+export function deeds() {
+  const d = G.deeds, o = [], add = (k, n, t) => { if (S.up[k] && n >= 1) o.push([k, t(Math.floor(n))]); };
+  if (using('farm', 'store')) add('farm', S.men.filter(m => !m.merc && m.max - m.hp >= m.max / m.fed).length, n => `${n} 人靠吃飽多出的體力撐了下來`);
+  if (bread()) add('mill', G.bodies.filter(m => m.wound && !m.merc).length, n => `麵包讓 ${n} 名傷兵當晚歸隊`);
+  add('homes', d.aide, n => `村民抬回 ${n} 名傷兵`);
+  add('smithy', d.pierce, n => `破甲箭射中重甲 ${n} 次`); add('smithy', d.shield, n => `加固盾牌擋下 ${n} 點傷害`);
+  add('lumber', woodMax() - (G.wood ?? woodMax()) - 170, n => `多備的木料替城門補回 ${n} 點耐久`);
+  add('quarry', d.stone, n => `大石砸倒 ${n} 人`);
+  add('market', S.men.concat(G.bodies).filter(m => m.merc).reduce((a, m) => a + m.kills - 5, 0), n => `傭兵擊倒 ${n} 人`);
+  return o;
+}
+
 // ---- 市集 ----
 export const mercs = () => S.up.market ? 1 + S.up.market : 0;
 export const guestFee = k => k === 'merc' ? 20 * mercs() : 0;
