@@ -1,14 +1,15 @@
 // 城主：戰鬥時主角在城裡走動，一顆動作鍵依位置決定做什麼。不碰畫面，能在 Node 直接跑。
 import { rest, maxKeep } from './keep.js';
 import { woodMax } from './estate.js';
-import { BARB, LAY, MACH, floors, wallTop } from './layout.js';
+import { CITY, BARB, LAY, MACH, floors, wallTop } from './layout.js';
 import { clamp, turn } from './util.js';
 import { pose } from './pose.js';
 import * as X from './game.js';
 import { maxBarb } from './outer.js';
+import { maxCity } from './city.js';
 import { bayFor, ready, toss } from './wall.js';
 import { splitShield } from './react.js';
-import { operate, crewStart, helper, travel, nearNode, route, regOf, N } from './crew.js';
+import { rungTop, operate, crewStart, helper, travel, nearNode, route, regOf, N } from './crew.js';
 const { G, S, hooks } = X, { min, max, abs, hypot, atan2, PI, sin, cos } = Math;
 
 export const start = (crew = true) => { G.lord = step; crewStart(crew); };
@@ -39,9 +40,10 @@ export function can(h = G.hero) {
 export function alarms() {
   const o = [], W = wallTop(); if (G.day) return o;
   for (const z of ['L', 'R']) { const f = G.foes.filter(f => alive(f) && f.zone === z); if (f.length) o.push({ id: 'w' + z, x: f[0].x, y: W, z: -4.5, t: `敵人上牆 ${f.length}`, lv: 2 }); }
+  if (LAY.city) { const f = G.foes.filter(f => alive(f) && f.zone === 'C'), p = G.cityHp / maxCity(); if (f.length) o.push({ id: 'wC', x: f[0].x, y: f[0].y, z: f[0].z, t: `敵人上外城 ${f.length}`, lv: 2 }); if (p > 0 && p < .6) o.push({ id: 'c', x: 0, y: CITY.h, z: CITY.z, t: `外城門 ${Math.round(p * 100)}%`, lv: 1 }); }
   if (LAY.barb) { const f = G.foes.filter(f => alive(f) && f.zone === 'B'), p = G.barbHp / maxBarb(); if (f.length) o.push({ id: 'wB', x: f[0].x, y: f[0].y, z: f[0].z, t: `敵人上外堡 ${f.length}`, lv: 2 }); else if (p > 0 && p < .6) o.push({ id: 'b', x: 0, y: BARB.h, z: 9.3, t: `外門 ${Math.round(p * 100)}%`, lv: 1 }); }
-  G.ladders.forEach(l => { if (!l.gone) o.push({ id: 'l' + l.x, x: l.x, y: W, z: -4.5, t: l.up >= 1 ? '推倒雲梯' : '雲梯架起中', lv: l.up >= 1 ? 2 : 1 }); });
-  for (const t of G.teams) if (t.kind === 'ladder' && t.z < 16) o.push({ id: 'l' + t.wx, x: t.wx, y: W, z: -4.5, t: '雲梯逼近', lv: 1 });
+  G.ladders.forEach(l => { if (!l.gone) o.push({ id: 'l' + l.x, ...rungTop(l), t: l.up >= 1 ? '推倒雲梯' : '雲梯架起中', lv: l.up >= 1 ? 2 : 1 }); });
+  for (const t of G.teams) if (t.kind === 'ladder' && t.st === 'march' && LAY.city && t.z > CITY.z) { if (t.cx && t.z < 40) o.push({ id: 'l' + t.cx, ...rungTop({ x: t.cx, city: 1 }), t: '雲梯逼近', lv: 1 }); } else if (t.kind === 'ladder' && t.z < 16) o.push({ id: 'l' + t.wx, x: t.wx, y: W, z: -4.5, t: '雲梯逼近', lv: 1 });
   const y = G.foes.filter(f => alive(f) && f.zone === 'yard'); if (y.length) o.push({ id: 'y', x: y[0].x, y: 0, z: y[0].z, t: `敵人進城 ${y.length}`, lv: 2 });
   const hall = G.foes.filter(inGate), ram = G.teams.some(t => t.kind === 'ram' && t.z < 1), p = G.doorHp / X.maxDoor();
   if (S.up.murder && MACH.stone && (hall.length > 1 || ram) && !(G.murderCd > 0)) o.push({ id: 's', ...MACH.stone, t: ram ? '砸攻城槌' : `門洞裡有 ${hall.length} 人`, lv: ram || hall.length > 3 ? 2 : 1 });
@@ -64,7 +66,7 @@ function strikeFoes(h) { // 一劍掃過面前的人；連續第三劍會把人�
   if (n) { if (big) hooks.sfx('heavy'); G.slow = big ? .14 : .05; G.shakeHit = big ? .25 : .1; }
 }
 function aimAt(h, want) { // 自動挑最近、而且城牆沒有擋住的敵人；want 是玩家點的那個，射得到就先射他
-  const L = [...(want && alive(want) && want.z < 48 ? [[-99, want]] : []), ...G.foes.filter(f => alive(f) && f.z > .6 && f.z < 48).map(f => [hypot(f.x - h.x, f.z - h.z) - (f.team ? 5 : 0) - (f.kind === 'bow' ? 4 : 0), f])].sort((a, b) => a[0] - b[0]).slice(0, 7);
+  const L = [...(want && alive(want) && want.z < 52 ? [[-99, want]] : []), ...G.foes.filter(f => alive(f) && f.z > .6 && f.z < (LAY.city ? 60 : 48)).map(f => [hypot(f.x - h.x, f.z - h.z) - (f.team ? 5 : 0) - (f.kind === 'bow' ? 4 : 0), f])].sort((a, b) => a[0] - b[0]).slice(0, 7);
   for (const [, f] of L) for (const part of f.armor || f.shield ? ['head', 'leg'] : ['torso', 'head']) { const hit = X.foresee(X.heroAim({ f, part })); if (hit && hit !== 'shield') return { f, part }; } return null;
 }
 
@@ -73,21 +75,21 @@ function aimAt(h, want) { // 自動挑最近、而且城牆沒有擋住的敵人
 export function order(o) { G.order = G.day || G.over ? null : o; G.hero.way = G.hero.goal = null; }
 /** 點危急標記：直接去處理那件事。 */
 export function answer(id) {
-  const k = id[0]; if (k === 'b') return order({ k: 'go', p: { x: 0, y: BARB.h, z: 9.3 } }); if (k === 's') return order({ k: 'mach', id: 'stone' }); if (k === 'd') return order({ k: 'mach', id: 'door' }); if (k === 'k') { const f = G.foes.find(f => alive(f) && f.siege); return order(f ? { k: 'foe', f } : { k: 'mach', id: 'keep' }); }
-  if (k === 'l') { const x = +id.slice(1), l = G.ladders.find(l => !l.gone && l.x === x); return order(l ? { k: 'ladder', l } : { k: 'go', p: { x, y: wallTop(), z: -4.55 } }); }
+  const k = id[0]; if (k === 'c') return order({ k: 'go', p: { x: 0, y: CITY.h, z: CITY.z } }); if (k === 'b') return order({ k: 'go', p: { x: 0, y: BARB.h, z: 9.3 } }); if (k === 's') return order({ k: 'mach', id: 'stone' }); if (k === 'd') return order({ k: 'mach', id: 'door' }); if (k === 'k') { const f = G.foes.find(f => alive(f) && f.siege); return order(f ? { k: 'foe', f } : { k: 'mach', id: 'keep' }); }
+  if (k === 'l') { const x = +id.slice(1), l = G.ladders.find(l => !l.gone && l.x === x); return order(l ? { k: 'ladder', l } : { k: 'go', p: rungTop({ x, city: LAY.city && !!CITY.lad.includes(abs(x)) }) }); }
   const z = k === 'y' ? 'yard' : id[1], f = G.foes.filter(f => alive(f) && f.zone === z).sort((a, b) => dist(G.hero, a) - dist(G.hero, b))[0]; if (f) order({ k: 'foe', f });
 }
 const canShoot = h => h.zone !== 'yard' && h.zone !== 'stairs';
-function perchFor(h) { let b = null, d = 1e9; const at = nearNode(h.x, h.gy ?? h.y, h.z, regOf({ x: h.x, y: h.gy ?? h.y, z: h.z }).split('>')[0]); for (const k of ['roof', 'gL', 'gR']) { const q = route(at, k).d; if (q < d) { d = q; b = N[k]; } } return { x: b[0], y: b[1], z: b[2] }; }
+function perchFor(h) { let b = null, d = 1e9; const at = nearNode(h.x, h.gy ?? h.y, h.z, regOf({ x: h.x, y: h.gy ?? h.y, z: h.z }).split('>')[0]); for (const k of ['roof', 'gL', 'gR', ...LAY.city && h.zone === 'C' ? ['cc', 'ssL', 'ssR'] : []]) { const q = route(at, k).d; if (q < d) { d = q; b = N[k]; } } return { x: b[0], y: b[1], z: b[2] }; }
 /** 把命令變成這一格的動作：to 要走去哪，press 要不要出手，hit 是單次按下。 */
 function follow(h, o) {
   if (o.k === 'go') return { to: o.p, r: .15, end: 1 };
   const block = near(h, 2.3); if (block && block.zone !== 'field' && block.zone !== 'climb') return { press: 1 }; // 路上有人擋著先打
-  if (o.k === 'ladder') { if (o.l.gone) return { done: 1 }; const p = { x: o.l.x, y: wallTop(), z: -4.55 }; return at(h, { ...p, r: .9 }) ? { press: o.l.up >= 1 } : { to: p, r: .3 }; }
+  if (o.k === 'ladder') { if (o.l.gone) return { done: 1 }; const p = rungTop(o.l); return at(h, { ...p, r: .9 }) ? { press: o.l.up >= 1 } : { to: p, r: .3 }; }
   if (o.k === 'mach') { const m = MACH[o.id]; if (!m) return { done: 1 }; if (!at(h, { ...m, r: m.r * .6 })) return { to: m, r: .4 }; const k = can(h).k, own = { stone: 'stone', winch: 'winch', door: 'door', keep: 'keep' }[o.id] || 'eng'; if (k !== own) return o.id === 'stone' && G.murderCd > 0 ? {} : k === 'sword' && block ? { press: 1 } : { done: 1 }; return own === 'winch' ? { hit: 1, press: 1, done: 1 } : { hit: 1, press: 1 }; }
   let f = o.f; if (!alive(f) && !canShoot(h)) f = o.f = G.foes.filter(q => alive(q) && (q.zone === 'yard' || q.zone === 'stairs')).sort((a, b) => dist(h, a) - dist(h, b))[0] || f;
   if (alive(f)) { if (f.zone === 'climb') { const l = G.ladders.find(l => !l.gone && abs(l.x - f.x) < 1.6); if (l) { o.k = 'ladder'; o.l = l; return {}; } }
-    else if (f.zone !== 'field') return dist(h, f) < 2.2 ? { press: 1 } : { to: { x: f.x, y: f.zone === 'yard' || f.zone === 'stairs' ? 0 : f.y, z: f.zone === 'stairs' ? min(f.z, -5.8 - LAY.run) : min(f.z, f.zone === 'yard' || f.zone === 'B' ? f.z : -4.4) }, r: .6 }; }
+    else if (f.zone !== 'field') return dist(h, f) < 2.2 ? { press: 1 } : { to: { x: f.x, y: f.zone === 'yard' || f.zone === 'stairs' ? 0 : f.y, z: f.zone === 'stairs' ? min(f.z, -5.8 - LAY.run) : min(f.z, f.zone === 'yard' || f.zone === 'B' || f.zone === 'C' ? f.z : -4.4) }, r: .6 }; }
   return canShoot(h) ? { press: 1 } : { to: perchFor(h), r: .5 }; // 目標倒下後，繼續射附近的人
 }
 

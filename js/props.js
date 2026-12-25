@@ -14,7 +14,7 @@ function drawGear() {
   seen = new Set();
   for (const t of G.teams) if (t.kind === 'ram') { const o = thing(t, () => { const g = new T.Group(); g.add(gearGeo.ram.build(mats)); g.log = gearGeo.log.build(mats); g.add(g.log); return g; }); o.position.set(t.x, .05, t.z); o.log.position.z = t.swing < .75 ? t.swing * 1.1 : .82 - (t.swing - .75) * 6.2; }
     else if (!t.lad) { const o = thing(t, () => ladMesh(7)); o.rotation.x = -PI / 2; o.position.set(t.x, 2.05, t.z + 3.5); }
-  for (const l of G.ladders) { const o = thing(l, () => ladMesh(l.len)), th = Math.atan2(l.tz - LAY.ladderFoot, l.h), k = max(0, min(1, l.up)), e = l.gone ? k * k : k; o.position.set(l.x, .05, LAY.ladderFoot); o.rotation.x = 1.5 + (th - 1.5) * e; }
+  for (const l of G.ladders) { const z0 = l.foot ?? LAY.ladderFoot, o = thing(l, () => ladMesh(l.len)), th = Math.atan2(l.tz - z0, l.h), k = max(0, min(1, l.up)), e = l.gone ? k * k : k; o.position.set(l.x, .05, z0); o.rotation.x = 1.5 + (th - 1.5) * e; }
   for (const s of G.stones) { const o = thing(s, () => { const m = new T.Mesh(rockG, rockM); m.castShadow = true; m.scale.setScalar(s.r); return m; }); o.position.set(s.x, s.y, s.z); if (!s.done) o.rotation.x += .1; }
   for (const b of G.boulders) { const o = thing(b, () => { const m = new T.Mesh(rockG, rockM); m.castShadow = true; m.scale.setScalar(b.r); return m; }); o.position.set(b.x, b.y, b.z); if (b.done === undefined) o.rotation.x += .12; }
   for (const [k, o] of gear) if (!seen.has(k)) { scene.remove(o); o.traverse(m => m.geometry && m.geometry !== rockG && m.geometry.dispose()); gear.delete(k); }

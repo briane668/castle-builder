@@ -7,8 +7,9 @@ import { buildKeep } from './donjon.js';
 import { buildInside, buildOutside } from './gatehouse.js';
 import { INNER } from './gate.js';
 import { buildBarbican, outerLeaf } from './barbican.js';
+import { buildCity, sideGrille, GRILLES } from './cityview.js';
 import { buildHoard } from './hoarding.js';
-import { BARB, bayList, BAYW, LAY, TOWERH, CORNERH, WATCHH, MACH, SLOTS, wallTop, MED } from './layout.js';
+import { CITY, BARB, bayList, BAYW, LAY, TOWERH, CORNERH, WATCHH, MACH, SLOTS, wallTop, MED } from './layout.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z), smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const CUT = .72; // 剖面朝向預設鏡頭的角度
@@ -186,7 +187,7 @@ export function buildCastle(mats, up, cut) {
     B.box('stone', 0, H, zb + .25, st === 1 ? hw * 2 : 4.7, .9, .4);
     buildOutside(B, up); buildInside(O, up);
   }
-  const Fr = new Batch(); buildBarbican(B, Fr, up);
+  const Fr = new Batch(); buildBarbican(B, Fr, up); if (up.city && !cut) buildCity(B);
   // 城牆
   const lv = st >= 3, h = wallTop();
   for (const s of [-1, 1]) {
@@ -224,7 +225,7 @@ export function buildCastle(mats, up, cut) {
   }
   if (up.screen >= 2) {
     for (let x = -28; x <= 28; x += 4) {
-      if (up.barb && Math.abs(x) < 9) continue; const z = LAY.screenZ, h = .65 + up.screen * .18;
+      if (up.barb && Math.abs(x) < 9 || up.city && Math.abs(x) > 20) continue; const z = LAY.screenZ, h = .65 + up.screen * .18;
       for (const side of [-1, 1]) {
         const a = x + side * 1.35;
         for (const d of [-1, 1]) B.beam('log', V(a, 0, z - d * .85), V(a, h, z + d * .85), .13);
@@ -233,7 +234,7 @@ export function buildCastle(mats, up, cut) {
       if (x % 8 === 0) B.box('red', x, h / 2, z, .5, .38, .39);
     }
   }
-  if (up.stakes) for (let x = -30; x <= 30; x += 1.25) { if (Math.abs(x) < 2.6 || [16.5, 19.5, 13.8].some(q => Math.abs(Math.abs(x) - q) < 1)) continue; for (const [z, o] of [[14.2, 0], [16, .4]]) for (const q of [-1, 1]) { const p = V(x + o + q * .42, 1.5, z + .35), f = V(x + o - q * .42, -.3, z); B.beam('log', f, p, .1, 6); B.geo('log', new T.ConeGeometry(.1, .4, 6), new T.Matrix4().compose(p.clone().add(p.clone().sub(f).normalize().multiplyScalar(.2)), new T.Quaternion().setFromUnitVectors(V(0, 1, 0), p.clone().sub(f).normalize()), V(1, 1, 1))); }; }
+  if (up.stakes) for (let x = -30; x <= 30; x += 1.25) { if (Math.abs(x) < 2.6 || up.city && Math.abs(x) > 21 || [16.5, 19.5, 13.8].some(q => Math.abs(Math.abs(x) - q) < 1)) continue; for (const [z, o] of [[14.2, 0], [16, .4]]) for (const q of [-1, 1]) { const p = V(x + o + q * .42, 1.5, z + .35), f = V(x + o - q * .42, -.3, z); B.beam('log', f, p, .1, 6); B.geo('log', new T.ConeGeometry(.1, .4, 6), new T.Matrix4().compose(p.clone().add(p.clone().sub(f).normalize().multiplyScalar(.2)), new T.Quaternion().setFromUnitVectors(V(0, 1, 0), p.clone().sub(f).normalize()), V(1, 1, 1))); }; }
   // 內院：跟著階段從營地長成聚落
   { // 醫療帳篷：前面排著草墊，旁邊有水桶、布條和擔架
     tent(B, MED.x, MED.z, MED.r, 0); const f = MED.z + MED.r * 1.3; for (const s of [-1, 1]) { B.beam('log', V(MED.x + s * MED.r, 0, f), V(MED.x, MED.r * 1.35, f), .06); B.beam('dark', V(MED.x + s * MED.r, .9, f - .3), V(MED.x + s * (MED.r + 1), 0, f - .1), .02, 4); }
@@ -300,7 +301,8 @@ export function buildGate(mats, up) {
   });
   const fg = new T.PlaneGeometry(3.4, 2, 12, 4); fg.translate(1.7, 0, 0); const flag = new T.Mesh(fg, mats.standard); flag.position.set(F.x, 8.9, F.z); flag.castShadow = true; g.add(flag);
   const outer = up.barb && up.stage ? [-1, 1].map(s => part(B => outerLeaf(B, s, up.barb), s * 1.7, 0, BARB.gate)) : [];
-  return { g, port, inner, doors, flag, setDoor, outer };
+  const city = up.city ? [-1, 1].map(s => part(B => outerLeaf(B, s, 3), s * 1.7, 0, CITY.z)) : [], grilles = up.city ? GRILLES.map(([x, z, w]) => part(B => sideGrille(B, w), x, 0, z)) : [];
+  return { g, port, inner, doors, flag, setDoor, outer, city, grilles };
 }
 /** 一扇門板。lv 是破損 0～4：裂痕、斷板、破洞；boards 是釘上去的補丁。 */
 function doorLeaf(B, s, up, dh, lv, boards) {
@@ -315,6 +317,7 @@ export function updateGate(P, S, t) {
   P.port.visible = LAY.stage > 0 && S.portHp > 0; P.port.position.y = (1 - S.port) * 4.1; if (P.inner) { P.inner.visible = !(S.innerHp <= 0); P.inner.position.y = (1 - (S.inner || 0)) * 3.4; }
   P.doors.forEach((d, i) => { d.rotation.y = S.day ? (i ? 1 : -1) * 1.75 : S.shake > 0 ? Math.sin(t * 60) * .02 : 0; d.rotation.x = S.doorHp <= 0 ? -Math.PI / 2 * .97 : 0; if (S.doorHp <= 0) d.rotation.y = 0; });
   const open = S.day ? 1 : Math.max(0, 1 - Math.max(0, S.t - (S.t0 || 0) - 1.2)); P.outer.forEach((d, i) => { const out = S.barbHp <= 0; d.rotation.set(out ? -Math.PI / 2 * .97 : 0, out ? 0 : (i ? -1 : 1) * 1.6 * open, 0); });
+  P.city.forEach((d, i) => { const out = S.cityHp <= 0; d.rotation.set(out ? -Math.PI / 2 * .97 : 0, out ? 0 : (i ? -1 : 1) * 1.6 * open, 0); }); for (const o of P.grilles) o.position.y = open * 3.05;
   const p = P.flag.geometry.attributes.position, k = Math.max(0, S.flag / 100); for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, Math.sin(x * 2.4 - t * 5) * .16 * x); } p.needsUpdate = true; P.flag.position.y = 2 + 6.9 * k;
 }
 
@@ -322,27 +325,29 @@ export function updateGate(P, S, t) {
 const sd = (x, z) => { const cx = Math.abs(x) - 22.5, cz = Math.abs(z + 17) - 12.5; return Math.hypot(Math.max(cx, 0), Math.max(cz, 0)) + Math.min(Math.max(cx, cz), 0) - 5; };
 /** 家鄉那塊地是平的。1 是村子裡，0 是村外。 */
 const home = (x, z) => 1 - smooth(0, 16, Math.hypot(Math.max(24 - x, x - 76, 0), Math.max(-64 - z, z - 8, 0)));
+/** 王城的外城範圍：裡面是平地，沒有樹。e 是往外多留多少。 */
+const town = (x, z, e = 0) => LAY.city ? 1 - smooth(e - 1, e + 5, Math.max(Math.abs(x) - CITY.x, z - CITY.z, CITY.back - z)) : 0;
 export function ground(x, z) {
   const d = sd(x, z); let h = 0;
-  const far = smooth(34, 90, Math.max(Math.abs(x) * 1.05, z < 0 ? -z - 8 : z - 42)); h += far * (noise(x * .028 + 5, z * .028 + 9) * 15 - 4.5) + smooth(11, 26, d) * (noise(x * .16, z * .16) - .5) * .5; return h * (1 - home(x, z));
+  const far = smooth(34, 90, Math.max(Math.abs(x) * 1.05, z < 0 ? -z - 8 : z - 42)); h += far * (noise(x * .028 + 5, z * .028 + 9) * 15 - 4.5) + smooth(11, 26, d) * (noise(x * .16, z * .16) - .5) * .5; return h * (1 - Math.max(home(x, z), town(x, z, 9)));
 }
 export function buildTerrain(mats) {
   const G = new T.Group(), n = 230, geo = new T.PlaneGeometry(2, 2, n, n), p = geo.attributes.position, uv = geo.attributes.uv, col = new Float32Array(p.count * 3), c = new T.Color(), m = v => Math.sign(v) * (Math.abs(v) * 78 + Math.abs(v) ** 5 * 130);
   for (let i = 0; i < p.count; i++) {
     const x = m(p.getX(i)), z = m(p.getY(i)) + 6, y = ground(x, z), d = sd(x, z), a = noise(x * .11, z * .11), b = noise(x * .5 + 7, z * .5); p.setXYZ(i, x, y, z); uv.setXY(i, x, z);
     const road = 1 - smooth(1.9, 3.8, Math.abs(x - Math.sin(Math.max(0, z - 20) * .06) * 2.4) + (b - .5) * 1.6), yard = 1 - smooth(-2, 1.4, d + b * 1.2), worn = (1 - smooth(1, 7, d + a * 3)) * .75; // 牆腳被踩禿的泥地
-    c.setRGB(.2 + a * .13, .29 + a * .1, .085 + b * .04); const mud = new T.Color(.33 + b * .07, .25 + b * .05, .15); c.lerp(mud, worn); if (z > -2) c.lerp(mud, road * .9); c.lerp(mud, (1 - smooth(1, 2.6, toRoad(x, z) + (b - .5) * 1.4)) * .85); c.lerp(new T.Color(.37 + b * .08, .31 + b * .06, .21), yard); col.set([c.r, c.g, c.b], i * 3);
+    c.setRGB(.2 + a * .13, .29 + a * .1, .085 + b * .04); const mud = new T.Color(.33 + b * .07, .25 + b * .05, .15); c.lerp(mud, worn); if (z > -2) c.lerp(mud, road * .9); c.lerp(mud, (1 - smooth(1, 2.6, toRoad(x, z) + (b - .5) * 1.4)) * .85); if (LAY.city) { const q = Math.min(z < 8 ? Math.abs(Math.abs(x) - CITY.street) - 1 : 9, Math.hypot(x + 31, z - 11) - 5.6, z < CITY.z && z > 0 ? Math.abs(x) - 4 : 9); c.lerp(mud, Math.max(.45 * town(x, z, -4), (1 - smooth(0, 1.8, q + (b - .5) * 1.6)) * .95)); } c.lerp(new T.Color(.37 + b * .08, .31 + b * .06, .21), yard); col.set([c.r, c.g, c.b], i * 3);
   }
   geo.setAttribute('color', new T.BufferAttribute(col, 3)); const ix = geo.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; } geo.computeVertexNormals();
   const mesh = new T.Mesh(geo, mats.ground); mesh.receiveShadow = true; G.add(mesh);
   const R = rand(5), M = new T.Matrix4(), Q = new T.Quaternion(), inst = (g, mat, list, sh = true) => { const I = new T.InstancedMesh(g, mat, list.length); list.forEach((o, i) => { I.setMatrixAt(i, M.compose(V(o.x, o.y, o.z), Q.setFromEuler(new T.Euler(0, o.r, 0)), V(o.s, o.s * (o.h || 1), o.s))); if (o.c) I.setColorAt(i, o.c); }); I.castShadow = sh; I.receiveShadow = true; G.add(I); return I; };
   // 草叢、石頭
   const bl = [];  for (let k = 0; k < 6; k++) { const a = k * 1.05, r = .16, x = Math.cos(a) * r, z = Math.sin(a) * r, w = .05; { const A = [x - w * Math.sin(a), 0, z + w * Math.cos(a)], B = [x + w * Math.sin(a), 0, z - w * Math.cos(a)], T3 = [x * 2.6, .42 + (k % 3) * .1, z * 2.6]; bl.push(...A, ...B, ...T3, ...B, ...A, ...T3); } }
-  const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(bl, 3)); gg.setAttribute('normal', new T.Float32BufferAttribute(bl.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); const tufts = []; while (tufts.length < 2600) { const x = (R() - .5) * 120, z = R() * 110 - 48; if (sd(x, z) < 1.5 + noise(x * .3, z * .3) * 4 || Math.abs(x) < 3.6 || noise(x * .13, z * .13) < .38 || toRoad(x, z) < 2.4) continue; tufts.push({ x, y: ground(x, z), z, r: R() * 6, s: .7 + R() * .9, c: new T.Color(.27 + R() * .14, .36 + R() * .12, .1) }); }
+  const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(bl, 3)); gg.setAttribute('normal', new T.Float32BufferAttribute(bl.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); const tufts = []; while (tufts.length < 2600) { const x = (R() - .5) * 120, z = R() * 110 - 48; if (sd(x, z) < 1.5 + noise(x * .3, z * .3) * 4 || Math.abs(x) < 3.6 || noise(x * .13, z * .13) < .38 || toRoad(x, z) < 2.4 || town(x, z, -4) > .3 && R() > .25) continue; tufts.push({ x, y: ground(x, z), z, r: R() * 6, s: .7 + R() * .9, c: new T.Color(.27 + R() * .14, .36 + R() * .12, .1) }); }
   inst(gg, new T.MeshLambertMaterial({ side: T.FrontSide }), tufts, false);
-  const rocks = []; for (let i = 0; i < 90; i++) { const x = (R() - .5) * 110, z = R() * 95 - 40; if (sd(x, z) < 6 || Math.abs(x) < 4 || home(x, z) > .9) continue; rocks.push({ x, y: ground(x, z) - .1, z, r: R() * 6, s: .2 + R() ** 3 * 1.1, h: .7 }); } inst(new T.DodecahedronGeometry(1, 0), new T.MeshStandardMaterial({ color: 0x837d70, roughness: 1, flatShading: true }), rocks);
+  const rocks = []; for (let i = 0; i < 90; i++) { const x = (R() - .5) * 110, z = R() * 95 - 40; if (sd(x, z) < 6 || Math.abs(x) < 4 || home(x, z) > .9 || town(x, z, 2) > .1) continue; rocks.push({ x, y: ground(x, z) - .1, z, r: R() * 6, s: .2 + R() ** 3 * 1.1, h: .7 }); } inst(new T.DodecahedronGeometry(1, 0), new T.MeshStandardMaterial({ color: 0x837d70, roughness: 1, flatShading: true }), rocks);
   // 樹：樹幹加幾團葉子
-  const tr = [], ev = []; for (let i = 0; i < 1500 && tr.length + ev.length < 330; i++) { const x = (R() - .5) * 230, z = R() * 220 - 115, d = sd(x, z); if (d < 17 || (Math.abs(x) < 31 && z > 0 && z < 96) || noise(x * .05 + 3, z * .05) < .42 || (home(x, z) > .6 && !(z < -57 && x < 50))) continue; (noise(x * .03, z * .03 + 40) > .5 ? ev : tr).push({ x, y: ground(x, z) - .2, z, r: R() * 6, s: .8 + R() * .7, c: new T.Color().setHSL(.21 + R() * .07, .34 + R() * .1, .29 + R() * .1) }); }
+  const tr = [], ev = []; for (let i = 0; i < 1500 && tr.length + ev.length < 330; i++) { const x = (R() - .5) * 230, z = R() * 220 - 115, d = sd(x, z); if (d < 17 || town(x, z, 4) > .1 || (Math.abs(x) < 31 && z > 0 && z < 96) || noise(x * .05 + 3, z * .05) < .42 || (home(x, z) > .6 && !(z < -57 && x < 50))) continue; (noise(x * .03, z * .03 + 40) > .5 ? ev : tr).push({ x, y: ground(x, z) - .2, z, r: R() * 6, s: .8 + R() * .7, c: new T.Color().setHSL(.21 + R() * .07, .34 + R() * .1, .29 + R() * .1) }); }
   const blob = B => { const g = []; for (const [x, y, z, r] of B) { const q = new T.IcosahedronGeometry(r, 2), a = q.attributes.position; for (let i = 0; i < a.count; i++) { const k = .78 + noise(a.getX(i) * 2.6 + x * 9 + 40, a.getY(i) * 2.6 + a.getZ(i) * 2.1 + 40) * .5; a.setXYZ(i, a.getX(i) * k + x, a.getY(i) * k + y, a.getZ(i) * k + z); } q.computeVertexNormals(); g.push(q); } return g; };
   const join = L => { const C = new Batch(); for (const q of L) C.geo('a', q); const a = C.m.a, g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(a.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(a.n, 3)); return g; };
   const leaf = new T.MeshStandardMaterial({ roughness: 1, flatShading: true }), bark = new T.MeshStandardMaterial({ color: 0x5b4632, roughness: 1 }), trunk = new T.CylinderGeometry(.14, .3, 3, 7); trunk.translate(0, 1.5, 0);

@@ -12,7 +12,7 @@ const ROCK = { 2: { r: .3, dmg: 55, cd: 4.2 }, 3: { r: .4, dmg: 85, cd: 3.2 } };
 export const spotIn = b => ({ x: b, y: wallTop(), z: -2.3 });
 export const ready = b => !(G.bayCd[b] > 0);
 /** 這一間丟得到的敵人：牆腳等著的，和旁邊雲梯上的。 */
-export const prey = b => G.foes.filter(f => !f.dead && !f.team && abs(f.x - b) < 2.9 && (f.zone === 'climb' || f.zone === 'field' && f.z < 3.4));
+export const prey = b => G.foes.filter(f => !f.dead && !f.team && abs(f.x - b) < 2.9 && (f.zone === 'climb' && !(f.lad && f.lad.city) || f.zone === 'field' && f.z < 3.4));
 /** o 站的地方是哪一間，不在裡面或下面沒人就是 null。 */
 export function bayFor(o) { const b = bayOf(o); return b !== null && prey(b).length ? b : null; }
 /** 丟一塊。先砸雲梯上的人，再砸人最擠的地方。 */

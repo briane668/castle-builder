@@ -1,6 +1,6 @@
 // 城門外堡：城門前的小院子、外門、門衛，和敵人在院子內外怎麼走。純規則，不碰畫面。
 import { S, G, hooks, openPosts, postOf } from './game.js';
-import { LAY, BARB } from './layout.js';
+import { LAY, BARB, CITY } from './layout.js';
 import { turn } from './util.js';
 const { abs, hypot, atan2, min, max, sign, PI } = Math;
 
@@ -42,7 +42,8 @@ export function scale(f) {
   const U = climbers(); if (U.length >= 2) return false; if (!U.length) G.barbSide = sign(f.x) || 1; f.stair = 1; return true;
 }
 /** 爬梯子的一格。up 是往上或往下，回傳 true 代表到了。 */
-export function rungs(f, up, dt) {
+export function rungs(f, up, dt, cx, ch) { // 給了 cx、ch 就是外城牆內側的梯子
+  if (cx) { f.s = min(1, max(0, f.s + (up ? dt : -dt) / 1.9)); f.act = 'climb'; f.mv = 0; f.yaw = 0; f.phase += dt * 5; f.x = (sign(f.x) || 1) * cx; f.z = CITY.z - 2.2 + 1.5 * f.s; f.y = ch * f.s; return up ? f.s >= 1 : f.s <= 0; }
   const s = sign(f.x) || 1; f.s = min(1, max(0, (f.s || 0) + (up ? dt : -dt) / 1.6)); f.act = 'climb'; f.mv = 0; f.yaw = s * PI / 2; f.phase += dt * 5; f.x = s * (3.45 + .85 * f.s); f.z = BARB.stair; f.y = BARB.h * f.s; return up ? f.s >= 1 : f.s <= 0;
 }
 

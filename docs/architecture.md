@@ -23,6 +23,8 @@
 | `js/wall.js` | 外挑棚的規則：丟得到誰、丟石頭、擋箭機率 |
 | `js/hoarding.js` | 牆頂木棚、外挑木棚和石造外挑牆頂的模型 |
 | `js/outer.js` | 城門外堡的規則：外門、敵人繞路和爬梯、弓弩手退守、門衛 |
+| `js/city.js` | 王城的規則：外城門、敵人怎麼攻外城、守軍退回內牆、百姓和巡牆人 |
+| `js/cityview.js` | 王城的模型：外城牆、階梯牆、民房、市集、教堂 |
 | `js/barbican.js` | 外堡三級的模型和外門門板 |
 | `js/keep.js` | 主塔的規則：耐久、五項強化、箭孔自動射擊、房間二選一 |
 | `js/donjon.js` | 主塔的模型、五項強化的外觀 `works()`、塔門破損、房間家具、外牆標記、剖面裡的人 |
@@ -34,7 +36,7 @@
 | `js/main.js` | 鏡頭、輸入、介面、主迴圈 |
 
 ## 規則重點
-- **階段** `S.stage`（0 木寨、1 石門、2 雙塔、3 完整城堡）：`applyStage` 會直接改 `LAY`、`HERO`、`MACH` 和 `POSTS` 的位置。`STAGES` 放價格和說明，`ascend` 升階，`setStage` 供測試用。
+- **階段** `S.stage`（0 木寨、1 石門、2 雙塔、3 完整城堡、4 王城）：`applyStage` 會直接改 `LAY`、`HERO`、`MACH` 和 `POSTS` 的位置。`STAGES` 放價格和說明，`ascend` 升階，`setStage` 供測試用。
 - `UP` 的 `st` 是需要的階段，`to` 是最後還能買的階段（石牆蓋好後不再需要瞭望台）；`at` 是每一級各自需要的階段，`names`、`ds` 是每一級的名字和說明，用 `needOf()`、`nameOf()`、`descOf()` 讀。每項升級在 `buildCastle` 或 `buildGate` 都要有外觀。守軍裝備外觀看 `m.tier`，主角看 `S.up.bow`。
 - **升階演出**在 `main.js` 的 `ascend`／`cineTick`：新舊城堡用裁切平面交接。藍圖是 `openBlue`，借用下一階段的模型換成藍色材質。
 - **射箭瞄準**：`heroAim` 算彈道與提前量，`foresee` 把整箭先飛一次，`lord.js` 用它挑真的打得到的目標和部位。
@@ -66,6 +68,8 @@
 - **基地**：`layout.js` 的 `PLOTS` 在可行走區後方，`PLOT_LIMIT` 控制各階可用數。地塊存 `S.plots`，等級仍存 `S.up`。`restorePlots()` 依序補入舊檔已購設施，第七格只為舊檔保留。`buy(k, plot)` 驗證位置，省略時自動選空地或原址。`demolish` 先核對兵額，再退半價並清除等級。被鎖定的舊地塊拆後不能重新建設。
 - **生產**：`buildVillage` 先依地塊畫城內房屋，再畫城外資源，預覽只比較內院。村莊快取包含階段、地塊順序與等級。`harvest()` 算收成，`price()`、`stagePrice()` 計算實際扣款。
 - **外挑棚**：`layout.js` 的 `bayList()` 給出每間中心的 x，目前有的放在 `LAY.bays`；有棚時雲梯改架在 `GAPS`。棚裡的地面和牆頂同一分區，但中間隔著牆頂，所以直走之前都要先問 `viaBay()` 該不該繞到入口（守軍的 `travel()`、步兵和敵人的近戰都會問）。工作單的 `drop` 只派步兵和六步內的弓弩手。`toss()` 的石頭放進 `G.stones`，帶 `vx`、`vz`、`wall`，打得到 `climb` 的敵人。每間的冷卻在 `G.bayCd`。
+- **王城**：`S.stage` 是 4，但 `LAY.stage` 停在 3，另外用 `LAY.city = 1` 表示有外城，所以看 `LAY.stage` 的舊幾何都不用改。尺寸在 `layout.js` 的 `CITY`，外城牆的分區是 `cF`、`zone` 是 `C`，階梯牆高度用 `spurY(z)`。敵人在外城牆外由 `city.js` 的 `approach()` 帶路，過了外城牆就交回原本的走法；`hold()` 防止被擠穿牆，`carry()` 決定雲梯隊先架外牆還是扛進去架內牆。架在外城牆的梯子帶 `city: 1`、`foot`、`tz`、`h`，要站哪裡推用 `crew.js` 的 `rungTop(l)`，不要再寫死內牆的位置。`dispatch()` 不讓內外牆的守軍互相跑去支援。總波數一律用 `lastWave()`（12 或 15），不要用 `WAVES.length`。地形有兩份，`main.js` 的 `layLand()` 依有沒有外城切換。
+  - 要整個拿掉王城：刪 `STAGES` 第五項和 `WAVES` 最後三波，並把 `lastWave()` 改回 `WAVES.length`，其餘程式就不會執行。
 - **城門外堡**：尺寸在 `layout.js` 的 `BARB`，目前等級放在 `LAY.barb`（買了、換階段都要更新），走道分成 `bL`、`bF`、`bR` 三個分區，`zone` 都是 `B`，換邊用 `outer.js` 的 `corner()` 先走到轉角。通往城門塔的樓梯藏在塔裡（`well`），塔頂的地板在那裡有洞；守軍在塔頂走直線前由 `viaHole()` 繞開樓梯口（城牆那邊的樓梯口也是）。`barrier()` 依序是外門、閘門、內閘、城門。敵人互相推擠後都要過 `keepOut()`，否則會被擠穿牆或門。`G.barbSide` 是敵人正在爬的那一邊，`G.shun` 讓守軍的路線避開那邊的梯口。模型的正面放在 `castle.front`，有敵人在院子裡就半透明。
 - **守門人**：`G.warders` 由 `warders()` 依升級排出，每個人有 `job`（keeper、stone、loop），不在 `S.men` 裡。`G.trap` 記守門人正要放哪道閘，`hush()` 讓其他人等門關上。石工丟的石頭帶 `hit`（同一人只砸一次）和 `by`；`dropStones()` 的石堆沒有。內閘是 `G.inner`、`G.innerWant`、`G.innerHp`，位置 `INNER`，`barrier()` 依外閘、內閘、城門的順序擋人。
 - **看穿城門樓**：`buildCastle` 把城門樓外殼收進另一個 Batch，放在 `g.shell`。`main.js` 的 `fade()` 換成半透明材質，內部（`buildInside`）一直在，只是平常被擋住。
@@ -110,4 +114,4 @@
 - 畫面：正面牆頂是獨立的 `buildCrest`，門板是 `setDoor`，`main.js` 的 `scarTick` 只在資料變動時重建那一塊。
 
 ## 檢查
-`node tools/check.js` 跑五部分（`touch` 是圖鑑和手機觸控，和 `web` 分開跑），整局拆成多個 `play` 子程序，最多四個同時跑：`rules` 各階段的走動、機械和守軍；`games` 十二波整局；`idle` 城主不動的整局，局數多才不會被運氣誤判；`web` 真實點擊、鍵盤和觸控。整局由 `tools/bot.js` 用真的搖桿輸入玩。手機實機的效能、手感和聲音尚未驗證。
+`node tools/check.js` 跑七部分（`city` 是王城；`touch` 是圖鑑和手機觸控，和 `web` 分開跑），整局拆成多個 `play` 子程序，最多四個同時跑：`rules` 各階段的走動、機械和守軍；`games` 十二波整局；`idle` 城主不動的整局，局數多才不會被運氣誤判；`web` 真實點擊、鍵盤和觸控。整局由 `tools/bot.js` 用真的搖桿輸入玩。手機實機的效能、手感和聲音尚未驗證。

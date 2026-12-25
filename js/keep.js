@@ -1,10 +1,10 @@
 // 主塔：每升一階多一層，每層二選一，選定後本局不能換。純規則，不碰畫面。
-import { S, G, WAVES, waveOf, save, load, shoot, aimFrom, hooks } from './game.js';
+import { S, G, lastWave, waveOf, save, load, shoot, aimFrom, hooks } from './game.js';
 import { LAY } from './layout.js';
 const { hypot, random } = Math;
 
 // ---- 主塔的耐久：被攻破就落敗 ----
-export const maxKeep = () => [180, 320, 460, 600][S.stage] + 160 * S.up.kwall;
+export const maxKeep = () => [180, 320, 460, 600, 700][S.stage] + 160 * S.up.kwall;
 /** 塔門前擠得下幾個人同時砸門。 */
 export const FRONT = 6, DOORZ = () => S.stage ? LAY.keep.front : LAY.keep.z + 4;
 /** 破損 0～4，畫面和警示都讀這裡。 */
@@ -54,7 +54,7 @@ export function retry() {
   if (n) { S.gold += n; S.dug = S.wave; save(); } return n;
 }
 /** 議事廳多看到的兩波。 */
-export const forecast = () => has('council') ? [1, 2].map(i => S.wave + i).filter(n => n < WAVES.length).map(n => ({ n, ...waveOf(n) })) : [];
+export const forecast = () => has('council') ? [1, 2].map(i => S.wave + i).filter(n => n < lastWave()).map(n => ({ n, ...waveOf(n) })) : [];
 export const FEAST = .4;
 /** 城主倒地幾秒、起身時的體力。 */
 export const rest = () => has('chamber') ? { t: 3, hp: 100 } : { t: 6, hp: 70 };

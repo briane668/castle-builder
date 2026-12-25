@@ -43,7 +43,7 @@ $('#pins').addEventListener('click', e => { const t = e.target.closest('[data-id
 /** 游標底下是什麼：敵人、雲梯、機械，都不是就是地面。回傳一張命令。 */
 function under(x, y) {
   let r = touchy ? 34 : 24, b = null; for (const f of G.foes) { if (f.dead) continue; const p = at(f.x, f.y + 1.3, f.z), d = hypot(p[0] - x, p[1] - y); if (d < r) { r = d; b = { k: 'foe', f }; } } if (b && b.f.zone !== 'climb') return b;
-  for (const l of G.ladders) { if (l.gone || l.up < .3) continue; for (let i = 0; i < 9; i++) { const k = i / 8, p = at(l.x, wallTop() * k, LAY.ladderFoot - k * 2.4); if (hypot(p[0] - x, p[1] - y) < (touchy ? 26 : 17)) return { k: 'ladder', l }; } } if (b) return b;
+  for (const l of G.ladders) { if (l.gone || l.up < .3) continue; for (let i = 0; i < 9; i++) { const k = i / 8, p = at(l.x, (l.h - 1.1) * k, (l.foot ?? LAY.ladderFoot) - k * 2.4); if (hypot(p[0] - x, p[1] - y) < (touchy ? 26 : 17)) return { k: 'ladder', l }; } } if (b) return b;
   r = touchy ? 30 : 24; for (const k in spots) { const m = MACH[k]; if (!m || (k === 'stone' && !S.up.murder) || (k[0] === 'E' && !S.eng[k])) continue; const p = at(m.x, m.y + .4, m.z), d = hypot(p[0] - x, p[1] - y); if (d < r) { r = d; b = { k: 'mach', id: k }; } } return b;
 }
 function click(x, y) { if (open() || G.over) return; let o = under(x, y); if (!o) { const p = pick(x, y); if (!p) return hooks.alert('走不到那裡'); o = { k: 'go', p: { x: p.x, y: p.y, z: p.z } }; } order(o); }

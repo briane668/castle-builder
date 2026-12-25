@@ -15,7 +15,7 @@ module.exports = (X, Q, K, LAY, E, D) => {
     const A = Q.alarms().filter(a => !a.who && a.t !== '雲梯架起中' && a.t !== '雲梯逼近'), d = a => Math.hypot(a.x - h.x, (a.y - h.y) * 2, a.z - h.z) - a.lv * 14, a = A.sort((p, q) => d(p) - d(q))[0]; press(false);
     if (a) { if (walk(B, a.x, a.y, a.z) && (c.k === 'stone' || c.k === 'door' || c.k === 'keep')) press(true); return; } const e = G.eng[0], m = e && LAY.MACH[e.id]; if (m ? walk(B, m.x, m.y, m.z) : walk(B, ...K.N.roof.slice(0, 3))) press(true);
   }
-  const ORDER = [['C2 SR1 SL1 WL2 WR2', 'stakes watchL watchR hoard'], ['C2 SR1 SL1 WL2 WR2 Y2', 'murder barb inner hoard hoard gloop door bow WL1 WR1 barracks port'], ['C2 SR1 SL1 WL2 WR2 Y2 Y3', 'murder barb barb inner hoard hoard gloop door bow barracks B3 B4 port Y4 WL1 WR1 bow door SL2 SR2 bow'], ['C2 SR1 SL1 WL2 WR2 Y2 Y3', 'murder barb barb barb inner hoard hoard hoard gloop gloop ER:bal EL:cat EY:cat door bow WL1 WR1 bow barracks SL2 SR2 Y4 TL2 port door Y5 Y6 bow WL3 WR3']];
+  const ORDER = [['C2 SR1 SL1 WL2 WR2', 'stakes watchL watchR hoard'], ['C2 SR1 SL1 WL2 WR2 Y2', 'murder barb inner hoard hoard gloop door bow WL1 WR1 barracks port'], ['C2 SR1 SL1 WL2 WR2 Y2 Y3', 'murder barb barb inner hoard hoard gloop door bow barracks B3 B4 port Y4 WL1 WR1 bow door SL2 SR2 bow'], ['C2 SR1 SL1 WL2 WR2 Y2 Y3', 'murder barb barb barb inner hoard hoard hoard gloop gloop ER:bal EL:cat EY:cat door bow WL1 WR1 bow barracks SL2 SR2 Y4 TL2 port door Y5 Y6 bow WL3 WR3'], ['O1 O2 O3 O4 O9 O10 C2 SR1 SL1 WL2 WR2 Y2 Y3', 'murder barb barb barb inner hoard hoard hoard gloop gloop ER:bal EL:cat EY:cat door bow O5 O6 O7 O8 O11 O12 WL1 WR1 bow barracks SL2 SR2 Y4 port door bow']];
   const kind = p => p[0] === 'S' || p[0] === 'Y' ? 'sword' : /[12]$/.test(p) && S.stage > 1 && p[0] !== 'C' ? 'xbow' : 'archer';
   const LIST = 'farm homes quarry farm homes mill lumber smithy quarry farm market homes smithy market lumber'.split(' ');
   /** 每天的房屋選擇：錢夠用就留糧，請得起就請傭兵。pick 可固定某項選擇。 */
@@ -27,16 +27,16 @@ module.exports = (X, Q, K, LAY, E, D) => {
   let list = null;
   function village() { const HOME = list || LIST;  let n = 0; const nx = S.stage < 3 && X.stagePrice(S.stage + 1); if (nx && S.gold >= nx) return; for (const k of HOME) { const u = X.UP[k]; if (S.wave < 9 && n < 1 + (S.wave > 2) && S.up[k] < u.max && S.stage >= u.st && HOME.slice(0, HOME.indexOf(k)).every(q => S.up[q] > 0 || S.stage < X.UP[q].st || X.freePlot() < 0) && X.buy(k)) n++; } }
   function shop(save = true, home = true) {
-    for (let i = 0; i < 3; i++) { const [a, b] = ORDER[S.stage]; for (const p of a.split(' ')) X.hire(kind(p), p); if (!i && home) village(); if (save && S.stage < 3 && X.ascend()) continue; const next = X.STAGES[S.stage + 1]; if (save && next && S.wave >= [1, 3, 6][S.stage] && S.gold > next.cost * .35) return; for (const k of b.split(' ')) k.includes(':') ? X.build(...k.split(':')) : X.UP[k] ? X.buy(k) : X.hire(kind(k), k); for (const k of ['karm', 'kwall', 'kmail', 'kbell', 'kloop', 'karm', 'kwall', 'kmail', 'kbell', 'kloop', 'karm', 'kwall', 'kmail', 'kbell', 'kloop']) if (S.gold > 220) X.buy(k); if (S.stage > 2) { for (const k of ['xbow', 'sword', 'xbow', 'xbow']) if (S.gold > 200) X.hire(k); X.muster(); } return; }
+    for (let i = 0; i < 3; i++) { const [a, b] = ORDER[S.stage]; for (const p of a.split(' ')) X.hire(kind(p), p); if (!i && home) village(); if (save && S.stage < 4 && X.ascend()) continue; const next = X.STAGES[S.stage + 1]; if (save && next && S.wave >= [1, 3, 6, 10][S.stage] && S.gold > next.cost * .35) return; for (const k of b.split(' ')) k.includes(':') ? X.build(...k.split(':')) : X.UP[k] ? X.buy(k) : X.hire(kind(k), k); for (const k of ['karm', 'kwall', 'kmail', 'kbell', 'kloop', 'karm', 'kwall', 'kmail', 'kbell', 'kloop', 'karm', 'kwall', 'kmail', 'kbell', 'kloop']) if (S.gold > 220) X.buy(k); if (S.stage > 2) { for (const k of ['xbow', 'sword', 'xbow', 'xbow']) if (S.gold > 200) X.hire(k); X.muster(); } return; }
   }
   /** 玩整局。smart：城主會救火；否則站著不動。 */
   function campaign(smart, crew = true, onStep, home = true, pick) { list = pick && pick.list;
     X.load(true); Q.start(crew); const notes = []; let time = 0, stuck = false;
-    while (S.wave < X.WAVES.length) {
+    while (S.wave < X.lastWave()) {
       const g0 = S.gold; shop(true, home); habits(pick); const n = S.men.length, w = S.wave, B = mk(); let t = 0, low = 1e9; X.startWave();
       for (; !G.day && !G.over; t++) { if (t > 30 * 420) { stuck = true; break; } if (smart) fight(B); X.step(dt); low = Math.min(low, G.keepHp); if (onStep) onStep(); }
       rel(); time += t / 30; notes.push(`  波${w + 1} 階${S.stage} 金${g0}>${S.gold} 人${n}>${S.men.length} ${t / 30 | 0}秒 門${G.doorHp | 0} 塔${G.keepHp | 0}/${low | 0}${G.over ? ' 輸' : ''}`); if (G.over || stuck) break;
-    } return { win: S.wave >= X.WAVES.length, wave: S.wave, stage: S.stage, time, stuck, notes };
+    } return { win: S.wave >= X.lastWave(), wave: S.wave, stage: S.stage, time, stuck, notes };
   }
   return { habits, walk, press, rel, mk, fight, shop, campaign, dt, I };
 };
