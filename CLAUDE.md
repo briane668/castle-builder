@@ -18,10 +18,10 @@
 - 其他檔案和規則細節見 [docs/architecture.md](docs/architecture.md)，設計理由和構想見 [docs/design.md](docs/design.md)，只讀需要的那份。不要讀 `lib/`。
 
 ## 每次改完
-1. 改到程式就在提交前跑一次 `node tools/check.js`（四部分同時跑，四核心的雲端機器約三分鐘，也可只跑 `rules`、`games`、`idle` 或 `web`），全部 PASS 才能提交。新行為要加檢查。只改文件不用跑。
+1. 改到程式就在提交前跑一次 `node tools/check.js`（四部分同時跑，四核心的雲端機器約一到兩分鐘，也可只跑 `rules`、`games`、`idle` 或 `web`），全部 PASS 才能提交。新行為要加檢查。只改文件不用跑。
 2. 畫面有變才用 Playwright 截圖，合併成一張再看。
 3. 玩家規則改 README，實作細節改 `docs/architecture.md`，設計理由改 `docs/design.md`。直接改舊段落。
-4. commit 用中文，一行說明玩家感受到什麼。`tools/deploy.sh` 會推到 `main` 並等待 GitHub Pages。
+4. commit 用中文，一行說明玩家感受到什麼。檢查全過就提交、推送並執行 `tools/deploy.sh` 更新線上版，不必再問作者（它會推到 `main` 並等待 GitHub Pages）。
 5. 沒有真機測試過的手感、聲音和效能，要直接說明沒驗證。
 
 ## 待辦
