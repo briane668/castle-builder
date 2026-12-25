@@ -5,6 +5,7 @@ import { LAY, MACH, floors, wallTop } from './layout.js';
 import { clamp, turn } from './util.js';
 import { pose } from './pose.js';
 import * as X from './game.js';
+import { bayFor, ready, toss } from './wall.js';
 import { splitShield } from './react.js';
 import { operate, crewStart, helper, travel, nearNode, route, regOf, N } from './crew.js';
 const { G, S, hooks } = X, { min, max, abs, hypot, atan2, PI, sin, cos } = Math;
@@ -25,6 +26,7 @@ export function can(h = G.hero) {
   const onWall = G.foes.some(f => alive(f) && f.zone === h.zone && dist(h, f) < 2.3), l = G.ladders.find(l => !l.gone && l.up >= 1 && l.side === h.zone && abs(l.x - h.x) < 1.5);
   if (l && !onWall) return { k: 'push', t: '推倒雲梯', l }; if (near(h, 2.5)) return { k: 'sword', t: '揮劍' };
   if (S.up.murder && at(h, MACH.stone) && !(G.murderCd > 0)) return { k: 'stone', t: '丟石頭' };
+  const b = bayFor(h); if (b !== null && ready(b)) return { k: 'drop', t: '砸牆腳', b };
   for (const e of G.eng) if (at(h, MACH[e.id])) { const n = X.ENG[e.kind].n; return { k: 'eng', t: e.load < 1 ? n + '・上弦中' : '發射' + n, e }; }
   if (at(h, MACH.winch) && G.portHp > 0) return { k: 'winch', t: G.portWant ? '升起閘門' : '放下閘門' };
   if (at(h, MACH.door) && G.doorHp > 0 && G.doorHp < X.maxDoor() && G.wood > 0) return { k: 'door', t: `修城門・木料 ${Math.ceil(G.wood / woodMax() * 100)}%` };
@@ -104,6 +106,7 @@ export function step(h, dt) {
     else if (c.k === 'door') { busy = 'door'; const q = min(dt * 20, G.wood, X.maxDoor() - G.doorHp); G.doorHp += q; G.wood -= q; h.yaw = turn(h.yaw, 0, dt * 14); h.knock = (h.knock || 0) - dt; if (h.knock < 0) { h.knock = .42; hooks.sfx('build'); } }
     else if (c.k === 'eng') { busy = 'eng'; h.yaw = turn(h.yaw, c.e.yaw, dt * 14); operate(c.e, h, dt, .5); }
     else if (c.k === 'stone' && hit) { X.dropStones(); h.yaw = 0; h.push = .5; inp.hit = false; G.murderCd = 9; }
+    else if (c.k === 'drop') { toss(c.b, h); h.yaw = 0; h.push = .4; inp.hit = false; }
     else if (c.k === 'winch' && hit) { X.togglePort(); G.manualT = G.t; G.keeperPort = 0; h.yaw = 0; h.push = .5; inp.hit = false; }
     else if (c.k === 'shoot' && h.cool <= 0) { const t = aimAt(h, od && od.k === 'foe' ? od.f : null); if (t) h.shoot = { ...t, t: 0 }; inp.hit = false; }
   }

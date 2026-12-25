@@ -6,12 +6,19 @@ export const PLOT_LIMIT = [2,4,5,6];
 export const LAY = {
   gate: { tx: 6.9, tz: -3.6, r: 4.6, back: -8.6, roof: 9.4 }, wallZ: -4, wallIn: 11, wallOut: 23.5, cr: 3.7, back: -32,
   screenZ: 9, screenHalf: 2,
-  portZ: -.75, doorZ: -7.2, stairX: 12.6, flag: { x: 3.6, z: -15.5 }, ladderFoot: -.7, spawnZ: 66,
+  portZ: -.75, doorZ: -7.2, stairX: 12.6, flag: { x: 3.6, z: -15.5 }, ladderFoot: -.7, spawnZ: 66, bays: [],
 };
 /** 主塔：w 半寬，front／back 前後牆面。頂樓往前挑出一條木造走道，弓弩手站在上面。 */
 LAY.keep = { x: 0, z: -25.5, w: 4.1, front: -21.1, back: -29.9, gal: -19.5 };
 export const KEEPF = [.16, 5.2, 10.4], KEEPH = 15.6, KEEPTOP = [0, 5.2, 10.4, KEEPH];
 export const WALLH = [3.4, 6.2], TOWERH = 11, CORNERH = 9, WATCHH = 6.8;
+/** 外挑棚：第二級木棚起才有，一間一間隔開，中間留給雲梯。回傳每間中心的 x。 */
+export const BAYW = .75, GAPS = [16.5, 19.4, 13.6];
+export const bayList = (lv, st) => lv > 1 ? [12.15, 15.05, 17.95, 20.85].slice(0, st > 2 ? 3 : 4).flatMap(x => [-x, x]) : [];
+/** o 在哪一間外挑棚裡，不在就是 null。 */
+export const bayOf = o => { if (!(o.z > -3.6) || abs(o.y - wallTop()) > 1.2) return null; for (const b of LAY.bays) if (abs(o.x - b) < BAYW) return b; return null; };
+/** 進出外挑棚都要經過牆頂的缺口。回傳要先走到的點，可以直走就是 null。 */
+export function viaBay(o, p) { const a = bayOf(o), b = bayOf(p); if (a === b) return null; if (a !== null) return { x: a, y: o.y, z: -4.3 }; return abs(o.x - b) < .22 ? null : { x: b, y: p.y, z: -4.3 }; }
 export const wallTop = () => WALLH[LAY.stage >= 3 ? 1 : 0];
 
 const A = Math.PI / 6, G = LAY.gate, posts = [];
@@ -65,6 +72,7 @@ const BLOCK = [
 export function floors(x, z) {
   const st = LAY.stage, a = abs(x), s = x < 0 ? 'L' : 'R', o = [], W = wallTop(), foot = -5.5 - LAY.run, onStair = abs(a - LAY.stairX) < .8 && z > foot - .15 && z < -5.1, wide = z > -5.05 && z < -3.75;
   if (a > [2.7, 5.75, 11.1, 11.1][st] && a < (st > 2 ? 20 : 22.6) && z > -5.25 && z < -3.65) o.push([W, s, 'w' + s]);
+  if (z > -3.7 && z < -1.85) for (const b of LAY.bays) if (abs(x - b) < (z > -3 ? .5 : .32)) o.push([W, s, 'w' + s]);
   if (onStair) { const y = stairY(z); o.push(y > W - .1 ? [y, s, 'w' + s] : y < .3 ? [y, 'yard', 'yard'] : [y, 'stairs', `e${s}>d${s}`]); }
   if (st === 0) { if (a < 2.6 && z > -5.1 && z < -3.2) o.push([4.4, 'top', 'roof']); else if (a >= 2.5 && a < 3.9 && z > -5.1 && z < -3.65) o.push([W + clamp((3.9 - a) / 1.3, 0, 1), 'top', `c${s}>a${s}`]); }
   if (st === 1) { if (a > 4.6 && a < 11.2 && z > -6.55 && z < -5.2) o.push([W + (8 - W) * clamp((10.6 - a) / 5.2, 0, 1), 'top', a > 10.6 ? 'w' + s : a < 5.4 ? 'roof' : `b${s}>a${s}`]); if (a < 4.75 && z > -7.8 && z < -.15) o.push([8, 'top', 'roof']); }
@@ -93,7 +101,7 @@ export const standAt = p => stands(p.x, p.z).find(s => s[1] === p.g);
 let tileKey = '', tileList = [];
 /** 每一格站得了人的地方 [x, y, z, g]，擺人時畫出來，也用來找最近的空位。 */
 export function tiles() {
-  const k = [LAY.stage, LAY.barr, LAY.watch && LAY.watch.L, LAY.watch && LAY.watch.R].join(); if (k === tileKey) return tileList; tileKey = k; tileList = [];
+  const k = [LAY.stage, LAY.barr, LAY.bays.length, LAY.watch && LAY.watch.L, LAY.watch && LAY.watch.R].join(); if (k === tileKey) return tileList; tileKey = k; tileList = [];
   for (let x = -26; x <= 26; x += .4) for (let z = -20.6; z < 0; z += .4) for (const [y, g] of stands(x, z)) tileList.push([x, y, z, g]); return tileList;
 }
 /** 把位置修正到同一片裡最近的空位。整片都滿了就退到內院。 */

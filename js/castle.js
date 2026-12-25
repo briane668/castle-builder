@@ -6,7 +6,8 @@ import { toRoad } from './village.js';
 import { buildKeep } from './donjon.js';
 import { buildInside, buildOutside } from './gatehouse.js';
 import { INNER } from './gate.js';
-import { LAY, TOWERH, CORNERH, WATCHH, MACH, SLOTS, wallTop, MED } from './layout.js';
+import { buildHoard } from './hoarding.js';
+import { bayList, BAYW, LAY, TOWERH, CORNERH, WATCHH, MACH, SLOTS, wallTop, MED } from './layout.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z), smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const CUT = .72; // 剖面朝向預設鏡頭的角度
@@ -216,10 +217,7 @@ export function buildCastle(mats, up, cut) {
       B.cyl('wood', x, y, z - .7, .34, .28, 1, 10);
       for (let j = -2; j <= 2; j++) B.beam('log', V(x, y + .8, z - .7), V(x + j * .19, y + 1.8, z - .7), .035);
     }
-    if (up.hoard && !lv) { // 牆頂木棚
-      const a = s * 11.4, b = s * 21.4, l = Math.abs(b - a), m = (a + b) / 2, y = h + 3.35; for (let i = 0; i <= 4; i++) { const x = a + (b - a) * i / 4; B.beam('log', V(x, h, z - 1.05), V(x, y, z - 1.05), .11); }
-      for (const [z0, z1] of [[z - .05, z - 1.75]]) B.quad('straw', V(m - l / 2 - .3, y - .45, z0), V(m + l / 2 + .3, y - .45, z0), V(m + l / 2 + .3, y + .45, z1), V(m - l / 2 - .3, y + .45, z1), V(0, 1, z0 > z ? 1 : -1), [[0, 0], [1, 0], [1, 1], [0, 1]]);
-    }
+    buildHoard(B, up, s);
     const sx = s * LAY.stairX, n = Math.round(h / .42); for (let i = 0; i < n; i++) B.box(lv ? 'flag' : 'wood', sx, 0, z - 1.5 - (i + .5) * .42, 1.9, h * (1 - (i + .5) / n), .43);
   }
   if (up.screen >= 2) {
@@ -233,7 +231,7 @@ export function buildCastle(mats, up, cut) {
       if (x % 8 === 0) B.box('red', x, h / 2, z, .5, .38, .39);
     }
   }
-  if (up.stakes) for (let x = -30; x <= 30; x += 1.25) { if (Math.abs(x) < 2.6 || [16.5, 19.6, 14].some(q => Math.abs(Math.abs(x) - q) < 1)) continue; for (const [z, o] of [[14.2, 0], [16, .4]]) for (const q of [-1, 1]) { const p = V(x + o + q * .42, 1.5, z + .35), f = V(x + o - q * .42, -.3, z); B.beam('log', f, p, .1, 6); B.geo('log', new T.ConeGeometry(.1, .4, 6), new T.Matrix4().compose(p.clone().add(p.clone().sub(f).normalize().multiplyScalar(.2)), new T.Quaternion().setFromUnitVectors(V(0, 1, 0), p.clone().sub(f).normalize()), V(1, 1, 1))); }; }
+  if (up.stakes) for (let x = -30; x <= 30; x += 1.25) { if (Math.abs(x) < 2.6 || [16.5, 19.5, 13.8].some(q => Math.abs(Math.abs(x) - q) < 1)) continue; for (const [z, o] of [[14.2, 0], [16, .4]]) for (const q of [-1, 1]) { const p = V(x + o + q * .42, 1.5, z + .35), f = V(x + o - q * .42, -.3, z); B.beam('log', f, p, .1, 6); B.geo('log', new T.ConeGeometry(.1, .4, 6), new T.Matrix4().compose(p.clone().add(p.clone().sub(f).normalize().multiplyScalar(.2)), new T.Quaternion().setFromUnitVectors(V(0, 1, 0), p.clone().sub(f).normalize()), V(1, 1, 1))); }; }
   // 內院：跟著階段從營地長成聚落
   { // 醫療帳篷：前面排著草墊，旁邊有水桶、布條和擔架
     tent(B, MED.x, MED.z, MED.r, 0); const f = MED.z + MED.r * 1.3; for (const s of [-1, 1]) { B.beam('log', V(MED.x + s * MED.r, 0, f), V(MED.x, MED.r * 1.35, f), .06); B.beam('dark', V(MED.x + s * MED.r, .9, f - .3), V(MED.x + s * (MED.r + 1), 0, f - .1), .02, 4); }
@@ -246,28 +244,29 @@ export function buildCastle(mats, up, cut) {
   ring(B, 'rubble', 'rubble', 7.5, -14, .8, 1.15, 0, () => .95, 0, Math.PI * 2, 20); disc(B, 'black', 7.5, -14, .85, .5, .1); for (const s of [-1, 1]) B.box('dark', 7.5 + s, .9, -14, .16, 1.6, .16); B.beam('log', V(6.3, 2.4, -14), V(8.7, 2.4, -14), .12);
   for (const [x, z, r] of [[10.5, -17, 1], [11.6, -16.3, .75]]) B.cyl('straw', x, 0, z, r, r * .55, r * 1.3, 10);
   for (const [x, z] of [[-8.6, -11.2], [-7.8, -11], [8.6, -9.4]]) barrel(B, x, 0, z); B.box('wood', 9.6, 0, -9.6, 1.1, .9, .9, .3); B.box('wood', 9.8, .9, -9.6, .8, .7, .8, -.3);
-  const g = B.build(mats), shell = Q.build(mats).children.slice(); if (shell.length) g.add(...shell); g.shell = shell; for (const s of [-1, 1]) if (up.live) g.add(g[s] = buildCrest(mats, s, up.scars)); else g.add(...buildCrest(mats, s, []).children); return g;
+  const g = B.build(mats), shell = Q.build(mats).children.slice(); if (shell.length) g.add(...shell); g.shell = shell; for (const s of [-1, 1]) if (up.live) g.add(g[s] = buildCrest(mats, s, up.scars, up.hoard)); else g.add(...buildCrest(mats, s, [], up.hoard).children); return g;
 }
 
 /** 正面牆頂（木樁尖或石垛），單獨成一塊，缺口和修補時只重建這塊。 */
-export function buildCrest(mats, s, scars) {
+export function buildCrest(mats, s, scars, hoard = 0) {
+  const bays = bayList(hoard, LAY.stage), open = (x, w = BAYW - .1) => bays.some(b => Math.abs(b - x) < w); // 外挑棚的入口沒有牆頂
   const B = new Batch(), h = wallTop(), z = LAY.wallZ, x0 = s < 0 ? -LAY.wallOut : LAY.gateHalf, x1 = s < 0 ? -LAY.gateHalf : LAY.wallOut, l = x1 - x0, L = scars.filter(g => g.x * s > 0);
   const at = x => { let b = null; for (const g of L) { const t = Math.abs(x - g.x) / gapW(g); if (t < 1 && (!b || t < b.t)) b = { g, t }; } return b; }; // 離缺口中心多遠，0～1
   const debris = k => { for (const g of L) if (g.fix < .8) { const r = rand(g.x * 97 | 0); for (let i = 0; i < 5 + g.n * 3; i++) { const q = i % 3 ? [g.x + (r() - .5) * 2.6, 0, z + 1.5 + r() * 1.3] : [g.x + (r() - .5) * 2, h, z - .2 + r() * .5], w = .13 + r() * .17; if (k === 'pale') B.box(i % 2 ? 'pale' : 'log', q[0], q[1] + .03, q[2], w * .7, .1, .5 + r() * .7, r() * 6); else B.geo('rubble', new T.DodecahedronGeometry(w, 0), new T.Matrix4().makeRotationY(r() * 6).setPosition(q[0], q[1] + w * .6, q[2])); } } };
   if (LAY.stage > 2) {
     const zc = z + .95, n = Math.round(l / .36), w = l / n; let a = null; const span = (p, q) => wall(B, 'stone', 'stone', p, zc, q, zc, .5, h - .05, flat(h + 1.1, 'flag'), 4);
-    for (let i = 0; i <= n; i++) { const x = x0 + (i + .5) * w, b = i < n && at(x); if (i < n && !b) { a ??= x0 + i * w; continue; } if (a !== null) { span(a, x0 + i * w); a = null; } if (!b) continue;
+    for (let i = 0; i <= n; i++) { const x = x0 + (i + .5) * w, hole = i < n && open(x), b = i < n && !hole && at(x); if (i < n && !b && !hole) { a ??= x0 + i * w; continue; } if (a !== null) { span(a, x0 + i * w); a = null; } if (!b) continue;
       const low = .08 + b.t * b.t * .75 + noise(i * 2.7, 3) * .3 - (b.g.n - 1) * .08, y = Math.max(low, Math.min(1.1, Math.floor((b.g.fix * 1.5 - b.t * .2) * 4) / 4 * 1.1)); B.box('stone', x, h - .05, zc, w + .01, Math.max(.06, low) + .05, .5); if (y > low) B.box('fresh', x, h + Math.max(.06, low), zc, w + .01, y - Math.max(.06, low), .52); else B.geo('rubble', new T.DodecahedronGeometry(.2 + noise(i, 8) * .09, 0), new T.Matrix4().makeRotationY(i).setPosition(x, h + low + .02, zc)); }
     B.box('flag', (x0 + x1) / 2, h - .55, z + 1.12, l, .25, .3);
-    for (let i = 0; ; i++) { const t = Math.max(.4, i * 2 + .5); if (t > l - .3) break; const x = x0 + t, b = at(x), y = h + 1.1; if (b && b.g.fix < .72) { if (b.t > .75 && b.g.n < 3) B.box('stone', x + .1, y - .1, zc, .7, .45, .5, 0, 0, .16); continue; } B.box(b ? 'fresh' : 'stone', x, y, zc, 1.05, 1.05, .56); B.box('flag', x, y + 1.05, zc, 1.16, .13, .7); }
+    for (let i = 0; ; i++) { const t = Math.max(.4, i * 2 + .5); if (t > l - .3) break; const x = x0 + t, b = at(x), y = h + 1.1; if (open(x, BAYW + .45)) continue; if (b && b.g.fix < .72) { if (b.t > .75 && b.g.n < 3) B.box('stone', x + .1, y - .1, zc, .7, .45, .5, 0, 0, .16); continue; } B.box(b ? 'fresh' : 'stone', x, y, zc, 1.05, 1.05, .56); B.box('flag', x, y + 1.05, zc, 1.16, .13, .7); }
     debris('rubble');
   } else {
     const n = Math.round(l / .52), R = rand(l * 7 | 0); for (let i = 0; i <= n; i++) {
-      const x = x0 + l * i / n, q = z + .7, g = h + 1.25 + R() * .35, b = at(x); if (!b) { B.cyl('log', x, -1.2, q, .28, .26, g + 1.2, 7); B.cyl('log', x, g, q, .26, .02, .55, 7); continue; }
+      const x = x0 + l * i / n, q = z + .7, g = h + 1.25 + R() * .35, b = at(x); if (open(x)) { B.cyl('log', x, -1.2, q, .28, .26, h + 1.02, 7); continue; } if (!b) { B.cyl('log', x, -1.2, q, .28, .26, g + 1.2, 7); B.cyl('log', x, g, q, .26, .02, .55, 7); continue; }
       const low = h + .1 + b.t * .55 + noise(i * 3.1, 5) * .4 - b.g.n * .06, done = b.g.fix > .25 + b.t * .55; B.cyl('log', x, -1.2, q, .28, .26, low + 1.2, 7);
       if (done) { B.cyl('pale', x, low, q, .27, .25, g - low, 7); B.cyl('pale', x, g, q, .25, .02, .5, 7); B.box('dark', x, low - .12, q + .26, .5, .2, .08); } else for (let k = 0; k < 4; k++) { const e = k * 1.7 + i; B.geo('pale', new T.ConeGeometry(.1, .25 + noise(i, k) * .45, 4), new T.Matrix4().makeRotationFromEuler(new T.Euler(Math.sin(e) * .25, 0, Math.cos(e) * .25)).setPosition(x + Math.cos(e) * .13, low + .16, q + Math.sin(e) * .13)); }
     }
-    for (let i = 0, m = 14; i < m; i++) { const x = x0 + (i + .5) * l / m, b = at(x); if (!b || b.g.fix > .4) B.box(b ? 'pale' : 'dark', x, h + .5, z + .45, l / m, .16, .12); else B.box('dark', x, h + .15, z + .3, l / m * .8, .14, .11, .3, 0, .35); }
+    for (let i = 0, m = 14; i < m; i++) { const x = x0 + (i + .5) * l / m, b = at(x); if (open(x, BAYW + .3)) continue; if (!b || b.g.fix > .4) B.box(b ? 'pale' : 'dark', x, h + .5, z + .45, l / m, .16, .12); else B.box('dark', x, h + .15, z + .3, l / m * .8, .14, .11, .3, 0, .35); }
     debris('pale');
   }
   return B.build(mats);

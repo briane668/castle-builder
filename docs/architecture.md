@@ -20,6 +20,8 @@
 | `js/gate.js` | 城門樓守門人的規則：落閘、丟石頭、射箭、白天作息，和內閘 |
 | `js/gatehouse.js` | 城門樓內部的家具，內閘門和通道箭孔的外觀 |
 | `js/codex.js` | 構造圖鑑的文字、標記位置和「現在誰在用」 |
+| `js/wall.js` | 外挑棚的規則：丟得到誰、丟石頭、擋箭機率 |
+| `js/hoarding.js` | 牆頂木棚、外挑木棚和石造外挑牆頂的模型 |
 | `js/keep.js` | 主塔的規則：耐久、五項強化、箭孔自動射擊、房間二選一 |
 | `js/donjon.js` | 主塔的模型、五項強化的外觀 `works()`、塔門破損、房間家具、外牆標記、剖面裡的人 |
 | `js/castle.js` | 城堡、剖面、城門機關、地形。城堡朝 +z |
@@ -31,7 +33,7 @@
 
 ## 規則重點
 - **階段** `S.stage`（0 木寨、1 石門、2 雙塔、3 完整城堡）：`applyStage` 會直接改 `LAY`、`HERO`、`MACH` 和 `POSTS` 的位置。`STAGES` 放價格和說明，`ascend` 升階，`setStage` 供測試用。
-- `UP` 的 `st` 是需要的階段，`to` 是最後還能買的階段（石牆蓋好後不再需要木棚和瞭望台）。每項升級在 `buildCastle` 或 `buildGate` 都要有外觀。守軍裝備外觀看 `m.tier`，主角看 `S.up.bow`。
+- `UP` 的 `st` 是需要的階段，`to` 是最後還能買的階段（石牆蓋好後不再需要瞭望台）；`at` 是每一級各自需要的階段，`names`、`ds` 是每一級的名字和說明，用 `needOf()`、`nameOf()`、`descOf()` 讀。每項升級在 `buildCastle` 或 `buildGate` 都要有外觀。守軍裝備外觀看 `m.tier`，主角看 `S.up.bow`。
 - **升階演出**在 `main.js` 的 `ascend`／`cineTick`：新舊城堡用裁切平面交接。藍圖是 `openBlue`，借用下一階段的模型換成藍色材質。
 - **射箭瞄準**：`heroAim` 算彈道與提前量，`foresee` 把整箭先飛一次，`lord.js` 用它挑真的打得到的目標和部位。
 - **弓箭手與弩手** `shooter`：觀察 → 搭箭 → 轉身 → 拉弓 → 屏息 → 放箭 → 看落點，中箭或箭落在附近會躲。誤差是手抖加提前量，連射同一人會修正，擊倒 5、15 人升級。
@@ -61,6 +63,7 @@
 - **強化預覽**：`main.js` 的 `ghost()` 把強化前後的城堡各蓋一次，只留下多出來的三角形，所以新的強化項目不用另外做預覽模型。
 - **基地**：`layout.js` 的 `PLOTS` 在可行走區後方，`PLOT_LIMIT` 控制各階可用數。地塊存 `S.plots`，等級仍存 `S.up`。`restorePlots()` 依序補入舊檔已購設施，第七格只為舊檔保留。`buy(k, plot)` 驗證位置，省略時自動選空地或原址。`demolish` 先核對兵額，再退半價並清除等級。被鎖定的舊地塊拆後不能重新建設。
 - **生產**：`buildVillage` 先依地塊畫城內房屋，再畫城外資源，預覽只比較內院。村莊快取包含階段、地塊順序與等級。`harvest()` 算收成，`price()`、`stagePrice()` 計算實際扣款。
+- **外挑棚**：`layout.js` 的 `bayList()` 給出每間中心的 x，目前有的放在 `LAY.bays`；有棚時雲梯改架在 `GAPS`。棚裡的地面和牆頂同一分區，但中間隔著牆頂，所以直走之前都要先問 `viaBay()` 該不該繞到入口（守軍的 `travel()`、步兵和敵人的近戰都會問）。工作單的 `drop` 只派步兵和六步內的弓弩手。`toss()` 的石頭放進 `G.stones`，帶 `vx`、`vz`、`wall`，打得到 `climb` 的敵人。每間的冷卻在 `G.bayCd`。
 - **守門人**：`G.warders` 由 `warders()` 依升級排出，每個人有 `job`（keeper、stone、loop），不在 `S.men` 裡。`G.trap` 記守門人正要放哪道閘，`hush()` 讓其他人等門關上。石工丟的石頭帶 `hit`（同一人只砸一次）和 `by`；`dropStones()` 的石堆沒有。內閘是 `G.inner`、`G.innerWant`、`G.innerHp`，位置 `INNER`，`barrier()` 依外閘、內閘、城門的順序擋人。
 - **看穿城門樓**：`buildCastle` 把城門樓外殼收進另一個 Batch，放在 `g.shell`。`main.js` 的 `fade()` 換成半透明材質，內部（`buildInside`）一直在，只是平常被擋住。
 - **勝負**：`G.keepHp` 歸零才設 `G.over`，上限是 `keep.js` 的 `maxKeep()`。敵人進內院先找附近的守軍打，沒有就走 `game.js` 的 `siege()`：最多 `FRONT` 人佔塔門前的格子砸門，其他人在後面圍著。`G.fell` 記這一波外牆是否失守。`MACH.keep` 是修塔門的位置，城主和守軍共用 `G.wood`。

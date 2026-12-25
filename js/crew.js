@@ -1,6 +1,7 @@
 // 守軍自己找事做：城裡每件待辦是一張工作單，每隔一下分派給最適合的人。純規則，不用 LLM，也不碰畫面。
 import * as D from './keep.js';
-import { LAY, MACH, WATCHH, KEEPH, floors, navOf, wallTop } from './layout.js';
+import { LAY, MACH, WATCHH, KEEPH, floors, navOf, wallTop, bayOf, viaBay } from './layout.js';
+import { spotIn, prey, bombard } from './wall.js';
 import * as X from './game.js';
 import { turn } from './util.js';
 import { rescues, rescue, reach, letGo } from './medic.js';
@@ -33,6 +34,7 @@ function detour(m, p) { // 找看得到的路點繞過去
   let b = null, s = 1e9; for (const k in N) if (N[k][3] === 'yard' && clear(m, N[k][0], N[k][2])) for (const e in N) if (N[e][3] === 'yard' && clear({ x: N[e][0], z: N[e][2] }, p.x, p.z)) { const q = hypot(N[k][0] - m.x, N[k][2] - m.z) + route(k, e).d + hypot(N[e][0] - p.x, N[e][2] - p.z); if (q < s) { s = q; b = [k, e]; } } return b && route(...b).path.every(k => N[k][3] === 'yard') ? route(...b).path.slice() : null;
 }
 export function travel(m, p, dt, r = .15, sp = 3.9) {
+  if (LAY.bays.length) { const v = viaBay(m, p); if (v && (bayOf(m) !== null || same(m, p))) { m.goal = null; m.way = null; stride(m, v.x, v.z, sp, dt); return false; } }
   if (same(m, p)) { const g = (p.x | 0) + ',' + (p.z | 0); if (m.goal !== g) { m.goal = g; m.way = m.zone === 'yard' && !clear(m, p.x, p.z) ? detour(m, p) : null; }
     if (m.way && m.way.length) { const n = N[m.way[0]]; if (stride(m, n[0], n[2], sp, dt)) m.way.shift(); return false; } m.way = null; if (hypot(m.x - p.x, m.z - p.z) < r) { m.mv = max(0, (m.mv || 0) - dt * 6); return true; } stride(m, p.x, p.z, sp, dt); return false; }
   if (m.goal) { m.goal = null; m.way = null; } const to = nearNode(p.x, p.y, p.z, regOf(p)); if (!m.way || m.wayTo !== to) { m.wayTo = to; m.way = route(from(m), to).path.slice(); const [a, b] = m.way; if (b && !regOf(m).includes('>') && N[a][3] === N[b][3] && hypot(m.x - N[b][0], m.z - N[b][2]) < len(a, b)) m.way.shift(); }
@@ -41,9 +43,9 @@ export function travel(m, p, dt, r = .15, sp = 3.9) {
 
 // ---- 工作單 ----
 const alive = f => !f.dead, inGate = f => alive(f) && f.zone === 'field' && abs(f.x) < 2.2 && f.z < -1.5, ramIn = () => G.teams.some(t => t.kind === 'ram' && t.z < -.8), mine = p => { const h = G.hero; return !(h.down > 0) && abs(h.y - p.y) < 1 && hypot(h.x - p.x, h.z - p.z) < 1.9; }; // 城主在那裡，就讓給城主
-const SHOUT = { push: '我去推雲梯！', fight: '擋住他們！', stone: '丟石頭！', door: '我去修門！', keep: '我去補塔門！', winch: '放閘門！', bal: '弩砲交給我！', cat: '投石車交給我！' };
+const SHOUT = { push: '我去推雲梯！', fight: '擋住他們！', stone: '丟石頭！', drop: '砸他們！', door: '我去修門！', keep: '我去補塔門！', winch: '放閘門！', bal: '弩砲交給我！', cat: '投石車交給我！' };
 /** 要攔住 f，該站到哪裡。 */
-const meet = f => ({ x: f.x, y: f.zone === 'yard' || f.zone === 'stairs' ? 0 : wallTop(), z: f.zone === 'stairs' ? min(f.z, -6 - LAY.run) : f.zone === 'yard' ? f.z : min(f.z, -4.4) });
+const meet = f => ({ x: f.x, y: f.zone === 'yard' || f.zone === 'stairs' ? 0 : wallTop(), z: f.zone === 'stairs' ? min(f.z, -6 - LAY.run) : f.zone === 'yard' || bayOf(f) !== null ? f.z : min(f.z, -4.4) });
 function jobs() {
   const W = wallTop(), o = [], add = (id, k, p, u, n = 1, x = {}) => o.push({ id, k, x: p.x, y: p.y, z: p.z, u, n, ...x });
   for (const l of G.ladders) if (!l.gone && l.up > .35) { const p = { x: l.x, y: W, z: -4.55 }; if (!mine(p)) add('push' + l.x, 'push', p, 100, X.heft(l) < .5 ? 2 : 1, { l }); }
@@ -52,22 +54,23 @@ function jobs() {
   for (const t of G.teams) if (t.kind === 'ladder' && t.z < 20) add('wait' + t.wx, 'wait', { x: t.wx - .9 * Math.sign(t.wx), y: W, z: -4.55 }, 42, 2, { shout: '他們要爬這裡，過去支援！' });
   for (const l of G.ladders) if (!l.gone && X.heft(l) < .8) add('wait' + l.x, 'wait', { x: l.x - 1.2 * Math.sign(l.x), y: W, z: -4.55 }, 60, 3, { shout: '我去支援！' });
   if (G.doorHp / X.maxDoor() < .5 && G.foes.some(inGate)) add('waitG', 'wait', { x: 0, y: 0, z: LAY.doorZ - 3.6 }, 55, 4, { shout: '城門快破了，過來擋！' });
+  for (const b of LAY.bays) { const n = prey(b).length, p = spotIn(b); if (n && !mine(p)) add('drop' + b, 'drop', p, 56 + min(12, n * 3), 1, { b }); }
   const n = G.foes.filter(inGate).length, d = G.doorHp / X.maxDoor(); if (S.up.murder && MACH.stone && (n > 1 || ramIn()) && G.murderCd < 3 && !mine(MACH.stone)) add('stone', 'stone', MACH.stone, 80);
   if (G.doorHp > 0 && d < .8 && G.wood > 0 && !mine(MACH.door)) add('door', 'door', { ...MACH.door, x: .9 }, d < .4 ? 85 : 65);
   if (G.keepHp < D.maxKeep() * .8 && G.wood > 0 && !G.foes.some(f => alive(f) && f.zone === 'yard') && !mine(MACH.keep)) add('keep', 'keep', { ...MACH.keep, x: .9 }, 70);
   if (d < .45 && MACH.winch && G.doorHp > 0 && !G.portWant && G.portHp > 0 && !ramIn() && G.t - (G.winchT ?? -99) > 20 && !mine(MACH.winch)) add('winch', 'winch', MACH.winch, 75);
   rescues(add); if (G.foes.some(f => alive(f) && f.z > 9)) for (const e of G.eng) if (!mine(MACH[e.id])) add('eng' + e.id, e.kind, MACH[e.id], 45, 1, { e }); return o;
 }
-const SKILL = { sword: { wait: 20, push: 18, fight: 40, med: 4, door: 14, keep: 14, stone: 0, winch: 6, bal: -20, cat: -5 }, archer: { wait: -90, push: 0, fight: -90, med: 0, door: -6, keep: -6, stone: 10, winch: 0, bal: 14, cat: 8 } };
+const SKILL = { sword: { wait: 20, push: 18, fight: 40, med: 4, door: 14, keep: 14, stone: 0, drop: 24, winch: 6, bal: -20, cat: -5 }, archer: { wait: -90, push: 0, fight: -90, med: 0, door: -6, keep: -6, stone: 10, drop: 0, winch: 0, bal: 14, cat: 8 } };
 function dispatch() {
   const L = jobs().sort((a, b) => b.u - a.u), by = Object.fromEntries(L.map(j => [j.id, j]));
   for (const m of S.men) if (m.job) { const j = by[m.job.id]; if (j) Object.assign(m.job, j); else done(m); }
   for (const j of L) for (let c = S.men.filter(m => m.job && m.job.id === j.id).length; c < j.n; c++) {
-    let b = null, bs = 0; for (const m of S.men) { if (X.perch(m) || m.med && !(j.k === 'fight' && far(m, j) < 9)) continue; if (m.job && (m.job.id === j.id || m.job.u + (far(m, j) < 6 ? 0 : 25) >= j.u)) continue; const s = j.u + (SKILL[m.kind] || SKILL.archer)[j.k] - far(m, j) * 1.7; if (s > bs) { bs = s; b = m; } } if (!b) break;
-    letGo(b); if (!b.job) Object.assign(b, { st: 'look', tm: .3, target: null, draw: 0, raise: 0, reach: 0, wind: 0, crouch: 0 }); b.job = { ...j }; b.away = 1; b.way = null; b.wait = 0; if (j.k !== 'fight' || c === 0) hooks.bark(b, j.shout || SHOUT[j.k]);
+    let b = null, bs = 0; for (const m of S.men) { if (X.perch(m) || m.med && !(j.k === 'fight' && far(m, j) < 9)) continue; if (j.k === 'drop' && (m.job && m.job.k === 'drop' || m.kind !== 'sword' && far(m, j) > 6)) continue; if (m.job && (m.job.id === j.id || m.job.u + (far(m, j) < 6 ? 0 : 25) >= j.u)) continue; const s = j.u + (SKILL[m.kind] || SKILL.archer)[j.k] - far(m, j) * 1.7; if (s > bs) { bs = s; b = m; } } if (!b) break;
+    letGo(b); b.rock = 0; if (!b.job) Object.assign(b, { st: 'look', tm: .3, target: null, draw: 0, raise: 0, reach: 0, wind: 0, crouch: 0 }); b.job = { ...j }; b.away = 1; b.way = null; b.wait = 0; if (j.k !== 'fight' || c === 0) hooks.bark(b, j.shout || SHOUT[j.k]);
   }
 }
-const done = m => { letGo(m); m.job = m.hunt = null; m.way = null; m.act = m.kind === 'sword' ? 'melee' : 'bow'; m.swing = 0; };
+const done = m => { letGo(m); m.job = m.hunt = null; m.way = null; m.act = m.kind === 'sword' ? 'melee' : 'bow'; m.swing = m.rock = 0; };
 export const helper = id => { const m = S.men.find(m => m.job && m.job.id === id); return m ? m.name : null; };
 
 const shift = (m, p, t) => { m.spot = p; m.away = 1; m.way = null; Object.assign(m, { st: 'look', tm: .3, target: null, draw: 0, raise: 0 }); hooks.bark(m, t); };
@@ -113,6 +116,7 @@ export function work(m, dt) {
   if (j.k !== 'fight') m.yaw = turn(m.yaw, 0, dt * 9);
   if (j.k === 'push') { if (j.l.up < 1) return true; m.act = 'push'; j.l.push += dt * .3 * X.heft(j.l); if (j.l.push >= 1 && !j.l.gone) { j.l.gone = 1; j.l.pusher = m; hooks.sfx('wood', m); hooks.say(m, '推倒雲梯！', 'hot'); G.crewDid.push = (G.crewDid.push || 0) + 1; done(m); } }
   else if (j.k === 'stone') { m.act = 'push'; m.wait += dt; const n = G.foes.filter(inGate).length; if (!(G.murderCd > 0) && (n > 2 || ramIn() || (n > 1 && m.wait > 1.5))) { X.dropStones(); G.murderCd = 10; G.crewDid.stone = (G.crewDid.stone || 0) + 1; done(m); } }
+  else if (j.k === 'drop') bombard(m, j.b, dt);
   else if (j.k === 'keep') { const q = min(dt * 12, G.wood, D.maxKeep() - G.keepHp); G.keepHp += q; G.wood -= q; m.act = 'melee'; if (!m.swing) { m.swing = .01; hooks.sfx('build'); } }
   else if (j.k === 'door') { const q = min(dt * 12, G.wood, X.maxDoor() - G.doorHp); G.doorHp += q; G.wood -= q; m.act = 'melee'; if (!m.swing) { m.swing = .01; hooks.sfx('build'); } G.crewDid.door = (G.crewDid.door || 0) + q; }
   else if (j.k === 'winch') { m.act = 'push'; m.wait += dt; if (m.wait > .7) { if (!G.portWant) X.togglePort(); G.winchT = G.t; G.crewDid.winch = 1; done(m); } }

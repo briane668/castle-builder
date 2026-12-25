@@ -2,6 +2,7 @@
 import * as T from '../lib/three.module.min.js';
 import { MACH, LAY, wallTop } from './layout.js';
 import { S, G, hooks, ENG } from './game.js';
+import { prey, ready } from './wall.js';
 import { inp, can, alarms, order, answer } from './lord.js';
 const $ = q => document.querySelector(q), { sin, cos, min, max, hypot, PI, abs } = Math;
 
@@ -20,6 +21,7 @@ function drawTags() {
   }
   const h = G.hero, L = []; if (MACH.stone && S.up.murder) L.push(['stone', G.murderCd > 0 ? `石頭 ${Math.ceil(G.murderCd)} 秒` : '投石口']); if (MACH.winch) L.push(['winch', G.portHp <= 0 ? '閘門已毀' : G.portWant ? '閘門已放下' : '閘門絞盤']); for (const e of G.eng) L.push([e.id, ENG[e.kind].n + (e.load < 1 ? '・上弦中' : '')]); L.push(['door', G.doorHp > 0 ? '城門' : '城門破了']); L.push(['keep', '主塔']);
   for (const [k, t] of L) { const m = MACH[k], p = at(m.x, m.y + .2, m.z - .9); if (hypot(h.x - m.x, h.z - m.z) > 20 || p[0] < 50 || p[0] > W - 50 || used.some(u => abs(u[0] - p[0]) < 70 && abs(u[1] - p[1]) < 26)) continue; tag('m' + k, 'mk', t).style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,0)`; }
+  for (const b of LAY.bays) { const n = prey(b).length, p = at(b, wallTop() + .2, -3.9); if (!n || hypot(h.x - b, h.z + 4) > 14 || p[0] < 50 || p[0] > W - 50 || used.some(u => abs(u[0] - p[0]) < 70 && abs(u[1] - p[1]) < 26)) continue; tag('b' + b, 'mk', ready(b) ? `牆腳 ${n} 人` : '搬石頭中').style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,0)`; }
   for (const b of G.bodies) { const w = b.wound; if (!w || w.done) continue; const p = at(b.j[0], b.j[1] + 1.5, b.j[2]); if (p[0] < 40 || p[0] > W - 40 || p[1] < 60 || p[1] > H - 20) continue; tag('w' + b.name, 'mk hurt', w.lay ? w.tend ? `${b.name}・包紮中` : `${b.name}・等人包紮` : `${b.name}・${w.by ? '拖回帳篷' : '重傷'} ${Math.ceil(w.t)} 秒`).style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-100%)`; }
   { const p = at(h.x, h.y + 3.3, h.z), off = p[0] < 14 || p[0] > W - 14 || p[1] < 60 || p[1] > H - 14, dx = p[0] - W / 2, dy = p[1] - H / 2, ar = !off ? '▼' : abs(dx) / W > abs(dy) / H ? (dx > 0 ? '▶' : '◀') : dy > 0 ? '▼' : '▲'; tag('me', off ? 'me off' : 'me', off ? `${ar} 你` : ar).style.transform = `translate(${min(W - 40, max(40, p[0]))}px,${min(H - 40, max(80, p[1]))}px) translate(-50%,-${off ? 50 : 100}%)`; }
   for (const [k, e] of tags) if (!e.live) { e.remove(); tags.delete(k); }
@@ -60,7 +62,7 @@ return {
     if (G.day) return; const h = G.hero, c = can(), on = c.k === 'eng' ? c.e.id : c.k; me.visible = true; me.position.set(h.x, h.y + .07, h.z); me.scale.setScalar(max(1, to.d / 70)); const o = G.order, g = o && (o.k === 'go' ? o.p : o.k === 'foe' ? !o.f.dead && o.f : o.k === 'ladder' ? { x: o.l.x, y: wallTop(), z: -4.55 } : MACH[o.id]); goal.visible = !!g;
     if (g) { goal.position.set(g.x, g.y + .09, g.z); goal.scale.setScalar(1 + sin(G.t * 9) * .12); goal.material.color.set(o.k === 'go' ? 0xffffff : 0xff5a3c); }
     for (const k in spots) { const o = spots[k], m = MACH[k]; o.visible = !!m && (k !== 'stone' || !!S.up.murder) && (k[0] !== 'E' || !!S.eng[k]); if (!o.visible) continue; o.position.set(m.x, m.y + .06, m.z); o.material.opacity = k === on ? .95 : .4; o.material.color.set(k === on ? 0xffb347 : 0xffffff); o.scale.setScalar(k === on ? 1.1 + sin(G.t * 7) * .06 : 1); }
-    drawTags(); drawTalk(dt); const [a, b] = c.t.split('・'), q = a + (b ? `<small>${b}</small>` : !touchy ? '<small>空白鍵</small>' : ''); if (q !== ak) { ab.innerHTML = ak = q; ab.classList.toggle('m', ['stone', 'winch', 'door', 'keep', 'eng'].includes(c.k)); ab.classList.toggle('r', c.k === 'push'); }
+    drawTags(); drawTalk(dt); const [a, b] = c.t.split('・'), q = a + (b ? `<small>${b}</small>` : !touchy ? '<small>空白鍵</small>' : ''); if (q !== ak) { ab.innerHTML = ak = q; ab.classList.toggle('m', ['stone', 'drop', 'winch', 'door', 'keep', 'eng'].includes(c.k)); ab.classList.toggle('r', c.k === 'push'); }
   },
 };
 }
