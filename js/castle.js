@@ -6,8 +6,9 @@ import { toRoad } from './village.js';
 import { buildKeep } from './donjon.js';
 import { buildInside, buildOutside } from './gatehouse.js';
 import { INNER } from './gate.js';
+import { buildBarbican, outerLeaf } from './barbican.js';
 import { buildHoard } from './hoarding.js';
-import { bayList, BAYW, LAY, TOWERH, CORNERH, WATCHH, MACH, SLOTS, wallTop, MED } from './layout.js';
+import { BARB, bayList, BAYW, LAY, TOWERH, CORNERH, WATCHH, MACH, SLOTS, wallTop, MED } from './layout.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z), smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const CUT = .72; // 剖面朝向預設鏡頭的角度
@@ -185,6 +186,7 @@ export function buildCastle(mats, up, cut) {
     B.box('stone', 0, H, zb + .25, st === 1 ? hw * 2 : 4.7, .9, .4);
     buildOutside(B, up); buildInside(O, up);
   }
+  const Fr = new Batch(); buildBarbican(B, Fr, up);
   // 城牆
   const lv = st >= 3, h = wallTop();
   for (const s of [-1, 1]) {
@@ -222,7 +224,7 @@ export function buildCastle(mats, up, cut) {
   }
   if (up.screen >= 2) {
     for (let x = -28; x <= 28; x += 4) {
-      const z = LAY.screenZ, h = .65 + up.screen * .18;
+      if (up.barb && Math.abs(x) < 9) continue; const z = LAY.screenZ, h = .65 + up.screen * .18;
       for (const side of [-1, 1]) {
         const a = x + side * 1.35;
         for (const d of [-1, 1]) B.beam('log', V(a, 0, z - d * .85), V(a, h, z + d * .85), .13);
@@ -244,7 +246,7 @@ export function buildCastle(mats, up, cut) {
   ring(B, 'rubble', 'rubble', 7.5, -14, .8, 1.15, 0, () => .95, 0, Math.PI * 2, 20); disc(B, 'black', 7.5, -14, .85, .5, .1); for (const s of [-1, 1]) B.box('dark', 7.5 + s, .9, -14, .16, 1.6, .16); B.beam('log', V(6.3, 2.4, -14), V(8.7, 2.4, -14), .12);
   for (const [x, z, r] of [[10.5, -17, 1], [11.6, -16.3, .75]]) B.cyl('straw', x, 0, z, r, r * .55, r * 1.3, 10);
   for (const [x, z] of [[-8.6, -11.2], [-7.8, -11], [8.6, -9.4]]) barrel(B, x, 0, z); B.box('wood', 9.6, 0, -9.6, 1.1, .9, .9, .3); B.box('wood', 9.8, .9, -9.6, .8, .7, .8, -.3);
-  const g = B.build(mats), shell = Q.build(mats).children.slice(); if (shell.length) g.add(...shell); g.shell = shell; for (const s of [-1, 1]) if (up.live) g.add(g[s] = buildCrest(mats, s, up.scars, up.hoard)); else g.add(...buildCrest(mats, s, [], up.hoard).children); return g;
+  const g = B.build(mats), shell = Q.build(mats).children.slice(); const front = Fr.build(mats).children.slice(); if (shell.length) g.add(...shell); if (front.length) g.add(...front); g.shell = shell; g.front = front; for (const s of [-1, 1]) if (up.live) g.add(g[s] = buildCrest(mats, s, up.scars, up.hoard)); else g.add(...buildCrest(mats, s, [], up.hoard).children); return g;
 }
 
 /** 正面牆頂（木樁尖或石垛），單獨成一塊，缺口和修補時只重建這塊。 */
@@ -297,7 +299,8 @@ export function buildGate(mats, up) {
     }
   });
   const fg = new T.PlaneGeometry(3.4, 2, 12, 4); fg.translate(1.7, 0, 0); const flag = new T.Mesh(fg, mats.standard); flag.position.set(F.x, 8.9, F.z); flag.castShadow = true; g.add(flag);
-  return { g, port, inner, doors, flag, setDoor };
+  const outer = up.barb && up.stage ? [-1, 1].map(s => part(B => outerLeaf(B, s, up.barb), s * 1.7, 0, BARB.gate)) : [];
+  return { g, port, inner, doors, flag, setDoor, outer };
 }
 /** 一扇門板。lv 是破損 0～4：裂痕、斷板、破洞；boards 是釘上去的補丁。 */
 function doorLeaf(B, s, up, dh, lv, boards) {
@@ -311,6 +314,7 @@ function doorLeaf(B, s, up, dh, lv, boards) {
 export function updateGate(P, S, t) {
   P.port.visible = LAY.stage > 0 && S.portHp > 0; P.port.position.y = (1 - S.port) * 4.1; if (P.inner) { P.inner.visible = !(S.innerHp <= 0); P.inner.position.y = (1 - (S.inner || 0)) * 3.4; }
   P.doors.forEach((d, i) => { d.rotation.y = S.day ? (i ? 1 : -1) * 1.75 : S.shake > 0 ? Math.sin(t * 60) * .02 : 0; d.rotation.x = S.doorHp <= 0 ? -Math.PI / 2 * .97 : 0; if (S.doorHp <= 0) d.rotation.y = 0; });
+  const open = S.day ? 1 : Math.max(0, 1 - Math.max(0, S.t - (S.t0 || 0) - 1.2)); P.outer.forEach((d, i) => { const out = S.barbHp <= 0; d.rotation.set(out ? -Math.PI / 2 * .97 : 0, out ? 0 : (i ? -1 : 1) * 1.6 * open, 0); });
   const p = P.flag.geometry.attributes.position, k = Math.max(0, S.flag / 100); for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, Math.sin(x * 2.4 - t * 5) * .16 * x); } p.needsUpdate = true; P.flag.position.y = 2 + 6.9 * k;
 }
 

@@ -22,6 +22,8 @@
 | `js/codex.js` | 構造圖鑑的文字、標記位置和「現在誰在用」 |
 | `js/wall.js` | 外挑棚的規則：丟得到誰、丟石頭、擋箭機率 |
 | `js/hoarding.js` | 牆頂木棚、外挑木棚和石造外挑牆頂的模型 |
+| `js/outer.js` | 城門外堡的規則：外門、敵人繞路和爬梯、弓弩手退守、門衛 |
+| `js/barbican.js` | 外堡三級的模型和外門門板 |
 | `js/keep.js` | 主塔的規則：耐久、五項強化、箭孔自動射擊、房間二選一 |
 | `js/donjon.js` | 主塔的模型、五項強化的外觀 `works()`、塔門破損、房間家具、外牆標記、剖面裡的人 |
 | `js/castle.js` | 城堡、剖面、城門機關、地形。城堡朝 +z |
@@ -64,6 +66,7 @@
 - **基地**：`layout.js` 的 `PLOTS` 在可行走區後方，`PLOT_LIMIT` 控制各階可用數。地塊存 `S.plots`，等級仍存 `S.up`。`restorePlots()` 依序補入舊檔已購設施，第七格只為舊檔保留。`buy(k, plot)` 驗證位置，省略時自動選空地或原址。`demolish` 先核對兵額，再退半價並清除等級。被鎖定的舊地塊拆後不能重新建設。
 - **生產**：`buildVillage` 先依地塊畫城內房屋，再畫城外資源，預覽只比較內院。村莊快取包含階段、地塊順序與等級。`harvest()` 算收成，`price()`、`stagePrice()` 計算實際扣款。
 - **外挑棚**：`layout.js` 的 `bayList()` 給出每間中心的 x，目前有的放在 `LAY.bays`；有棚時雲梯改架在 `GAPS`。棚裡的地面和牆頂同一分區，但中間隔著牆頂，所以直走之前都要先問 `viaBay()` 該不該繞到入口（守軍的 `travel()`、步兵和敵人的近戰都會問）。工作單的 `drop` 只派步兵和六步內的弓弩手。`toss()` 的石頭放進 `G.stones`，帶 `vx`、`vz`、`wall`，打得到 `climb` 的敵人。每間的冷卻在 `G.bayCd`。
+- **城門外堡**：尺寸在 `layout.js` 的 `BARB`，目前等級放在 `LAY.barb`（買了、換階段都要更新），走道分成 `bL`、`bF`、`bR` 三個分區，`zone` 都是 `B`，換邊用 `outer.js` 的 `corner()` 先走到轉角。通往城門塔的樓梯藏在塔裡（`well`），塔頂的地板在那裡有洞；守軍在塔頂走直線前由 `viaHole()` 繞開樓梯口（城牆那邊的樓梯口也是）。`barrier()` 依序是外門、閘門、內閘、城門。敵人互相推擠後都要過 `keepOut()`，否則會被擠穿牆或門。`G.barbSide` 是敵人正在爬的那一邊，`G.shun` 讓守軍的路線避開那邊的梯口。模型的正面放在 `castle.front`，有敵人在院子裡就半透明。
 - **守門人**：`G.warders` 由 `warders()` 依升級排出，每個人有 `job`（keeper、stone、loop），不在 `S.men` 裡。`G.trap` 記守門人正要放哪道閘，`hush()` 讓其他人等門關上。石工丟的石頭帶 `hit`（同一人只砸一次）和 `by`；`dropStones()` 的石堆沒有。內閘是 `G.inner`、`G.innerWant`、`G.innerHp`，位置 `INNER`，`barrier()` 依外閘、內閘、城門的順序擋人。
 - **看穿城門樓**：`buildCastle` 把城門樓外殼收進另一個 Batch，放在 `g.shell`。`main.js` 的 `fade()` 換成半透明材質，內部（`buildInside`）一直在，只是平常被擋住。
 - **勝負**：`G.keepHp` 歸零才設 `G.over`，上限是 `keep.js` 的 `maxKeep()`。敵人進內院先找附近的守軍打，沒有就走 `game.js` 的 `siege()`：最多 `FRONT` 人佔塔門前的格子砸門，其他人在後面圍著。`G.fell` 記這一波外牆是否失守。`MACH.keep` 是修塔門的位置，城主和守軍共用 `G.wood`。

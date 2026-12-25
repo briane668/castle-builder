@@ -56,7 +56,7 @@ export function deeds() {
   add('lumber', woodMax() - (G.wood ?? woodMax()) - 170, n => `多備的木料替城門補回 ${n} 點耐久`);
   add('quarry', d.stone, n => `大石砸倒 ${n} 人`);
   add('market', S.men.concat(G.bodies).filter(m => m.merc).reduce((a, m) => a + m.kills - 5, 0), n => `傭兵擊倒 ${n} 人`);
-  add('hoard', d.hoard, n => `從牆頂砸倒 ${n} 人`); add('murder', wardersKills('stone'), n => `石工從殺人孔砸倒 ${n} 人`); add('gloop', wardersKills('loop'), n => `通道兩側射倒 ${n} 人`); add('inner', G.trapped, n => `守門人關門困住 ${n} 人次`);
+  add('barb', d.barb, n => `${n} 名敵人倒在院子裡`); add('hoard', d.hoard, n => `從牆頂砸倒 ${n} 人`); add('murder', wardersKills('stone'), n => `石工從殺人孔砸倒 ${n} 人`); add('gloop', wardersKills('loop'), n => `通道兩側射倒 ${n} 人`); add('inner', G.trapped, n => `守門人關門困住 ${n} 人次`);
   add('kloop', G.loops.reduce((a, l) => a + l.kills, 0), n => `塔裡的僕役擊倒 ${n} 人`);
   return o;
 }

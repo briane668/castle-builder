@@ -1,5 +1,5 @@
 // 命中反應：倒下的人用關節物理，頭盔、盾牌、武器會脫手飛出去。純規則，不碰畫面。
-import { floors } from './layout.js';
+import { LAY, floors } from './layout.js';
 import { r2 } from './util.js';
 import { SCALE as K, shieldOf } from './pose.js';
 import { G, hooks, solid, hurtFoe } from './game.js';
@@ -8,7 +8,7 @@ const { hypot, min, max, abs, random, sin, cos, sqrt } = Math;
 export const helmOf = A => { if (A.bare) return null; if (A.mine) return A.kind === 'sword' ? 'metal' : null; return A.kind === 'knight' ? 'great' : A.kind === 'shield' ? 'nasal' : A.kind === 'militia' && ((A.seed || .37) * 7919 * 6) % 1 > .6 ? 'kettle' : null; };
 /** 腳下的高度：城牆、塔頂或地面。 */
 export function floorY(x, y, z) {
-  let g = 0; if (z < .6) for (const f of floors(x, z)) if (f[0] <= y + .5 && f[0] > g) g = f[0]; return g;
+  let g = 0; if (z < (LAY.barb ? 11 : .6)) for (const f of floors(x, z)) if (f[0] <= y + .5 && f[0] > g) g = f[0]; return g;
 }
 
 

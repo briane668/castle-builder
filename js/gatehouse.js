@@ -36,7 +36,7 @@ export function buildOutside(B, up) {
     for (const s of [-1, 1]) { for (const y of [.5, 1.3, 2.1]) B.box('iron', s * 2.35, y, zf + .1, .7, .16, .14); const x = s * 2.72, z = zf + 1; B.beam('iron', V(x, 3.5, zf), V(x, 3.5, z), .06, 6); B.beam('iron', V(x, 2.8, zf), V(x, 3.5, z), .04, 5); B.cyl('iron', x, 3.4, z, .16, .34, .42, 8); B.cyl('glow', x, 3.8, z, .28, .04, .65, 7); }
   }
   for (let i = 0; i < (up.gloop || 0); i++) for (const s of [-1, 1]) {
-    const x = s * (st > 1 ? LAY.gate.tx : 3.95), z = st > 1 ? LAY.gate.tz + LAY.gate.r - .12 : zf - .02, y = st > 1 ? (i ? 5.9 : 1.9) : (i ? 5.35 : 2.7), h = st > 1 ? 1.9 : 1.7;
+    const x = s * (st > 1 ? LAY.gate.tx : up.barb ? 3.4 : 3.95), z = st > 1 ? LAY.gate.tz + LAY.gate.r - .12 : zf - .02, y = st > 1 ? (i ? 5.9 : 1.9) : (i ? 5.35 : 2.7), h = st > 1 ? 1.9 : 1.7;
     B.box('wood', x, y, z + .3, 1.5, h, .62); for (const q of [-.7, .7]) { B.box('dark', x + q, y - .1, z + .62, .15, h + .2, .12); B.beam('dark', V(x + q * .8, y - .7, z), V(x + q * .8, y, z + .5), .07, 5); } for (const q of [0, h - .12]) B.box('dark', x, y + q, z + .63, 1.5, .13, .1); B.box('black', x, y + .3, z + .63, .17, h - .55, .06); B.box('black', x, y + h * .55, z + .63, .62, .16, .06);
     B.quad('shingle', V(x - .95, y + h - .05, z + .95), V(x + .95, y + h - .05, z + .95), V(x + .95, y + h + .65, z), V(x - .95, y + h + .65, z), V(0, 1.2, 1), [[0, 0], [1.9, 0], [1.9, 1.1], [0, 1.1]]);
   }
