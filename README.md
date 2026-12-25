@@ -4,7 +4,7 @@
 
 線上版：https://briane668.github.io/castle-builder/
 
-[設計理念與現有功能](docs/design.md) · [程式架構](docs/architecture.md)
+[開發順序與構想](docs/design.md#開發順序與構想) · [設計理念與現有功能](docs/design.md) · [程式架構](docs/architecture.md)
 
 ## 玩法
 - **城誌**：白天按左上角的城名，可以命名城堡、挑選四面城旗，或從名冊按「找人」移到守軍身邊。內院的旗幟會跟著更換。城名與旗幟要按保存，隊長任命立即生效。
