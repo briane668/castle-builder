@@ -39,7 +39,7 @@ export const STAGES = [
   { n: '石門', cost: 220, d: '第一座石造城門，裝上能放下的鐵閘門，守軍換上鎖甲。', gain: ['兩名弓箭手前來投奔', '內院立起主塔，底層可選地窖或軍械庫', '西牆絞盤能放下閘門，壓住通道裡的人', '開放兵舍、殺人孔、鐵閘門'] },
   { n: '雙塔城門', cost: 460, d: '兩座圓塔夾住城門，主塔加高一層，守軍披上板甲。塔裡有樓梯通到塔頂。', gain: ['三名弓弩手前來投奔，駐守塔頂', '主塔多一層大廳，可選宴會廳或議事廳', '站得更高，看得更遠、射得更遠', '可以打開剖面，看塔內房間'] },
   { n: '完整城堡', cost: 700, d: '石牆圍起整座城，四角立起圓塔。城牆高了將近一倍，敵人要爬更久。', gain: ['三名守軍前來投奔，駐守角塔', '主塔蓋到頂：領主房間可選寢室或書房，塔頂能站弓弩手', '開放三個器具槽位：東西角塔和內院', '可以架設弩砲和投石車', '角塔有塔內樓梯，走得上去'] },
-  { n: '王城', cost: 1600, d: '石牆外再圍一道外城牆，裡面住進百姓。內牆高、外牆低，兩層守軍能同時射箭。敵軍主力也會傾巢而出，多打三波。', gain: ['四名守軍前來投奔，駐守外城牆，兵額再多 8 人', '外城牆多 12 個守備位置，外城門要先撞開才進得了城郊', '階梯牆連接角塔和外城牆，守不住時守軍會退回內牆', '牆內有街道、市集和教堂，巡牆的人日夜走動', '戰役延長到第十五波', '外城門樓、外城牆和城下町還能各自再升三級'] }];
+  { n: '王城', cost: 1600, d: '石牆外再圍一道外城牆，裡面住進百姓。內牆高、外牆低，兩層守軍能同時射箭。敵軍主力也會傾巢而出，多打三波。', gain: ['四名守軍前來投奔，駐守外城牆，兵額再多 14 人', '外城牆多 12 個守備位置，外城門要先撞開才進得了城郊', '階梯牆連接角塔和外城牆，守不住時守軍會退回內牆', '牆內有街道、市集和教堂，巡牆的人日夜走動', '戰役延長到第十五波', '外城門樓、外城牆和城下町還能各自再升三級'] }];
 export const UP = { // 每一項都要在城堡上看得見。st 是需要的階段
   watchL: { n: '西瞭望台', max: 1, cost: [65], st: 0, to: 2, d: '牆角立起木塔，上面站得下幾個人，看得遠、射得遠。' }, watchR: { n: '東瞭望台', max: 1, cost: [65], st: 0, to: 2, d: '牆角立起木塔，上面站得下幾個人，看得遠、射得遠。' },
   stakes: { n: '拒馬', max: 1, cost: [50], st: 0, d: '城前插滿尖樁，敵人走到這裡會慢下來。' }, hoard: { n: '牆頂木棚', max: 3, cost: [60, 110, 230], st: 0, at: [0, 1, 3], names: ['牆頂木棚', '外挑木棚', '石造外挑牆頂'],
@@ -99,7 +99,9 @@ function campaign() {
   }
   return list;
 }
-const many = n => Math.round((n || 0) * 1.7);
+const many = n => Math.round((n || 0) * 2.6);
+/** 戰場上同時最多幾個活著的敵人。滿了，後面的就在營地等，有人倒下才出發。 */
+export const FIELD = 320;
 export function waveOf(n) {
   n = min(n, WAVES.length - 1);
   const w = WAVES[n], tactic = S.campaign[n];
@@ -151,7 +153,7 @@ const spotOf = (at, face = 0) => { const s = standAt(at), side = at.g[0] === 'w'
 /** 瞭望台只能爬梯子，主塔樓梯在塔裡，上面的人整場待在那裡。 */
 export const perch = m => m.at.g === 'donjon' || m.at.g[0] === 'k' && LAY.stage < 3;
 /** 人數上限：階段加兵舍加民居。休養中的人也佔名額，回來才有位子。 */
-export const cap = () => [14, 18, 22, 26, 34][S.stage] + (S.up.barracks ? 4 : 0) + 2 * S.up.homes + 2 * S.up.barb + 2 * max(0, S.up.ctown - 1);
+export const cap = () => [22, 30, 38, 46, 60][S.stage] + (S.up.barracks ? 4 : 0) + 2 * S.up.homes + 2 * S.up.barb + 2 * max(0, S.up.ctown - 1);
 export const force = () => S.men.length + S.hurt.length;
 const presetAt = p => ({ x: p.x, z: p.z, g: groupOf(p) }), hold = (at, r = .5) => S.men.some(m => m.at.g === at.g && hypot(m.at.x - at.x, m.at.z - at.z) < r);
 export const openPosts = sword => POSTS.filter(p => postOpen(p) && (p.kind === 'sword') === sword && !hold(presetAt(p), .8)).map(p => spotOf(presetAt(p)));
@@ -160,7 +162,9 @@ function arrange(moved) { LAY.bays = bayList(S.up.hoard, S.stage); LAY.barb = S.
 /** 擺人。at 是 { x, z, g }，旁邊有人就擠到最近的空位。 */
 export function put(m, at) { if (!G.day) return false; m.at = fit(at, S.men.filter(o => o !== m).map(o => o.at)); m.raw = 0; place(m); pose(m); return true; }
 /** 還在內院集合的新兵，照預設陣形排好。 */
-export function muster() { for (const m of S.men) if (m.raw) { const p = POSTS.find(p => postOpen(p) && (p.kind === 'sword') === (m.kind === 'sword') && !hold(presetAt(p), .8)); if (p) put(m, presetAt(p)); m.raw = 0; } save(); }
+/** 站位都有人了，弓弩手就擠到附近人最少的牆頂站位旁邊。 */
+const roomy = m => { let b = null, n = 1e9; for (const p of POSTS) if (p.kind !== 'sword' && !p.yard && postOpen(p)) { const g = groupOf(p), at = fit(presetAt(p), S.men.filter(o => o !== m).map(o => o.at)); if (at.g !== g) continue; const c = S.men.filter(o => o !== m && o.at.g === g && hypot(o.at.x - p.x, o.at.z - p.z) < 2).length; if (c < n) { n = c; b = p; } } return b; };
+export function muster() { for (const m of S.men) if (m.raw) { const p = POSTS.find(p => postOpen(p) && (p.kind === 'sword') === (m.kind === 'sword') && !hold(presetAt(p), .8)); if (p) put(m, presetAt(p)); else if (m.kind !== 'sword') { const q = roomy(m); if (q) put(m, presetAt(q)); } m.raw = 0; } save(); }
 export const maxPort = () => S.stage < 1 ? 0 : 200 + 200 * S.up.port, maxDoor = () => 150 + 60 * S.stage + 130 * S.up.door + 100 * pathLevel('gate');
 export const postOpen = p => (p.st || 0) <= S.stage && (!p.need || S.up[p.need] > 0 || (p.id[0] === 'T' && S.stage > 2));
 
@@ -598,7 +602,8 @@ function team(t, dt) {
       for (const f of t.crew) { f.kd = 1.6; f.stag = 0; f.fallDir = -1; f.yaw = atan2(t.x - f.x, t.z - f.z); }
     }
     release(t); return true; }
-  t.need = (t.need || 0) - dt; if (t.kind === 'treb' && !n && !t.mute) { t.mute = 1; if (!G.rout) G.crewDid.treb = (G.crewDid.treb || 0) + 1; hooks.say({ x: t.x, y: 3, z: t.z }, '投石車沒人操作了', 'hot'); } if (n < 4 && t.need < 0 && t.kind !== 'treb') { t.need = t.down ? 1.2 : 2.5; let b = null, d = t.down ? 20 : 14; for (const f of G.foes.filter(LD.carriers(t))) { const q = hypot(f.x - t.x, f.z - t.z) - (t.down && f.goal === 'climb' ? 5 : 0); if (q < d && (t.z > 3 || f.z > 3 || abs(f.x - t.x) < 2.3)) { d = q; b = f; } } if (b) { b.team = t; b.slot = [0, 1, 2, 3].find(i => !t.crew.some(c => c.slot === i)); t.crew.push(b); t.idle = 0; } else if (!n) { t.idle = (t.idle || 0) + t.need; if (t.kind === 'ladder') { if (t.lad) return true; t.down = 1; } else if (t.idle > 9 || !G.foes.some(f => !f.dead && f.kind === 'militia')) return true; } }
+  // 補人時，已經走進城門通道的人不去扛梯子，不然會直線穿過塔樓
+  t.need = (t.need || 0) - dt; if (t.kind === 'treb' && !n && !t.mute) { t.mute = 1; if (!G.rout) G.crewDid.treb = (G.crewDid.treb || 0) + 1; hooks.say({ x: t.x, y: 3, z: t.z }, '投石車沒人操作了', 'hot'); } if (n < 4 && t.need < 0 && t.kind !== 'treb') { t.need = t.down ? 1.2 : 2.5; let b = null, d = t.down ? 20 : 14; for (const f of G.foes.filter(LD.carriers(t))) { const q = hypot(f.x - t.x, f.z - t.z) - (t.down && f.goal === 'climb' ? 5 : 0); if (q < d && (t.kind !== 'ladder' || f.z > .6 || abs(f.x) > 2.6) && (t.z > 3 || f.z > 3 || abs(f.x - t.x) < 2.3)) { d = q; b = f; } } if (b) { b.team = t; b.slot = [0, 1, 2, 3].find(i => !t.crew.some(c => c.slot === i)); t.crew.push(b); t.idle = 0; } else if (!n) { t.idle = (t.idle || 0) + t.need; if (t.kind === 'ladder') { if (t.lad) return true; t.down = 1; } else if (t.idle > 9 || !G.foes.some(f => !f.dead && f.kind === 'militia')) return true; } }
   if (t.kind === 'ladder') { // 一個人搬不動長梯，等不到幫手就放下，改攻城門
     if (n > 1) t.down = t.solo = 0; else if (n && (t.solo = (t.solo || 0) + dt) > 12) { t.crew[0].goal = 'gate'; release(t); t.solo = 0; t.down = 1; t.need = 8; return !!t.lad; }
   }
@@ -661,10 +666,11 @@ export function step(dt) {
   for (const m of G.aides) skirt(m, 1); for (const m of G.bodies) { m.deadT += dt; if (!M.patient(m, dt)) ragdoll(m, dt); } M.restWard(dt); stepProps(dt);
   if (G.day) return mend(dt); watchDoor(); const wt = G.t - G.t0;
   // 架位都有梯子了，後來的雲梯隊就空手去爬現成的
-  while (G.spawn.length && G.spawn[0].t <= wt) { const s = G.spawn.shift(); if (s.team === 'ladder' && !s.wx) { const r = rung(s.side); if (!r) { for (let i = 0; i < 4; i++) mkFoe('militia', (s.x ?? 0) + i, s.z || LAY.spawnZ).goal = 'climb'; continue; } Object.assign(s, r); } if (s.team) mkTeam(s); else { const f = mkFoe(s.kind, s.x, s.z || LAY.spawnZ, s.who ? { seed: s.who.seed, spear: s.who.spear } : {}); if (f.goal === 'gate' && random() < .4 && (G.teams.some(LD.usable) || G.ladders.some(l => !l.gone))) f.goal = 'climb'; if (s.boss) { WL.crown(f, s.boss); hooks.alert(`敵將「${s.boss.name}」親自上陣！`); hooks.sfx('horn'); } } }
+  let alive = 0; for (const f of G.foes) if (!f.dead) alive++;
+  while (G.spawn.length && G.spawn[0].t <= wt && alive < FIELD) { alive += G.spawn[0].team ? 4 : 1; const s = G.spawn.shift(); if (s.team === 'ladder' && !s.wx) { const r = rung(s.side); if (!r) { for (let i = 0; i < 4; i++) mkFoe('militia', (s.x ?? 0) + i, s.z || LAY.spawnZ).goal = 'climb'; continue; } Object.assign(s, r); } if (s.team) mkTeam(s); else { const f = mkFoe(s.kind, s.x, s.z || LAY.spawnZ, s.who ? { seed: s.who.seed, spear: s.who.spear } : {}); if (f.goal === 'gate' && random() < .4 && (G.teams.some(LD.usable) || G.ladders.some(l => !l.gone))) f.goal = 'climb'; if (s.boss) { WL.crown(f, s.boss); hooks.alert(`敵將「${s.boss.name}」親自上陣！`); hooks.sfx('horn'); } } }
   queue(dt); G.teams = G.teams.filter(t => !team(t, dt)); for (const f of G.foes) { foe(f, dt); if (f.zone === 'yard') skirt(f); if (f.y > -4) pose(f); } G.foes = G.foes.filter(f => !(f.dead && f.deadT > 18));
   G.arrows = G.arrows.filter(a => !stepArrow(a, dt)); A.shotsStep(dt);
-  if (!G.spawn.length) { const L = G.foes.filter(f => !f.dead); const sig = L.length + '/' + S.men.length + '/' + (G.doorHp + G.portHp + G.keepHp + G.innerHp + G.barbHp + G.cityHp | 0); G.lull = sig === G.sig ? (G.lull || 0) + dt : 0; G.sig = sig; // 四十秒沒有進展就退兵
+  if (!G.spawn.length || alive >= FIELD) { const L = G.foes.filter(f => !f.dead); const sig = L.length + '/' + S.men.length + '/' + (G.doorHp + G.portHp + G.keepHp + G.innerHp + G.barbHp + G.cityHp | 0); G.lull = sig === G.sig ? (G.lull || 0) + dt : 0; G.sig = sig; // 四十秒沒有進展就退兵
     G.rout = L.length && !L.some(f => f.boss) && (L.length < 4 || L.every(f => f.team && f.team.kind === 'treb')) && L.every(f => f.zone === 'field') ? (G.rout || 0) + dt : 0; if (G.rout > 7 || G.lull > 40) { G.rout = G.lull = 0; for (const f of L) { if (f.goal === 'flee' || f.zone !== 'field') continue; if (f.team) { f.team.crew = []; f.team = null; } if (!f.unarmed && f.act === 'melee') disarm(f, r2(2), -1); f.goal = 'flee'; hooks.say(f, '快逃！', 'dim'); } } } // 剩兩三個人就潰逃，不會一個人敲門敲到底
   if (!G.over && !G.spawn.length && !G.foes.some(f => !f.dead)) { G.endT = (G.endT || 0) + dt; if (G.endT > 2) { G.endT = 0; const b = 60 + S.wave * 14 + 22 * pathLevel('trade') + 20 * BN.lv('purse'), crop = harvest(); S.gold += b + crop.reduce((a, c) => a + c[1], 0); const houses = E.deeds(); S.wave++; S.guest = null; S.men = S.men.filter(m => !m.merc); G.bodies = G.bodies.filter(m => !m.merc); const report = rollCall(), k = G.waveKills, fallen = report.lost.length, did = G.crewDid, med = M.dayBreak(); settle(); day(); const joined = guestsAtFeast(); BN.deal(); save(); hooks.dawn({ joined, bonus: b, crop, kills: k, fallen, did, houses, ...report, ...med }); } }
 }

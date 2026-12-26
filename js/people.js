@@ -6,7 +6,7 @@ import { using } from './estate.js';
 import { S as SAVE } from './game.js';
 
 const HIDE = [0x74844c, 0x687357, 0x889458, 0x52664a];
-const CAP = 420, C = (h, g, b) => g === undefined ? new T.Color(h) : new T.Color(h, g, b);
+const CAP = 640, C = (h, g, b) => g === undefined ? new T.Color(h) : new T.Color(h, g, b);
 function paint(g, fn) { g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const q = fn(p.getX(i), p.getY(i), p.getZ(i)); c.set([q.r, q.g, q.b], i * 3); } g.setAttribute('color', new T.BufferAttribute(c, 3)); return g; }
 function merge(L) { const n = { position: [], normal: [], color: [] }; for (let g of L) { if (!g.attributes.color) g = paint(g, () => C(0xffffff)); if (g.index) g = g.toNonIndexed(); for (const k in n) for (const v of g.attributes[k].array) n[k].push(v); } const o = new T.BufferGeometry(); for (const k in n) o.setAttribute(k, new T.Float32BufferAttribute(n[k], 3)); return o; }
 const lathe = (P, n = 10) => new T.LatheGeometry(P.map(([r, y]) => new T.Vector2(r, y)), n), at = (g, x, y, z, rx = 0, ry = 0, rz = 0) => { g.rotateX(rx); g.rotateY(ry); g.rotateZ(rz); return g.translate(x, y, z); }, tint = (g, h) => paint(g, () => C(h));
