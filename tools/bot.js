@@ -6,9 +6,10 @@ module.exports = (X, Q, K, LAY, E, D, BN) => {
   function walk(B, x, y, z, r = .4) {
     const h = G.hero, p = { x, y, z }, a = K.regOf(h), to = (X, Z) => { const d = Math.hypot(X - h.x, Z - h.z); if (d < r) { I.x = I.z = 0; return true; } I.x = (X - h.x) / d; I.z = (Z - h.z) / d;
       B.still = Math.hypot(h.x - (B.px ?? 99), h.z - (B.pz ?? 99)) < .02 ? (B.still || 0) + 1 : 0; B.px = h.x; B.pz = h.z; if (B.still > 8) B.side = 14; if (B.side > 0) { B.side--; [I.x, I.z] = h.zone === 'yard' ? [I.x * .5, -.9] : [I.z, -I.x]; } return false; }; // 卡住就往旁邊繞
+    if (h.lift) { B.still = B.side = 0; return false; }
     if (!a.includes('>') && a === K.regOf(p)) { B.plan = []; return to(x, z); }
     const g = K.nearNode(x, y, z, K.regOf(p)); if (B.goal !== g || !B.plan.length) { B.goal = g; const from = a.includes('>') ? a.split('>')[Math.abs(K.N[a.split('>')[0]][1] - h.y) < Math.abs(K.N[a.split('>')[1]][1] - h.y) ? 0 : 1] : K.nearNode(h.x, h.y, h.z, a); B.plan = K.route(from, g).path.slice(); }
-    const n = K.N[B.plan[0]]; if (to(n[0], n[2])) B.plan.shift(); return false;
+    const n = K.N[B.plan[0]]; if (to(n[0], n[2])) { const was = B.plan.shift(); if (K.ladderTo(was, B.plan[0])) { if (Math.hypot(n[0] - h.x, n[2] - h.z) > .3) { B.plan.unshift(was); I.x = (n[0] - h.x) * 2; I.z = (n[2] - h.z) * 2; } else I.hit = true; } } return false; // 梯子要按動作鍵才會爬
   }
   function fight(B) { K.nav(); // 一格的決定：先顧眼前，再跑去最急的地方
     const h = G.hero, c = Q.can(); if (c.k === 'push' || (c.k === 'sword' && G.foes.some(f => !f.dead && Math.hypot(f.x - h.x, f.y - h.y, f.z - h.z) < 2.6))) { press(c.k === 'push' ? true : !I.act); I.x = I.z = 0; return; }

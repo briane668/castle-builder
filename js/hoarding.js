@@ -34,9 +34,9 @@ function timber(B, x, h, zi) {
 /** 石造外挑：一層層往外疊的托石，中間就是丟石頭的孔。 */
 function masonry(B, x, h, zi) {
   floor(B, x, h, 'flag', zi);
-  for (const q of [-1, 0, 1]) for (let i = 0; i < 4; i++) B.box('flag', x + q * (w - .14), h - .5 - i * .36, (zi - 1.34 - i * .36) / 2, .3, .36, max(.2, -1.34 - i * .36 - zi));
+  for (const q of [-1, 0, 1]) for (let i = 0; i < 4; i++) B.box('flag', x + q * (w - .14), h - .5 - i * .36, (zi - 1.34 - i * .36) / 2, .3, .36, max(.2, -1.38 - i * .36 - zi));
   B.box('stone', x, h - .16, -1.36, w * 2 + .1, 1.2, .34); B.box('flag', x, h - .22, -1.3, w * 2 + .2, .14, .46);
-  for (const q of [-1, 1]) { B.box('stone', x + q * (w - .1), h - .16, (zi - 1.4) / 2, .3, 1.85, -1.4 - zi); B.box('flag', x + q * (w - .1), h + 1.69, (zi - 1.4) / 2, .4, .12, -1.3 - zi); B.box('stone', x + q * (w - .22), h + 1.04, -1.36, .54, .95, .36); B.box('flag', x + q * (w - .22), h + 1.99, -1.36, .64, .13, .48); }
+  for (const q of [-1, 1]) { B.box('stone', x + q * (w - .1), h - .16, (zi - 1.4) / 2, .3, 1.85, -1.44 - zi); B.box('flag', x + q * (w - .1), h + 1.69, (zi - 1.4) / 2, .4, .12, -1.3 - zi); B.box('stone', x + q * (w - .22), h + 1.04, -1.36, .54, .95, .36); B.box('flag', x + q * (w - .22), h + 1.99, -1.36, .64, .13, .48); }
   B.box('flag', x, h + 1.04, -1.36, w * 2 - .9, .1, .42); B.box('cloth', x, h - .1, -1.16, .7, .95, .04); B.box('straw', x, h + .2, -1.13, .3, .3, .04); stones(B, x, h, .24, 9);
 }
 export function buildHoard(B, up, s) {

@@ -2,6 +2,7 @@
 import { slash, burst } from './gore.js';
 import * as D from './keep.js';
 import { viaHole, CITY, BARB, LAY, MACH, WATCHH, KEEPH, floors, navOf, wallTop, bayOf, viaBay } from './layout.js';
+import { liftOn, board, ride } from './inside.js';
 import { fallBack } from './city.js';
 import { load, riders, beat, heave, topMan } from './ladder.js';
 import { retreat } from './outer.js';
@@ -17,6 +18,7 @@ const { G, S, hooks } = X, { hypot, atan2, min, max, abs, sin, cos, random, ceil
 // ---- 路線：路點連成網，守軍和測試機器人共用。換階段就重建 ----
 export const N = {}; let LINK = {}, memo = {}, built = '';
 export function nav() { const key = LAY.stage + ':' + LAY.barb + ':' + LAY.city; if (built === key) return; built = key; for (const k in N) delete N[k]; LINK = {}; memo = {}; const m = navOf(); Object.assign(N, m.N); for (const [a, b] of m.E) { (LINK[a] ||= []).push(b); (LINK[b] ||= []).push(a); } }
+export { liftOn as ladderTo } from './inside.js';
 const len = (a, b) => hypot(N[a][0] - N[b][0], N[a][1] - N[b][1], N[a][2] - N[b][2]);
 /** 站在哪個分區。斜坡回傳「低>高」。 */
 export function regOf(o) { nav(); let b = null, d = .95; for (const f of floors(o.x, o.z)) { const q = abs(f[0] - o.y); if (q < d) { d = q; b = f[2]; } } return b || N[nearNode(o.x, o.y, o.z)][3]; }
@@ -43,7 +45,7 @@ const direct = (r, y, ax, az, bx, bz) => { // 中段左右各留出肩膀的寬�
 };
 function gridWay(m, p) {
   if (m.y > 7.5 && LAY.stage) return null; // 塔頂有樓梯口，由 viaHole 繞
-  const r = regOf(m), y = m.y, key = [built, LAY.barr, LAY.bays.length].join(); if (key !== seenKey) { seen.clear(); seenKey = key; } if (direct(r, y, m.x, m.z, p.x, p.z)) return null;
+  const r = regOf(m), y = m.y, key = [built, LAY.barr, LAY.bays.length, LAY.inner, LAY.murder].join(); if (key !== seenKey) { seen.clear(); seenKey = key; } if (direct(r, y, m.x, m.z, p.x, p.z)) return null;
   const cell = q => { const a = round(q.x / CELL), b = round(q.z / CELL); let o = null, d = 1e9; for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) if (open(r, y, a + i, b + j)) { const e = hypot((a + i) * CELL - q.x, (b + j) * CELL - q.z); if (e < d) { d = e; o = [a + i, b + j]; } } return o; };
   const a = cell(m), b = cell(p); if (!a || !b) return null; const from = new Map([[b + '', null]]), Q = [b]; // 從終點往回找，每格就知道下一步
   for (let h = 0; h < Q.length && !from.has(a + ''); h++) { const [i, j] = Q[h]; for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const n = [i + u, j + v]; if (!from.has(n + '') && open(r, y, ...n) && (!u || !v || open(r, y, i + u, j) && open(r, y, i, j + v))) { from.set(n + '', Q[h]); Q.push(n); } } }
@@ -56,12 +58,13 @@ function viaLane(m, p) {
   return i > n ? null : abs(m.z - CITY.z) > .3 ? { x: m.x, z: CITY.z } : { x: p.x, z: CITY.z };
 }
 export function travel(m, p, dt, r = .15, sp = 3.9) {
+  if (m.lift) { ride(m, dt); return false; } // 爬到一半先爬完
   if (LAY.bays.length) { const v = viaBay(m, p); if (v && (bayOf(m) !== null || same(m, p))) { m.goal = null; m.way = null; stride(m, v.x, v.z, sp, dt); return false; } }
   if (same(m, p)) { const v = viaLane(m, p); if (v) { stride(m, v.x, v.z, sp, dt); return false; } const g = (p.x | 0) + ',' + (p.z | 0); if (m.goal !== g) { m.goal = g; m.way = gridWay(m, p); }
     if (m.way && m.way.length) { const n = m.way[0]; if (stride(m, n[0], n[2], sp, dt)) m.way.shift(); return false; } m.way = null; if (hypot(m.x - p.x, m.z - p.z) < r) { m.mv = max(0, (m.mv || 0) - dt * 6); return true; } stride(m, p.x, p.z, sp, dt); return false; }
   if (m.goal) { m.goal = null; m.way = null; } const to = nearNode(p.x, p.y, p.z, regOf(p)); if (!m.way || m.wayTo !== to) { m.wayTo = to; m.way = route(from(m), to).path.slice(); const [a, b] = m.way; if (b && !regOf(m).includes('>') && N[a][3] === N[b][3] && hypot(m.x - N[b][0], m.z - N[b][2]) < len(a, b)) m.way.shift();
     const t = N[m.way[0]]; if (t && regOf(m) === t[3]) m.way.unshift(...gridWay(m, { x: t[0], y: t[1], z: t[2] }) || []); }
-  if (!m.way.length) { m.way = null; stride(m, p.x, p.z, sp, dt); return false; } const w = m.way[0], n = N[w] || w; if (stride(m, n[0], n[2], sp, dt)) m.way.shift(); return false;
+  if (!m.way.length) { m.way = null; stride(m, p.x, p.z, sp, dt); return false; } const w = m.way[0], n = N[w] || w; if (stride(m, n[0], n[2], sp, dt)) { m.way.shift(); const nx = m.way[0], l = N[w] && N[nx] && liftOn(w, nx); if (l) board(m, l); else if (N[nx] && (nx.startsWith('cy') || String(w).startsWith('cy')) && N[nx][3] === regOf(m)) m.way.unshift(...gridWay(m, { x: N[nx][0], y: N[nx][1], z: N[nx][2] }) || []); } return false;
 }
 
 // ---- 工作單 ----

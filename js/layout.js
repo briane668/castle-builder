@@ -1,5 +1,6 @@
 // 城堡尺寸與站位。模型、遊戲規則都從這裡取數字。
 import { clamp } from './util.js';
+import { IN, LEVEL, furnish, rooms, indoor, loopAt } from './inside.js';
 // 城堡後院。最後一格只安置舊檔的第七種建築，前院通道從 z > -19 開始。
 export const PLOTS = [[-11,-22],[10,-22],[-17.5,-22],[17,-22],[-11,-28],[10,-28],[-17.5,-28]];
 export const PLOT_LIMIT = [2,4,5,6,6];
@@ -64,9 +65,8 @@ export function applyStage(n) {
   Object.assign(HERO, [{ x: 0, y: 4.4, z: -4.5 }, { x: 0, y: 8, z: -2.8 }, { x: 0, y: 9.4, z: -2 }][i]); for (const p of posts) { if (p.at && p.at[i]) Object.assign(p, p.at[i]); if (p.side) p.x = n > 2 ? clamp(p.x0, -19.2, 19.2) : p.x0; if (p.id[0] === 'T') { const q = p.x0 - Math.sign(p.x0) * LAY.wallOut; Object.assign(p, n > 2 ? { x: p.x0 + q * 1.3, y: CORNERH, z: -1.9 } : { x: p.x0, y: WATCHH, z: LAY.wallZ + .55 }); } }
   LAY.run = round(W / .42) * .42; LAY.barrX = n > 2 ? -17 : -15.5; // 上牆樓梯的長度、兵舍位置
   for (const k in MACH) delete MACH[k]; MACH.door = { x: 0, y: 0, z: LAY.doorZ - 2.4, r: 2.2 }; MACH.keep = { x: 0, y: 0, z: -19.7, r: 1.9 }; // 塔門前
-  if (n === 1) Object.assign(MACH, { stone: { x: 0, y: 8, z: -5.2, r: 1.9 }, winch: { x: -10.9, y: W, z: -4.7, r: 1.3 } });
-  if (n > 1) Object.assign(MACH, { stone: { x: 0, y: 9.4, z: -6.9, r: 1.6 }, winch: { x: -G.tx, y: TOWERH, z: -6, r: 1.4 } });
-  if (n > 2) for (const k in SLOTS) { const [x, y, z] = SLOTS[k].at; MACH[k] = { x, y, z: z - (k === 'EY' ? 2.6 : 2), r: 1.5 }; }
+  if (n) Object.assign(MACH, { winch: { x: .9, y: LEVEL, z: -2, r: .95 }, inner: { x: .9, y: LEVEL, z: -5.1, r: .8 }, stone: { x: 0, y: LEVEL, z: -3.7, r: 1.1 } }); // 都在城門樓樓上
+  furnish(n); if (n > 2) for (const k in SLOTS) { const [x, y, z] = SLOTS[k].at; MACH[k] = { x, y, z: z - (k === 'EY' ? 2.6 : 2), r: 1.5 }; }
 }
 /** 站位屬於哪一片：donjon 主塔頂、top 城門和塔頂、wL／wR 城牆、kL／kR 瞭望台或角塔、yard 內院。 */
 export const groupOf = p => p.id[0] === 'O' ? 'cF' : p.id[0] === 'B' ? p.z > 8.7 ? 'bF' : p.x < 0 ? 'bL' : 'bR' : p.id[0] === 'K' ? 'donjon' : p.yard ? 'yard' : p.side ? 'w' + p.side : p.id[0] === 'T' ? 'k' + p.id[1] : 'top';
@@ -107,6 +107,7 @@ export function floors(x, z) {
     if (a < CITY.spur + .6 && z > CITY.z - .8 && z < CITY.z + .55 || hypot(a - 4.5, z - CITY.z - .7) < 1.6 || hypot(a - CITY.spur, z - CITY.z - .7) < 1.7) o.push([CITY.h, 'C', 'cF']);
     else if (abs(a - CITY.spur) < .6 && z > -1.1 && z <= CITY.z - .8) o.push([spurY(z), z > 9 ? 'C' : 'top', `pp${s}>oo${s}`]);
   }
+  rooms(x, z, o);
   const yz = st === 0 ? (a < 2.9 ? -6.1 : -6.4) : a < (st === 1 ? 6 : 11.7) ? -9.3 : a < 11.5 ? -7.4 : -6.4;
   if (a < 22.3 && z > (a < 5 ? -20.4 : -19) && z < yz && !box(BLOCK[min(st, 2)], x, z) && !(st > 0 && LAY.barr && box([[LAY.barrX, -11.3, 3.2, 2.6]], x, z)) && !(st > 2 && box([[-9.2, -13.8, 1.3, 1.9]], x, z)) && !(onStair && stairY(z) > .55)) o.push([0, 'yard', 'yard']);
   return o;
@@ -116,8 +117,8 @@ export function floors(x, z) {
 // 位置存成 { x, z, g }，g 是 groupOf 的那幾片。瞭望台走不上去，所以不在 floors() 裡，另外算。
 const KEEP = ['roof', 'tL', 'tR'];
 export function stands(x, z) {
-  const o = [], st = LAY.stage, s = x < 0 ? 'L' : 'R', a = abs(x);
-  const F = floors(x, z); for (const [y, , r] of F) { if (F.some(f => f[0] > y && f[0] - y < .8)) continue; /* 樓梯腳疊著的地方，站了會被墊高 */ if (r.includes('>') || r[0] === 'k' && abs(a - LAY.wallOut) < 1.6 && abs(z + 4.1) < 1.8) continue; o.push([y, KEEP.includes(r) ? 'top' : r]); }
+  const o = [], st = LAY.stage, s = x < 0 ? 'L' : 'R', a = abs(x); for (const l of IN.loops) if (hypot(l.x - x, l.z - z) < .45) o.push([l.y, l.g]); if (a < .8 && z < -20.3) return o;
+  const F = floors(x, z); for (const [y, , r] of F) { if (F.some(f => f[0] > y && f[0] - y < .8)) continue; /* 樓梯腳疊著的地方，站了會被墊高 */ if (r.includes('>') || indoor(r) || r[0] === 'k' && abs(a - LAY.wallOut) < 1.6 && abs(z + 4.1) < 1.8) continue; o.push([y, KEEP.includes(r) ? 'top' : r]); }
   if (st < 3 && LAY.watch && LAY.watch[s] && abs(a - LAY.wallOut) < 1.15 && abs(z - LAY.wallZ - .2) < .75) o.push([WATCHH, 'k' + s]);
   if (st > 2 && z > -20.5 && z < -19.9 && [-2, 0, 2].some(p => abs(x - p) < .3)) o.push([KEEPH, 'donjon']); return o;
 }
@@ -127,10 +128,11 @@ let tileKey = '', tileList = [];
 /** 每一格站得了人的地方 [x, y, z, g]，擺人時畫出來，也用來找最近的空位。 */
 export function tiles() {
   const k = [LAY.stage, LAY.barr, LAY.bays.length, LAY.barb, LAY.city, LAY.watch && LAY.watch.L, LAY.watch && LAY.watch.R].join(); if (k === tileKey) return tileList; tileKey = k; tileList = [];
-  for (let x = -26; x <= 26; x += .4) for (let z = -20.6; z < (LAY.city ? 21.8 : LAY.barb ? 10.2 : 0); z += .4) for (const [y, g] of stands(x, z)) tileList.push([x, y, z, g]); return tileList;
+  for (let x = -26; x <= 26; x += .4) for (let z = -20.6; z < (LAY.city ? 21.8 : LAY.barb ? 10.2 : 0); z += .4) for (const [y, g] of stands(x, z)) tileList.push([x, y, z, g]); tileList = tileList.filter(t => !indoor(t[3])); for (const l of IN.loops) tileList.push([l.x, l.y, l.z, l.g]); return tileList;
 }
 /** 把位置修正到同一片裡最近的空位。整片都滿了就退到內院。 */
 export function fit(p, list) {
+  { const l = loopAt(p); if (l) p = { x: l.x, z: l.z, g: l.g }; else if (indoor(p.g)) { const [b] = IN.loops.filter(l => l.g.slice(0, 2) === p.g.slice(0, 2) && !clash(l.x, l.z, l.g, list)).sort((a, b) => hypot(a.x - p.x, a.z - p.z) - hypot(b.x - p.x, b.z - p.z)); if (b) return { x: b.x, z: b.z, g: b.g }; } } // 箭孔後面只站得下一個人，站正
   if (standAt(p) && !clash(p.x, p.z, p.g, list)) return { x: p.x, z: p.z, g: p.g };
   for (const g of [p.g, 'yard']) { let b = null, d = 1e9; for (const [x, , z, t] of tiles()) if (t === g) { const q = hypot(x - p.x, z - p.z); if (q < d && !clash(x, z, g, list)) { d = q; b = { x, z, g }; } } if (b) return b; } return { x: 0, z: -11, g: 'yard' };
 }
@@ -141,12 +143,12 @@ export function navOf() {
   const R = [[0, 4.4, -4.4], [0, 8, -2.6], [0, 9.4, -1.8]][min(st, 2)]; N.roof = [...R, 'roof'];
   both([['d', 12.6, W, -4.6, 'w'], ['e', 12.6, 0, foot, 'yard'], ['f', 6, 0, -11, 'yard'], ['g', 15.5, W, -4.6, 'w'], ['h', 17.5, W, -4.6, 'w'], ['i', 19.3, W, -4.6, 'w']], [['d', 'e'], ['e', 'f'], ['f', 'yard'], ['f', 'door'], ['d', 'g'], ['g', 'h'], ['h', 'i']]);
   if (st === 0) both([['a', 2.3, 4.4, -4.4, 'roof'], ['c', 4.1, W, -4.4, 'w']], [['roof', 'a'], ['a', 'c'], ['c', 'd']]);
-  if (st > 0) { N.stone = [0, MACH.stone.y, MACH.stone.z, 'roof']; E.push(['roof', 'stone']); }
+  if (st > 0) { N.stone = st > 1 ? [0, 9.4, -6.9, 'roof'] : [0, 8, -5.2, 'roof']; E.push(['roof', 'stone']); }
   if (st === 1) both([['a', 4.4, 8, -5.9, 'roof'], ['b', 10.85, W, -5.9, 'w'], ['c', 10.9, W, -4.6, 'w'], ['w', 7.4, W, -4.6, 'w']], [['stone', 'a'], ['roof', 'a'], ['a', 'b'], ['b', 'c'], ['c', 'w'], ['c', 'd']]);
   if (st > 1) both([['r', 1.1, 9.4, -3.6, 'roof'], ['q', 3.5, 11, -3.6, 't'], ['t', 6.9, 11, -3, 't'], ['m', 6.9, 11, -6, 't'], ['u', 8.2, 11, -4.4, 't'], ['b', 11.8, W, -4.4, 'w']], [['roof', 'r'], ['stone', 'r'], ['r', 'q'], ['q', 't'], ['t', 'm'], ['q', 'm'], ['t', 'u'], ['m', 'u'], ['u', 'b'], ['b', 'd']]);
   if (LAY.barb && st) { both([['v', 4.55, st > 1 ? TOWERH : 8, -2.75, st > 1 ? 't' : 'roof'], ['x', 4.6, BARB.h, .95, 'b'], ['y', 4.95, BARB.h, 8.3, 'b']], [['v', 'x'], ['x', 'y'], ['v', st > 1 ? 't' : 'roof'], ['v', st > 1 ? 'q' : 'a']]); for (const [k, s] of [['L', -1], ['R', 1]]) { N['z' + k] = [s * 4.95, BARB.h, 9.3, 'bF']; E.push(['y' + k, 'z' + k]); } E.push(['zL', 'zR']); }
   if (st > 2) { both([['j', 22, CORNERH, -4.4, 'k'], ['k', 23.5, CORNERH, -6.1, 'k'], ['l', 22.3, CORNERH, -2.6, 'k']], [['i', 'j'], ['j', 'k'], ['j', 'l']]); N.EY = [-9.2, 0, -16.4, 'yard']; N.y2 = [-11.7, 0, -11, 'yard']; N.y3 = [-11.7, 0, -16.4, 'yard']; E.push(['fL', 'y2'], ['eL', 'y2'], ['y2', 'y3'], ['y3', 'EY']); }
   if (LAY.city) { both([['oo', CITY.spur, CORNERH, -1.45, 'k'], ['ss', 13, CITY.h, CITY.z, 'c'], ['pp', CITY.spur, CITY.h, CITY.z - .6, 'c']], [['oo', 'l'], ['oo', 'pp'], ['pp', 'ss']]); for (const k of ['ssL', 'ssR', 'ppL', 'ppR']) N[k][3] = 'cF'; N.cc = [0, CITY.h, CITY.z, 'cF']; E.push(['ssL', 'cc'], ['cc', 'ssR']); }
-  return { N, E };
+  Object.assign(N, IN.N); E.push(...IN.E); return { N, E };
 }
 applyStage(0);

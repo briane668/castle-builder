@@ -8,7 +8,7 @@ const V = (x, y, z) => new T.Vector3(x, y, z), { h, x: X, z: Z, back: ZB } = CIT
 function crown(B, x, z, l, a, y = h) { const n = Math.max(1, Math.round(l / 2)), dx = Math.cos(a), dz = -Math.sin(a); B.box('stone', x, y, z, l, 1.05, .5, a); B.box('flag', x, y - .35, z, l, .26, .74, a); for (let i = 0; i < n; i++) { const t = (i + .5) * l / n - l / 2; B.box('stone', x + dx * t, y + 1.05, z + dz * t, 1.05, .95, .56, a); B.box('flag', x + dx * t, y + 2, z + dz * t, 1.18, .13, .7, a); } }
 function run(B, x0, z0, x1, z1, out) { // out 是牆外的方向，1 或 -1
   const l = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(-(z1 - z0), x1 - x0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, nx = Math.abs(z1 - z0) > .1 ? out : 0, nz = nx ? 0 : out;
-  B.box('stone', cx, -2.6, cz, l, h + 2.5, 1.9, a); B.box('flag', cx, h - .1, cz, l, .1, 1.9, a); B.box('rubble', cx + nx * .3, -2.6, cz + nz * .3, l, 3.1, 1.9, a); crown(B, cx + nx * .75, cz + nz * .75, l, a);
+  B.box('stone', cx, -2.6, cz, l, h + 2.5, 1.9, a); B.box('flag', cx, h - .1, cz, l, .1, 1.9, a); B.box('rubble', cx + nx * .3, -2.6, cz + nz * .3, l + .06, 3.1, 1.9, a); crown(B, cx + nx * .75, cz + nz * .75, l, a);
 }
 /** 圓塔。r 半徑、y 平台高、roof 有沒有尖頂。 */
 function tower(B, x, z, r, y, roof, skip = () => false) {
@@ -42,7 +42,7 @@ function bunting(B, x0, z0, x1, z1, y) { const n = 9; let p = null; for (let i =
 /** 階梯牆：從角塔一路往下走到外城牆，中間留拱門讓街道通過。 */
 function spur(B, s) {
   const x = s * CITY.spur, n = 28, z0 = -.9, z1 = Z - .8, d = (z1 - z0) / n;
-  for (let i = 0; i < n; i++) { const z = z0 + (i + .5) * d, y = spurY(z), gap = Math.abs(z - SPURZ) < 1.75, y0 = gap ? 3.1 - Math.abs(z - SPURZ) * .55 + .6 : -2.6; B.box('stone', x, y0, z, 1.7, y - y0 - .08, d + .01); B.box('flag', x, y - .1, z, 1.7, .1, d + .01); for (const q of [-1, 1]) { B.box('stone', x + q * .8, y, z, .3, i % 2 ? .75 : 1.15, d + .01); if (i % 2 === 0) B.box('flag', x + q * .8, y + 1.15, z, .42, .1, d); } }
+  for (let i = 0; i < n; i++) { const z = z0 + (i + .5) * d, y = spurY(z), gap = Math.abs(z - SPURZ) < 1.75, y0 = gap ? 3.1 - Math.abs(z - SPURZ) * .55 + .6 : -2.6; B.box('stone', x, y0, z, 1.7, y - y0 - .08, d + .01); B.box('flag', x, y - .1, z, 1.7, .1, d + .04); for (const q of [-1, 1]) { B.box('stone', x + q * .8, y, z, .3, i % 2 ? .75 : 1.15, d + .01); if (i % 2 === 0) B.box('flag', x + q * .8, y + 1.15, z, .42, .1, d + .05); } }
   for (const q of [-1, 1]) for (const e of [-1, 1]) B.box('flag', x + q * .9, 0, SPURZ + e * 1.95, .14, 2.9, .4); tower(B, x, Z + .7, 2.2, h, false, a => Math.cos(a) < -.2 || Math.abs(Math.sin(a)) > .92);
 }
 function chapel(B, x, z) { // 教堂：城郊的最高點，每天敲鐘

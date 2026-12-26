@@ -4,12 +4,13 @@ import { MACH, LAY, wallTop } from './layout.js';
 import { S, G, hooks, ENG } from './game.js';
 import { prey, ready } from './wall.js';
 import { icon } from './icons.js';
+import { IN, where } from './inside.js';
 import { inp, can, alarms, order, answer } from './lord.js';
 const $ = q => document.querySelector(q), { sin, cos, min, max, hypot, PI, abs } = Math;
 
 export function makeWar({ scene, to, keys, touchy, proj, unlock, pick }) {
 const ring = (r, c, o) => { const m = new T.Mesh(new T.RingGeometry(r * .82, r, 36).rotateX(-PI / 2), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false })); m.renderOrder = 3; m.visible = false; scene.add(m); return m; };
-const me = ring(1.05, 0xffd23d, .95), goal = ring(.8, 0xffffff, .9), spots = {}; for (const k of ['stone', 'winch', 'door', 'keep', 'EL', 'ER', 'EY']) spots[k] = ring(1.05, 0xffffff, .5);
+const me = ring(1.05, 0xffd23d, .95), goal = ring(.8, 0xffffff, .9), spots = {}; for (const k of ['stone', 'winch', 'inner', 'door', 'keep', 'EL', 'ER', 'EY']) spots[k] = ring(1.05, 0xffffff, .5);
 const at = (x, y, z) => proj(x, y, z) || [-999, -999], ab = $('#act'), open = () => $('#dlg').style.display === 'flex', ACT = ['Space', 'KeyJ', 'Enter'];
 
 // ---- 標記與喊話 ----
@@ -20,8 +21,10 @@ function drawTags() {
     const p = at(a.x, a.y + 5, a.z), off = p[0] < 60 || p[0] > W - 60 || p[1] < 70 || p[1] > H - 30; let ar = '▼'; if (off) { const dx = p[0] - W / 2, dy = p[1] - H / 2; ar = abs(dx) / W > abs(dy) / H ? (dx > 0 ? '▶' : '◀') : dy > 0 ? '▼' : '▲'; }
     const e = tag('a' + a.id, 'al' + (a.lv > 1 ? ' h' : ''), `<b>${ar}</b>${icon({ w: 'foe', l: 'ladder', c: 'cgate', b: 'barb', t: 'treb', y: 'foe', s: 'stone', d: 'fix', k: 'kee' }[a.id[0]])}${a.t}${a.who ? `<i>${a.who}去了</i>` : ''}`), w = e.w / 2 + 8, x = min(W - w, max(w, p[0])); let y = min(H - (off ? 170 : 40), max(76, p[1])); for (const u of used) if (abs(u[0] - x) < u[2] + w && abs(u[1] - y) < 28) y = u[1] + 28; used.push([x, y, w]); e.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
   }
-  const h = G.hero, L = []; if (MACH.stone && S.up.murder) L.push(['stone', G.murderCd > 0 ? `石頭 ${Math.ceil(G.murderCd)} 秒` : '投石口']); if (MACH.winch) L.push(['winch', G.portHp <= 0 ? '閘門已毀' : G.portWant ? '閘門已放下' : '閘門絞盤']); for (const e of G.eng) L.push([e.id, ENG[e.kind].n + (e.load < 1 ? '・上弦中' : '')]); L.push(['door', G.doorHp > 0 ? '城門' : '城門破了']); L.push(['keep', '主塔']);
-  for (const [k, t] of L) { const m = MACH[k], p = at(m.x, m.y + .2, m.z - .9); if (hypot(h.x - m.x, h.z - m.z) > 20 || p[0] < 50 || p[0] > W - 50 || used.some(u => abs(u[0] - p[0]) < 70 && abs(u[1] - p[1]) < 26)) continue; tag('m' + k, 'mk', icon({ stone: 'stone', winch: 'port', door: 'door', keep: 'kee' }[k] || G.eng.find(e => e.id === k)?.kind) + t).style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,0)`; }
+  const h = G.hero, L = []; if (MACH.stone && S.up.murder) L.push(['stone', G.murderCd > 0 ? `石頭 ${Math.ceil(G.murderCd)} 秒` : '投石口']); if (MACH.inner && S.up.inner && G.innerHp > 0) L.push(['inner', G.innerWant ? '內閘已放下' : '內閘絞盤']); if (MACH.winch) L.push(['winch', G.portHp <= 0 ? '閘門已毀' : G.portWant ? '閘門已放下' : '閘門絞盤']); for (const e of G.eng) L.push([e.id, ENG[e.kind].n + (e.load < 1 ? '・上弦中' : '')]); L.push(['door', G.doorHp > 0 ? '城門' : '城門破了']); L.push(['keep', '主塔']);
+  for (const [k, t] of L) { const m = MACH[k], p = at(m.x, m.y + .2, m.z - .9); if (hypot(h.x - m.x, h.z - m.z) > 20 || p[0] < 50 || p[0] > W - 50 || used.some(u => abs(u[0] - p[0]) < 70 && abs(u[1] - p[1]) < 26)) continue; tag('m' + k, 'mk', icon({ stone: 'stone', winch: 'port', inner: 'inner', door: 'door', keep: 'kee' }[k] || G.eng.find(e => e.id === k)?.kind) + t).style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,0)`; }
+  const inn = where(h); // 在屋裡看得到爬梯和箭孔，在屋外看得到附近的門
+  for (const [k, p, t, ic] of places(h, inn)) { const q = at(p.x, p.y + (inn ? .3 : 1.6), p.z); if (q[0] < 50 || q[0] > W - 50 || q[1] < 60 || used.some(u => abs(u[0] - q[0]) < 60 && abs(u[1] - q[1]) < 22)) continue; used.push([q[0], q[1], 30]); tag(k, 'mk', icon(ic) + t).style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,0)`; }
   for (const b of LAY.bays) { const n = prey(b).length, p = at(b, wallTop() + .2, -3.9); if (!n || hypot(h.x - b, h.z + 4) > 14 || p[0] < 50 || p[0] > W - 50 || used.some(u => abs(u[0] - p[0]) < 70 && abs(u[1] - p[1]) < 26)) continue; tag('b' + b, 'mk', ready(b) ? `牆腳 ${n} 人` : '搬石頭中').style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,0)`; }
   { const f = G.foes.find(f => f.boss && !f.dead); if (f) { const p = at(f.x, f.y + 4.6, f.z); if (p[0] > 40 && p[0] < W - 40 && p[1] > 60 && p[1] < H - 20) tag('boss', 'mk boss', `${icon('chief')}${f.boss.name}<i><u style="width:${Math.ceil(max(0, f.hp) / f.max * 100)}%"></u></i>`).style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-100%)`; } }
   for (const b of G.bodies) { const w = b.wound; if (!w || w.done) continue; const p = at(b.j[0], b.j[1] + 1.5, b.j[2]); if (p[0] < 40 || p[0] > W - 40 || p[1] < 60 || p[1] > H - 20) continue; tag('w' + b.name, 'mk hurt', w.lay ? w.tend ? `${b.name}・包紮中` : `${b.name}・等人包紮` : `${b.name}・${w.by ? '拖回帳篷' : '重傷'} ${Math.ceil(w.t)} 秒`).style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-100%)`; }
@@ -30,6 +33,13 @@ function drawTags() {
   const s = h.shoot, q = $('#aim'); if (s) { const j = s.f.j, i = { head: 6, torso: 3, leg: 33 }[s.part], p = at(j[i], j[i + 1], j[i + 2]); q.style.display = 'block'; q.style.transform = `translate(${p[0]}px,${p[1]}px) scale(${1.5 - .7 * h.draw})`; } else q.style.display = 'none';
 }
 
+
+/** 附近能去的地方：[代號, 位置, 名字, 圖示, 走過去的點]。 */
+function places(h, inn) {
+  const L = []; if (!inn) { if (h.zone === 'yard') IN.doors.forEach((d, i) => hypot(d.x - h.x, d.z - h.z) < 9 && L.push(['g' + i, d, d.t, 'enter', d.p])); return L; }
+  for (const l of IN.lifts) for (const [p, t, k] of [[l.a, l.up, 'a'], [l.b, l.down, 'b']]) if (abs(p[1] - h.y) < 1 && hypot(p[0] - h.x, p[2] - h.z) < 9) { const o = { x: p[0], y: p[1], z: p[2] }; L.push(['v' + l.id + k, o, t, 'lift', o]); }
+  IN.loops.forEach((l, i) => abs(l.y - h.y) < 1 && hypot(l.x - h.x, l.z - h.z) < 9 && L.push(['o' + i, l, '箭孔', 'archer', l])); return L;
+}
 
 const talk = []; hooks.bark = (m, t) => { for (const b of talk) if (b.m === m) b.t = 0; const e = document.createElement('div'); e.className = 'say'; e.textContent = t; $('#pins').append(e); talk.push({ m, e, t: 2.4 }); };
 function drawTalk(dt) { for (let i = talk.length - 1; i >= 0; i--) { const b = talk[i]; b.t -= dt; if (b.t <= 0 || b.m.dead) { b.e.remove(); talk.splice(i, 1); continue; } const p = at(b.m.x, b.m.y + 2.9, b.m.z); b.e.style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-100%)`; b.e.style.opacity = min(1, b.t * 3); } }
@@ -46,7 +56,8 @@ $('#pins').addEventListener('click', e => { const t = e.target.closest('[data-id
 function under(x, y) {
   let r = touchy ? 34 : 24, b = null; for (const f of G.foes) { if (f.dead) continue; const p = at(f.x, f.y + 1.3, f.z), d = hypot(p[0] - x, p[1] - y); if (d < r) { r = d; b = { k: 'foe', f }; } } if (b && b.f.zone !== 'climb') return b;
   for (const l of G.ladders) { if (l.gone || l.up < .3) continue; for (let i = 0; i < 9; i++) { const k = i / 8, p = at(l.x, (l.h - 1.1) * k, (l.foot ?? LAY.ladderFoot) - k * 2.4); if (hypot(p[0] - x, p[1] - y) < (touchy ? 26 : 17)) return { k: 'ladder', l }; } } if (b) return b;
-  r = touchy ? 30 : 24; for (const k in spots) { const m = MACH[k]; if (!m || (k === 'stone' && !S.up.murder) || (k[0] === 'E' && !S.eng[k])) continue; const p = at(m.x, m.y + .4, m.z), d = hypot(p[0] - x, p[1] - y); if (d < r) { r = d; b = { k: 'mach', id: k }; } } return b;
+  r = touchy ? 30 : 24; for (const k in spots) { const m = MACH[k]; if (!m || (k === 'stone' && !S.up.murder) || (k === 'inner' && !S.up.inner) || (k[0] === 'E' && !S.eng[k])) continue; const p = at(m.x, m.y + .4, m.z), d = hypot(p[0] - x, p[1] - y); if (d < r) { r = d; b = { k: 'mach', id: k }; } } if (b) return b;
+  for (const [, p, , , to] of places(G.hero, where(G.hero))) { const q = at(p.x, p.y + 1, p.z), d = hypot(q[0] - x, q[1] - y); if (d < r) { r = d; b = { k: 'go', p: { x: to.x, y: to.y, z: to.z } }; } } return b;
 }
 function click(x, y) { if (open() || G.over) return; let o = under(x, y); if (!o) { const p = pick(x, y); if (!p) return hooks.alert('走不到那裡'); o = { k: 'go', p: { x: p.x, y: p.y, z: p.z } }; } order(o); }
 function input() { let x = (keys.KeyD || keys.ArrowRight || 0) - (keys.KeyA || keys.ArrowLeft || 0), y = (keys.KeyS || keys.ArrowDown || 0) - (keys.KeyW || keys.ArrowUp || 0); const l = hypot(x, y); if (l > 1) { x /= l; y /= l; } inp.x = cos(to.a) * x + sin(to.a) * y; inp.z = -sin(to.a) * x + cos(to.a) * y; }
@@ -59,12 +70,12 @@ return {
   end() { letGo(); document.body.classList.remove('war'); for (const [k, e] of tags) { e.remove(); tags.delete(k); } for (const b of talk) b.e.remove(); talk.length = 0; $('#aim').style.display = 'none'; me.visible = goal.visible = false; for (const k in spots) spots[k].visible = false; },
   input() { if (!G.day && !open()) input(); else letGo(); },
   click, hover: (x, y) => under(x, y) ? 'pointer' : '',
-  hero(crowd) { const h = G.hero, sw = h.swing; if (!G.day) h.swing = h.drawSwing || 0; crowd.person(h); h.swing = sw; if (!G.day) { crowd.xray(h, BLUE); for (const m of S.men) if (m.away || m.zone === 'yard') crowd.xray(m, BLUE); for (const b of G.bodies) if (b.wound) crowd.xray(b, BLUE); for (const m of G.aides) crowd.xray(m, BLUE); } },
+  hero(crowd) { const h = G.hero, sw = h.swing; if (!G.day) h.swing = h.drawSwing || 0; if (!(h.lift && h.lift.l.hide)) crowd.person(h); h.swing = sw; if (!G.day) { crowd.xray(h, BLUE); for (const m of S.men) if (m.away || m.zone === 'in' || m.zone === 'yard') crowd.xray(m, BLUE); for (const b of G.bodies) if (b.wound) crowd.xray(b, BLUE); for (const m of G.aides) crowd.xray(m, BLUE); } },
   draw(dt) {
     if (G.day) return; const h = G.hero, c = can(), on = c.k === 'eng' ? c.e.id : c.k; me.visible = true; me.position.set(h.x, h.y + .07, h.z); me.scale.setScalar(max(1, to.d / 70)); const o = G.order, g = o && (o.k === 'go' ? o.p : o.k === 'foe' ? !o.f.dead && o.f : o.k === 'ladder' ? { x: o.l.x, y: wallTop(), z: -4.55 } : MACH[o.id]); goal.visible = !!g;
     if (g) { goal.position.set(g.x, g.y + .09, g.z); goal.scale.setScalar(1 + sin(G.t * 9) * .12); goal.material.color.set(o.k === 'go' ? 0xffffff : 0xff5a3c); }
-    for (const k in spots) { const o = spots[k], m = MACH[k]; o.visible = !!m && (k !== 'stone' || !!S.up.murder) && (k[0] !== 'E' || !!S.eng[k]); if (!o.visible) continue; o.position.set(m.x, m.y + .06, m.z); o.material.opacity = k === on ? .95 : .4; o.material.color.set(k === on ? 0xffb347 : 0xffffff); o.scale.setScalar(k === on ? 1.1 + sin(G.t * 7) * .06 : 1); }
-    drawTags(); drawTalk(dt); const [a, b] = c.t.split('・'), q = icon({ none: 'down', sword: 'dmg', shoot: 'archer', door: 'fix', keep: 'fix' }[c.k] || (c.k === 'eng' ? c.e.kind : c.k)) + a + (b ? `<small>${b}</small>` : !touchy ? '<small>空白鍵</small>' : ''); if (q !== ak) { ab.innerHTML = ak = q; ab.classList.toggle('m', ['stone', 'drop', 'winch', 'door', 'keep', 'eng'].includes(c.k)); ab.classList.toggle('r', c.k === 'push'); }
+    for (const k in spots) { const o = spots[k], m = MACH[k]; o.visible = !!m && (k !== 'stone' || !!S.up.murder) && (k !== 'inner' || !!S.up.inner) && (k[0] !== 'E' || !!S.eng[k]); if (!o.visible) continue; o.position.set(m.x, m.y + .06, m.z); o.material.opacity = k === on ? .95 : .4; o.material.color.set(k === on ? 0xffb347 : 0xffffff); o.scale.setScalar(k === on ? 1.1 + sin(G.t * 7) * .06 : 1); }
+    drawTags(); drawTalk(dt); const [a, b] = c.t.split('・'), q = icon({ none: 'down', sword: 'dmg', shoot: 'archer', door: 'fix', keep: 'fix', winch: 'port', use: 'kee' }[c.k] || (c.k === 'eng' ? c.e.kind : c.k)) + a + (b ? `<small>${b}</small>` : !touchy && c.k !== 'none' ? '<small>空白鍵</small>' : ''); if (q !== ak) { ab.innerHTML = ak = q; ab.classList.toggle('m', ['stone', 'drop', 'winch', 'inner', 'lift', 'use', 'door', 'keep', 'eng'].includes(c.k)); ab.classList.toggle('r', c.k === 'push'); }
   },
 };
 }

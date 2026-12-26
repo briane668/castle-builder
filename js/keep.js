@@ -1,7 +1,8 @@
 // 主塔：每升一階多一層，每層二選一，選定後本局不能換。純規則，不碰畫面。
 import { S, G, lastWave, waveOf, save, load, shoot, aimFrom, hooks } from './game.js';
-import { LAY } from './layout.js';
+import { LAY, KEEPF } from './layout.js';
 import { lv } from './boon.js';
+import { woodMax } from './estate.js';
 const { hypot, random } = Math;
 
 // ---- 主塔的耐久：被攻破就落敗 ----
@@ -14,7 +15,7 @@ export const keepLv = () => { if (G.day) return 0; const p = G.keepHp / maxKeep(
 // ---- 主塔的強化：石門起每升一階多開一級 ----
 export const WORKS = ['kwall', 'kloop', 'karm', 'kmail', 'kbell'];
 /** 守軍的攻擊、體力、出手速度倍率。 */
-export const attack = () => (1 + .1 * S.up.karm) * (1 + .06 * lv('atk')), vigor = () => 1 + .1 * S.up.kmail, haste = () => (1 + .08 * S.up.kbell) * (1 + .05 * lv('quick'));
+export const attack = () => (1 + .1 * S.up.karm) * (1 + .06 * lv('atk')), vigor = () => 1 + .1 * S.up.kmail, haste = () => (G.drumT > G.t ? 1.25 : 1) * (1 + .08 * S.up.kbell) * (1 + .05 * lv('quick'));
 /** 箭孔的位置，每級多兩個。 */
 const LOOPS = [[-2.6, 3.6], [2.6, 3.6], [-4.6, 8], [4.6, 8], [-4.3, 12.2], [4.3, 12.2]];
 export function garrison() { G.loops = LOOPS.slice(0, 2 * S.up.kloop).map(([x, y], i) => ({ x, y: y - 1.95, z: LAY.keep.front + .4, mine: 1, loop: 1, zone: 'top', kind: 'archer', cd: 1 + i * .5, kills: 0 })); }
@@ -47,6 +48,19 @@ export function choose(k, r) {
   if (!G.day || !f || f.st > S.stage || S.rooms[k] || !Object.hasOwn(f.rooms, r)) return false;
   S.rooms[k] = r; save(); return true;
 }
+/** 戰鬥中城主走進房間能做的事。cd 是幾秒後才能再做，need 是現在用不用得上。 */
+export const USES = {
+  cellar: { t: '搬出備用木料', cd: 60, need: () => G.wood < woodMax(), go() { G.wood = Math.min(woodMax(), G.wood + woodMax() * .4); } },
+  armory: { t: '拿六支重箭', cd: 40, need: h => !(h.heavies > 0), go(h) { h.heavies = 6; } },
+  feast: { t: '吃飽喝足', cd: 25, need: h => h.hp < 100, go(h) { h.hp = 100; } },
+  council: { t: '擂鼓激勵守軍', cd: 45, need: () => true, go() { G.drumT = G.t + 15; } },
+  chamber: { t: '躺下休息', cd: 25, need: h => h.hp < 100, go(h) { h.hp = 100; } },
+  study: { t: '翻城防圖調度', cd: 60, need: () => true, go() { G.murderCd = 0; G.bayCd = {}; for (const e of G.eng) e.load = 1; } },
+};
+/** o 站在哪個房間的家具旁，回傳房間代號。 */
+export function useBy(o) { for (let i = 0; i < 3; i++) if (Math.abs(o.y - KEEPF[i]) < .7 && hypot(o.x - 1, o.z + 23.5) < .85) return Object.values(S.rooms)[i] || null; return null; }
+export const useLeft = r => Math.max(0, (G.used[r] ?? -1e9) + USES[r].cd - G.t);
+export function use(r, h) { if (useLeft(r) > 0 || !USES[r].need(h)) return false; G.used[r] = G.t; USES[r].go(h); hooks.say(h, USES[r].t, 'hot'); hooks.sfx(r === 'council' ? 'horn' : 'build', h); return true; }
 /** 地窖這一波能拿出多少錢，已經用過就是 0。 */
 export const hoard = () => has('cellar') && S.dug !== S.wave ? 60 + 15 * S.wave : 0;
 /** 落敗後回到開戰前，回傳地窖拿出來的錢。 */
