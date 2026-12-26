@@ -34,8 +34,8 @@ module.exports = (X, Q, K, LAY, E, D, BN) => {
   }
   /** 照軍情擺人：哪一側有雲梯要來，就派一名步兵和幾名弓弩手上側牆，沒事就調回正面。 */
   function flanks() {
-    if (S.stage !== 3) return; const f = X.waveOf(S.wave).flank, post = p => LAY.POSTS.find(q => q.id === p), at = p => ({ x: p.x, z: p.z, g: LAY.groupOf(p) }); for (const m of S.men) if (m.at.g[0] === 's') { m.at = { x: 0, z: -11, g: 'yard' }; m.raw = 1; } X.muster();
-    for (const k of ['L', 'R']) if (f && f[k]) for (const [i, z] of [[2, 'sword'], [1, 0], [3, 0], [4, 0]].slice(0, 3 + (S.men.length > 14))) { const m = S.men.filter(m => (m.kind === 'sword') === !!z && m.at.g[0] !== 's' && (z ? m.at.g === 'yard' : m.at.g !== 'yard')).sort((a, b) => (b.at.x * (k === 'L' ? -1 : 1)) - (a.at.x * (k === 'L' ? -1 : 1)))[0]; if (m) X.put(m, at(post('V' + k + i))); }
+    if (S.stage < 3) return; const V = S.stage > 3 ? 'U' : 'V', side = g => g[0] === 's' || g.slice(0, 2) === 'cS', f = X.waveOf(S.wave).flank, post = p => LAY.POSTS.find(q => q.id === p), at = p => ({ x: p.x, z: p.z, g: LAY.groupOf(p) }); for (const m of S.men) if (side(m.at.g)) { m.at = { x: 0, z: -11, g: 'yard' }; m.raw = 1; } X.muster();
+    for (const k of ['L', 'R']) if (f && f[k]) for (const [i, z] of [[2, 'sword'], [1, 0], [3, 0], [4, 0]].slice(0, 3 + (S.men.length > 14))) { const m = S.men.filter(m => (m.kind === 'sword') === !!z && !side(m.at.g) && (z ? m.at.g === 'yard' : m.at.g !== 'yard')).sort((a, b) => (b.at.x * (k === 'L' ? -1 : 1)) - (a.at.x * (k === 'L' ? -1 : 1)))[0]; if (m) X.put(m, at(post(V + k + i))); }
   }
   /** 玩整局。smart：城主會救火；否則站著不動。 */
   function campaign(smart, crew = true, onStep, home = true, pick) { list = pick && pick.list;

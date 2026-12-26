@@ -1,6 +1,6 @@
 // 王城外圈的模型：外城牆、外城門、階梯牆、圓頂塔，和牆內的民房、市集、教堂。位置讀 layout.js 的 CITY。
 import * as T from '../lib/three.module.min.js';
-import { CITY, CORNERH, spurY } from './layout.js';
+import { CITY, SIDES, CORNERH, spurY } from './layout.js';
 import { house, barrel, ladder } from './castle.js';
 import { ctowers } from './inside.js';
 const V = (x, y, z) => new T.Vector3(x, y, z), { h, x: X, z: Z, back: ZB } = CITY, GW = 1.75, PIN = Math.PI, ROADZ = 0, SPURZ = 8.2;
@@ -64,7 +64,7 @@ function town(B, lv) {
 }
 /** up 帶著 cgate、cwall、ctown 三項的等級。 */
 export function buildCity(B, up) {
-  run(B, -X - .95, Z, -3.1, Z, 1); run(B, 3.1, Z, X + .95, Z, 1); gatehouse(B, up.cgate); ramparts(B, up.cwall); for (const s of [-1, 1]) { spur(B, s); ladder(B, V(s * CITY.x0, 0, Z - 2.3), V(s * CITY.x0, h + .7, Z - .85), .34); }
+  run(B, -X - .95, Z, -3.1, Z, 1); run(B, 3.1, Z, X + .95, Z, 1); gatehouse(B, up.cgate); ramparts(B, up.cwall); for (const s of [-1, 1]) { spur(B, s); ladder(B, V(s * CITY.x0, 0, Z - 2.3), V(s * CITY.x0, h + .7, Z - .85), .34); const z = SIDES[1].dz[s < 0 ? 0 : 1]; ladder(B, V(s * (SIDES[1].foot - .4), 0, z), V(s * (X - .85), h + .7, z), .34); }
   run(B, -X, Z, -X, ZB, -1); run(B, X, Z, X, ROADZ + 2, 1); run(B, X, ROADZ - 2, X, ZB, 1); B.box('stone', X, 3.3, ROADZ, 1.9, h - 3.4, 4); B.box('flag', X, h - .1, ROADZ, 1.9, .1, 4); crown(B, X + .75, ROADZ, 4, PIN / 2); run(B, -X - .95, ZB, X + .95, ZB, -1);
   for (const [, x, z, r, roof] of ctowers()) if (roof) tower(B, x, z, r, h, true);
   town(B, up.ctown);

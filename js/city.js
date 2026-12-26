@@ -5,6 +5,7 @@ import { stoneK } from './estate.js';
 import { LAY, CITY } from './layout.js';
 import { rungs } from './outer.js';
 import { usable } from './ladder.js';
+import { sideOf, watch, isSide } from './flank.js';
 import { r2, turn } from './util.js';
 const { abs, hypot, atan2, min, max, sign, sin, PI, random } = Math;
 
@@ -61,8 +62,8 @@ export function carry(t, move) {
 /** 外城牆守不住就退回內牆：門破了全退，爬上來的敵人太多時弓弩手先退。 */
 export function fallBack(shift) {
   if (!LAY.city) return; const all = G.cityHp <= 0; if (!all && G.foes.filter(f => live(f) && (f.zone === 'C' || f.zone === 'cdn')).length < 4) return; const used = [];
-  for (const m of S.men) if (postOf(m).zone === 'C' && (all || m.kind !== 'sword')) {
-    const p = openPosts(m.kind === 'sword').filter(p => p.zone !== 'C' && p.zone !== 'B' && p.y < 15 && !used.some(u => hypot(u.x - p.x, u.z - p.z) < .8) && !S.men.some(o => o.spot && hypot(o.spot.x - p.x, o.spot.z - p.z) < .8)).sort((a, b) => hypot(a.x - m.x, a.z - m.z) - hypot(b.x - m.x, b.z - m.z))[0] || { x: used.length % 7 * .9 - 2.7, y: 0, z: -11.6 - (used.length / 7 | 0), face: 0, yard: 1, zone: 'yard' };
+  for (const m of S.men) if ((postOf(m).zone === 'C' || all && sideOf(m.at.g)) && (all || m.kind !== 'sword')) {
+    const p = openPosts(m.kind === 'sword').filter(p => p.zone !== 'C' && !isSide(p.zone) && p.zone !== 'B' && p.y < 15 && !used.some(u => hypot(u.x - p.x, u.z - p.z) < .8) && !S.men.some(o => o.spot && hypot(o.spot.x - p.x, o.spot.z - p.z) < .8)).sort((a, b) => hypot(a.x - m.x, a.z - m.z) - hypot(b.x - m.x, b.z - m.z))[0] || { x: used.length % 7 * .9 - 2.7, y: 0, z: -11.6 - (used.length / 7 | 0), face: 0, yard: 1, zone: 'yard' };
     used.push(p); shift(m, p, used.length === 1 ? '退回內牆！' : '快，走階梯牆！');
   }
 }
@@ -85,7 +86,7 @@ export function townStep(dt) {
       if (o.wait > 0 && o.haul < 9) { o.wait -= dt; o.mv = max(0, o.mv - dt * 5); continue; } const p = o.load ? o.to : o.from; if (abs(o.x - p[0]) > .3 ? walk(o, p[0], max(5.4, min(12, o.z)), 3.4) : walk(o, p[0], p[1], 3)) { if (abs(o.z - p[1]) < .3) { o.load = o.load ? 0 : 1; o.act = o.load ? 'carry' : 'idle'; if (!o.load) G.haul = (G.haul || 0) + 1; o.wait = .5 + o.haul * .3; } } continue; }
     if (!G.day) { o.act = 'idle'; if (o.gone) continue; const x = sign(o.x) * ST; if (!o.run) { if (walk(o, x, min(4, o.z), 4)) o.run = 1; } else if (o.run < 2) { if (walk(o, x, o.home[1], 4)) o.run = 2; } else if (walk(o, ...o.home, 4)) o.gone = 1; continue; }
     if (o.wait > 0) { o.wait -= dt; o.mv = max(0, o.mv - dt * 5); continue; } const [x, z] = o.way[o.at]; if (walk(o, x, z, 1.15)) { o.wait = 1 + random() * 5; if (o.at + o.dir < 0 || o.at + o.dir >= o.way.length) o.dir *= -1; o.at += o.dir; } }
-  for (const o of G.watch || []) { o.t += dt; if (o.wait > 0) { o.wait -= dt; o.mv = max(0, o.mv - dt * 5); o.yaw = turn(o.yaw, sign(o.x) * PI / 2, dt * 3); continue; } if (walk(o, o.x, o.dir > 0 ? o.b : o.a, 1.3)) { o.dir *= -1; o.wait = 3 + random() * 3; } }
+  for (const o of G.watch || []) { o.t += dt; if (watch(o, dt, walk)) continue; o.act = 'melee'; if (o.wait > 0) { o.wait -= dt; o.mv = max(0, o.mv - dt * 5); o.yaw = turn(o.yaw, sign(o.x) * PI / 2, dt * 3); continue; } if (walk(o, o.x, o.dir > 0 ? o.b : o.a, 1.3)) { o.dir *= -1; o.wait = 3 + random() * 3; } }
   for (const o of G.masons || []) mason(o, dt); for (const o of G.bowmen || []) bowman(o, dt);
 }
 /** 門樓石工：抱好石頭等著，有人在門前撞就往下丟。 */

@@ -3,8 +3,14 @@ import { clamp } from './util.js';
 import { IN, LEVEL, furnish, rooms, indoor, loopAt } from './inside.js';
 // 城堡後院。最後一格只安置舊檔的第七種建築，前院通道從 z > -19 開始。
 export const PLOTS = [[-11,-22],[10,-22],[-17.5,-22],[17,-22],[-11,-28],[10,-28],[-17.5,-28]];
-/** 側牆：lad 敵人架梯的 z；牆內木梯在 z，foot／top 是梯腳和牆頂的 x；way 是從梯腳繞到主塔前的路（西、東）。 */
-export const SIDE = { lad: [-13, -17.5, -22.5], z: -10.2, foot: 21.85, top: 22.9, way: [[[-21.2, -10.2], [-21.2, -14.45], [-12.4, -14.45], [-11.4, -16.4], [-6, -17.4]], [[20.5, -10.2], [13.85, -10.2], [13.8, -13], [6, -17.4]]] };
+/** 側牆的尺寸，完整城堡是城堡的側牆，王城換成外城的側牆。x 牆中心、t 半厚、h 牆頂高、walk 走道的 x、foe 梯腳和梯頂的 x；lad 敵人架梯的 z。
+ *  dz 是牆內木梯的 z（西、東），foot／top 是它的梯腳和牆頂的 x；way 是下了梯子往裡走的路。off 是城外的路線比完整城堡遠多少，cz／cr 是轉角的塔。 */
+export const INSIDE = { lad: [-13, -17.5, -22.5], z: -10.2, foot: 21.85, top: 22.9, way: [[[-21.2, -10.2], [-21.2, -14.45], [-12.4, -14.45], [-11.4, -16.4], [-6, -17.4]], [[20.5, -10.2], [13.85, -10.2], [13.8, -13], [6, -17.4]]] };
+export const SIDES = [{ ...INSIDE, x: 23.5, t: 1.15, h: 6.2, walk: 23.3, foe: [26.7, 24.55], dz: [-10.2, -10.2], off: 0, turn: [[29, 14.6, 15.5], [31, -4, -3.5]], cz: -4, cr: [5.5, 28], back: 13, near: 17, seen: 16 },
+  { x: 38, t: .95, h: 4.8, walk: 37.85, foe: [41, 38.9], lad: [-9.5, -13.5, -17, 11.5], dz: [-9.8, -14], foot: 36.4, top: 37.4, off: 14, turn: [[44, 22.5, 23.5]], cz: 20, cr: [3.6, 42], back: 23, near: 34, seen: 28, arch: [24.9, 8.2],
+    way: [[[-30.2, -9.8], [-30.2, 3.5], [-28.4, 7.8], [-24.9, 8.2], [-21.2, 8.2], [-18.5, 12.8]], [[30.2, -14], [30.2, 3], [28.2, 7.8], [24.9, 8.2], [21.2, 8.2], [18.5, 12.8]]] }];
+/** 現在會被攻打的那道側牆，跟著階段換。 */
+export const SIDE = { ...SIDES[0] };
 export const PLOT_LIMIT = [2,4,5,6,6];
 export const LAY = {
   gate: { tx: 6.9, tz: -3.6, r: 4.6, back: -8.6, roof: 9.4 }, wallZ: -4, wallIn: 11, wallOut: 23.5, cr: 3.7, back: -32,
@@ -49,6 +55,7 @@ for (const [s, k] of [[-1, 'L'], [1, 'R']]) {
   [-.8, .8].forEach((q, n) => add('T' + k + (n + 1), 'bow', s * LAY.wallOut + q, WATCHH, LAY.wallZ + .55, 0, { need: 'watch' + k }));
 }
 for (const [s, k] of [[-1, 'L'], [1, 'R']]) for (const [i, z] of [-12.4, -15.3, -20, -25].entries()) add('V' + k + (i + 1), i === 1 ? 'sword' : 'bow', s * 23.55, 6.2, z, s * Math.PI / 2, { st: 3, only: 3 }); // 側牆頂
+for (const [s, k] of [[-1, 'L'], [1, 'R']]) for (const [i, z] of [-11.4, -8, -15.4, 13.6, 9.6].entries()) add('U' + k + (i + 1), i % 3 === 1 ? 'sword' : 'bow', s * 37.95, 4.8, z, s * Math.PI / 2, { st: 4, only: 4 }); // 外城側牆頂
 [[-1.5, -11.6], [1.5, -11.6], [0, -12.8], [-3, -13], [3.2, -12.6], [0, -14.8]].forEach(([x, z], i) => add('Y' + (i + 1), 'sword', x, 0, z, 0, { yard: 1, need: i > 2 ? 'barracks' : null }));
 [-2, 0, 2].forEach((x, i) => add('K' + (i + 1), 'bow', x, KEEPH, -20.2, 0, { st: 3 })); // 主塔頂，全城最高
 [-3, 3, -7.2, 7.2, -15, 15, -18.7, 18.7].forEach((x, i) => add('O' + (i + 1), 'bow', x, CITY.h, CITY.z + .25, 0, { st: 4 })); [-10.4, 10.4, -21.6, 21.6].forEach((x, i) => add('O' + (i + 9), 'sword', x, CITY.h, CITY.z - .1, 0, { st: 4 })); // 外城牆
@@ -64,7 +71,7 @@ export const MED = { x: 16.7, z: -16.2, r: 2.1, h: .3, beds: [[14.6, -12.1], [16
 for (const p of posts) p.x0 = p.x;
 /** 切換階段：城門尺寸、門的位置、主角、守軍站位、機械和可走的地方一起換。 */
 export function applyStage(n) {
-  LAY.city = n > 3 ? 1 : 0; n = min(n, 3); LAY.spawnZ = LAY.city ? 76 : 66; LAY.stage = n; const i = min(n, 2), W = wallTop(); [G.back, G.roof, LAY.doorZ, LAY.gateHalf] = [[-5.2, 4.4, -4, 2.6], [-8.6, 8, -7.2, 5.4], [-8.6, 9.4, -7.2, 11]][i];
+  LAY.city = n > 3 ? 1 : 0; Object.assign(SIDE, SIDES[LAY.city]); n = min(n, 3); LAY.spawnZ = LAY.city ? 76 : 66; LAY.stage = n; const i = min(n, 2), W = wallTop(); [G.back, G.roof, LAY.doorZ, LAY.gateHalf] = [[-5.2, 4.4, -4, 2.6], [-8.6, 8, -7.2, 5.4], [-8.6, 9.4, -7.2, 11]][i];
   Object.assign(HERO, [{ x: 0, y: 4.4, z: -4.5 }, { x: 0, y: 8, z: -2.8 }, { x: 0, y: 9.4, z: -2 }][i]); for (const p of posts) { if (p.at && p.at[i]) Object.assign(p, p.at[i]); if (p.side) p.x = n > 2 ? clamp(p.x0, -19.2, 19.2) : p.x0; if (p.id[0] === 'T') { const q = p.x0 - Math.sign(p.x0) * LAY.wallOut; Object.assign(p, n > 2 ? { x: p.x0 + q * 1.3, y: CORNERH, z: -1.9 } : { x: p.x0, y: WATCHH, z: LAY.wallZ + .55 }); } }
   LAY.run = round(W / .42) * .42; LAY.barrX = n > 2 ? -17 : -15.5; // 上牆樓梯的長度、兵舍位置
   for (const k in MACH) delete MACH[k]; MACH.door = { x: 0, y: 0, z: LAY.doorZ - 2.4, r: 2.2 }; MACH.keep = { x: 0, y: 0, z: -19.7, r: 1.9 }; // 塔門前
@@ -72,7 +79,7 @@ export function applyStage(n) {
   furnish(n); if (n > 2) for (const k in SLOTS) { const [x, y, z] = SLOTS[k].at; MACH[k] = { x, y, z: z - (k === 'EY' ? 2.6 : 2), r: 1.5 }; }
 }
 /** 站位屬於哪一片：donjon 主塔頂、top 城門和塔頂、wL／wR 城牆、kL／kR 瞭望台或角塔、yard 內院。 */
-export const groupOf = p => p.id[0] === 'V' ? 's' + p.id[1] : p.id[0] === 'O' ? 'cF' : p.id[0] === 'B' ? p.z > 8.7 ? 'bF' : p.x < 0 ? 'bL' : 'bR' : p.id[0] === 'K' ? 'donjon' : p.yard ? 'yard' : p.side ? 'w' + p.side : p.id[0] === 'T' ? 'k' + p.id[1] : 'top';
+export const groupOf = p => p.id[0] === 'V' ? 's' + p.id[1] : p.id[0] === 'U' ? 'cS' + p.id[1] : p.id[0] === 'O' ? 'cF' : p.id[0] === 'B' ? p.z > 8.7 ? 'bF' : p.x < 0 ? 'bL' : 'bR' : p.id[0] === 'K' ? 'donjon' : p.yard ? 'yard' : p.side ? 'w' + p.side : p.id[0] === 'T' ? 'k' + p.id[1] : 'top';
 
 // ---- 走得到的地方 ----
 // 每塊地面是 [高度, 區域 zone, 分區 reg]。zone 給戰鬥判定用，reg 相同代表可以直線走過去；reg 是「低>高」時代表斜坡，兩端是路點名稱。

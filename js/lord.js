@@ -2,7 +2,7 @@
 import { slash } from './gore.js';
 import { rest, maxKeep } from './keep.js';
 import { woodMax } from './estate.js';
-import { CITY, BARB, LAY, MACH, floors, wallTop } from './layout.js';
+import { CITY, SIDE, spurY, BARB, LAY, MACH, floors, wallTop } from './layout.js';
 import { clamp, turn } from './util.js';
 import { HIT, pose } from './pose.js';
 import { COMBO } from './moves.js';
@@ -15,7 +15,7 @@ import { trebZ } from './camp.js';
 import { bayFor, ready, toss } from './wall.js';
 import { splitShield, shove, gash } from './react.js';
 import { lv } from './boon.js';
-import { isSide, zoneOf } from './flank.js';
+import { isSide, zoneOf, inTown } from './flank.js';
 import { heave, stuck, topMan, riders, beat, lid } from './ladder.js';
 import { rungTop, operate, crewStart, helper, travel, nearNode, route, regOf, N } from './crew.js';
 const { G, S, hooks } = X, { min, max, abs, hypot, atan2, PI, sin, cos } = Math;
@@ -59,11 +59,12 @@ export function can(h = G.hero) {
 /** 哪裡需要你。畫面上的警示標記讀這裡。lv 2 是危急。 */
 export function alarms() {
   const o = [], W = wallTop(); if (G.day) return o;
-  for (const z of ['L', 'R', 'sL', 'sR']) { const f = G.foes.filter(f => alive(f) && f.zone === z); if (f.length) o.push({ id: 'w' + z, x: f[0].x, y: W, z: isSide(z) ? f[0].z : -4.5, t: `敵人上牆 ${f.length}`, lv: 2 }); }
+  for (const z of ['L', 'R', 'sL', 'sR']) { const f = G.foes.filter(f => alive(f) && f.zone === z); if (f.length) o.push({ id: 'w' + z, x: f[0].x, y: isSide(z) ? SIDE.h : W, z: isSide(z) ? f[0].z : -4.5, t: `敵人上牆 ${f.length}`, lv: 2 }); }
+  for (const s of [-1, 1]) if (LAY.city && G.arch[s < 0 ? 0 : 1] < 1) { const n = G.foes.filter(f => alive(f) && f.fs === s && inTown(f)).length; if (n) o.push({ id: 'a' + s, x: s * CITY.spur, y: 6.5, z: 8.2, t: `敵人搶拱門 ${n}`, lv: 2 }); }
   if (LAY.city) { const f = G.foes.filter(f => alive(f) && f.zone === 'C'), p = G.cityHp / maxCity(); if (f.length) o.push({ id: 'wC', x: f[0].x, y: f[0].y, z: f[0].z, t: `敵人上外城 ${f.length}`, lv: 2 }); if (p > 0 && p < .6) o.push({ id: 'c', x: 0, y: CITY.h, z: CITY.z, t: `外城門 ${Math.round(p * 100)}%`, lv: 1 }); }
   if (LAY.barb) { const f = G.foes.filter(f => alive(f) && f.zone === 'B'), p = G.barbHp / maxBarb(); if (f.length) o.push({ id: 'wB', x: f[0].x, y: f[0].y, z: f[0].z, t: `敵人上外堡 ${f.length}`, lv: 2 }); else if (p > 0 && p < .6) o.push({ id: 'b', x: 0, y: BARB.h, z: 9.3, t: `外門 ${Math.round(p * 100)}%`, lv: 1 }); }
   G.ladders.forEach(l => { if (!l.gone) o.push({ id: 'l' + lid(l), ...rungTop(l), t: l.up >= 1 ? riders(l).length ? `雲梯上有 ${riders(l).length} 人` : '推倒雲梯' : '雲梯架起中', lv: l.up >= 1 ? 2 : 1 }); });
-  for (const t of G.teams) if (t.fs) { if (t.st === 'march' && t.crew.length && t.z < 16) o.push({ id: 'l' + lid({ fs: t.fs, z: t.wz }), ...rungTop(t), t: '雲梯繞到側面', lv: 1 }); } else if (t.kind === 'ladder' && t.st === 'march' && LAY.city && t.z > CITY.z) { if (t.cx && t.crew.length && t.z < 40) o.push({ id: 'l' + t.cx, ...rungTop({ x: t.cx, city: 1 }), t: '雲梯逼近', lv: 1 }); } else if (t.kind === 'ladder' && t.crew.length && t.z < 16) o.push({ id: 'l' + t.wx, x: t.wx, y: W, z: -4.5, t: '雲梯逼近', lv: 1 });
+  for (const t of G.teams) if (t.fs) { if (t.st === 'march' && t.crew.length && t.z < SIDE.seen) o.push({ id: 'l' + lid({ fs: t.fs, z: t.wz }), ...rungTop(t), t: '雲梯繞到側面', lv: 1 }); } else if (t.kind === 'ladder' && t.st === 'march' && LAY.city && t.z > CITY.z) { if (t.cx && t.crew.length && t.z < 40) o.push({ id: 'l' + t.cx, ...rungTop({ x: t.cx, city: 1 }), t: '雲梯逼近', lv: 1 }); } else if (t.kind === 'ladder' && t.crew.length && t.z < 16) o.push({ id: 'l' + t.wx, x: t.wx, y: W, z: -4.5, t: '雲梯逼近', lv: 1 });
   for (const t of G.teams) if (t.kind === 'treb' && t.st === 'fire' && t.crew.length) o.push({ id: 't' + t.wx, x: t.x, y: 0, z: t.z, t: `敵方投石車 ${t.crew.length} 人`, lv: 1 });
   const y = G.foes.filter(f => alive(f) && f.zone === 'yard'); if (y.length) o.push({ id: 'y', x: y[0].x, y: 0, z: y[0].z, t: `敵人進城 ${y.length}`, lv: 2 });
   const hall = G.foes.filter(inGate), ram = G.teams.some(t => t.kind === 'ram' && t.z < 1), p = G.doorHp / X.maxDoor();
@@ -100,7 +101,7 @@ function aimAt(h, want) { // 自動挑最近、而且城牆沒有擋住的敵人
 export function order(o) { G.order = G.day || G.over ? null : o; G.hero.way = G.hero.goal = null; }
 /** 點危急標記：直接去處理那件事。 */
 export function answer(id) {
-  const k = id[0]; if (k === 't') { const t = G.teams.find(t => t.kind === 'treb' && 't' + t.wx === id), f = t && t.crew.find(alive); return order(f ? { k: 'foe', f, t } : null); } if (k === 'c') return order({ k: 'go', p: { x: 0, y: CITY.h, z: CITY.z } }); if (k === 'b') return order({ k: 'go', p: { x: 0, y: BARB.h, z: 9.3 } }); if (k === 's') return order({ k: 'mach', id: 'stone' }); if (k === 'd') return order({ k: 'mach', id: 'door' }); if (k === 'k') { const f = G.foes.find(f => alive(f) && f.siege); return order(f ? { k: 'foe', f } : { k: 'mach', id: 'keep' }); }
+  const k = id[0]; if (k === 't') { const t = G.teams.find(t => t.kind === 'treb' && 't' + t.wx === id), f = t && t.crew.find(alive); return order(f ? { k: 'foe', f, t } : null); } if (k === 'c') return order({ k: 'go', p: { x: 0, y: CITY.h, z: CITY.z } }); if (k === 'a') return order({ k: 'go', p: { x: +id.slice(1) * CITY.spur, y: spurY(7), z: 7 } }); if (k === 'b') return order({ k: 'go', p: { x: 0, y: BARB.h, z: 9.3 } }); if (k === 's') return order({ k: 'mach', id: 'stone' }); if (k === 'd') return order({ k: 'mach', id: 'door' }); if (k === 'k') { const f = G.foes.find(f => alive(f) && f.siege); return order(f ? { k: 'foe', f } : { k: 'mach', id: 'keep' }); }
   if (k === 'l' && 'LR'.includes(id[1])) { const l = G.ladders.find(l => !l.gone && 'l' + lid(l) === id); return order(l ? { k: 'ladder', l } : { k: 'go', p: rungTop({ fs: id[1] === 'L' ? -1 : 1, z: +id.slice(2) }) }); }
   if (k === 'l') { const x = +id.slice(1), l = G.ladders.find(l => !l.gone && l.x === x); return order(l ? { k: 'ladder', l } : { k: 'go', p: rungTop({ x, city: LAY.city && !!CITY.lad.includes(abs(x)) }) }); }
   const z = k === 'y' ? 'yard' : id.slice(1), f = G.foes.filter(f => alive(f) && f.zone === z).sort((a, b) => dist(G.hero, a) - dist(G.hero, b))[0]; if (f) order({ k: 'foe', f });
@@ -116,7 +117,7 @@ function follow(h, o) {
   let f = o.f; if (!alive(f) && o.t) f = o.f = o.t.crew.find(alive) || f; if (!alive(f) && !canShoot(h)) f = o.f = G.foes.filter(q => alive(q) && (q.zone === 'yard' || q.zone === 'stairs')).sort((a, b) => dist(h, a) - dist(h, b))[0] || f;
   if (alive(f)) { if (f.zone === 'climb') { const l = f.lad && !f.lad.gone ? f.lad : null; if (l) { o.k = 'ladder'; o.l = l; return {}; } }
     else if (f.zone !== 'field') return dist(h, f) < 2.2 ? { press: 1 } : { to: { x: f.x, y: f.zone === 'yard' || f.zone === 'stairs' ? 0 : f.y, z: f.zone === 'stairs' ? min(f.z, -5.8 - LAY.run) : min(f.z, f.zone === 'yard' || f.zone === 'B' || f.zone === 'C' || isSide(f.zone) ? f.z : -4.4) }, r: .6 }; }
-  return canShoot(h) && can(h).k !== 'lift' ? { press: 1 } : { to: alive(f) && f.fs ? rungTop({ fs: f.fs, z: max(-26, min(-9, f.z)) }) : perchFor(h), r: .5 }; // 目標倒下後，繼續射附近的人
+  return canShoot(h) && can(h).k !== 'lift' ? { press: 1 } : { to: alive(f) && f.fs ? rungTop({ fs: f.fs, z: max(LAY.city ? -18 : -26, min(LAY.city ? 15 : -9, f.z)) }) : perchFor(h), r: .5 }; // 目標倒下後，繼續射附近的人
 }
 
 export function step(h, dt) {

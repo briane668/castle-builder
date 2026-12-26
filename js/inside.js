@@ -1,7 +1,7 @@
 // 城堡裡面走得進去的地方：房間、牆裡的走廊、爬梯、箭孔和門。純規則，不碰畫面，模型照這裡的位置挖洞和鋪地板。
 // 分區 n 或 h 開頭是室內：n0／n1 城門樓上下層、n2／n3 正面角塔、n4／n5 後方角塔、nf／ns／nb 正面／側面／後面城牆裡的走廊、nV／nW 外堡的牆和小塔、nT／nG 王城外牆的塔和走廊、h0～h3 主塔各層。
 // 室外的新分區：sL／sR 側牆頂、zz 後牆頂、qL／qR 後方塔頂、cSL／cSR／cBB 王城側牆和後牆頂、hT 主塔頂走道。
-import { LAY, KEEPF, KEEPH, TOWERH, CORNERH, WATCHH, BARB, CITY, SIDE, wallTop } from './layout.js';
+import { LAY, KEEPF, KEEPH, TOWERH, CORNERH, WATCHH, BARB, CITY, INSIDE as SIDE, wallTop } from './layout.js';
 const { abs, hypot, sin, cos, atan2, sqrt, sign, floor, PI } = Math;
 
 /** 城門樓和角塔樓上的地板高度；圓塔底層的地板高度；後方角塔的塔頂；王城外牆走廊的地板。 */
@@ -121,8 +121,8 @@ function outwall({ node, link, lane, disc, lift, cut, round, flatLoop }) {
   const T = {}, X = CITY.x, h = CITY.h, B = CITY.back, WX = X - .15, WZ = B + .15; for (const [id, x, z, r, roof] of ctowers()) {
     const R = r - SHELL - .15, s = sign(x), back = id[0] === 'y' || id[0] === 'z', front = 'guv'.includes(id[0]), g = 'nT' + id, ix = back || front ? 0 : -s, iz = front ? -1 : back ? 1 : 0, face = front ? 0 : back ? PI : s * PI / 2, nm = { g: '外城門塔', u: '階梯牆塔', v: '外城角塔', w: '外城前側塔', m: '側門塔', x: '外城後側塔', y: '外城後角塔', z: '外城後塔' }[id[0]], side = s < 0 ? '西' : '東'; T[id] = { x, z, r, R, g };
     disc(g, CLOW, x, z, R, { slab: ['flag', r - SHELL + .05] }); node('_o' + id, x, CLOW, z, g); const V = id[0] === 'v', Y = id[0] === 'y', lx = x + (V || Y ? s * R * .4 : ix * R * .45), lz = z + (V ? R * .4 : Y ? -R * .4 : iz * R * .45), reg = front ? 'cF' : id[0] === 'z' || id[0] === 'y' ? 'cBB' : 'cS' + (s < 0 ? 'L' : 'R'); link('_o' + id, lift('_l' + id, g, [lx, CLOW, lz], reg, [lx, h, lz], '上牆頂', '下塔裡', V || id[0] === 'z' ? { yaw: 0 } : {}) + 'a');
-    round(g, `${side}${nm}箭孔`, x, z, r, face, CLOW, r - R * .5, SHELL, front ? {} : { idle: 1 }); if (id[0] === 'v' || id[0] === 'y') round(g, `${side}${nm}側面箭孔`, x, z, r, s * PI / 2, CLOW, r - R * .5, SHELL, { idle: 1 });
-    if (roof) { disc(reg, h, x, z, R, { zone: front ? 'C' : 'top', slab: ['wood', r - SHELL + .05] }); const pass = (dx, dz) => { const px = dx ? x : WX * s, pz = dz ? z : front ? CITY.z : WZ, q = sqrt(Math.max(.04, (r - SHELL) ** 2 - (abs(dx ? pz - z : px - x) + .62) ** 2)) - .1; /* 圓牆在洞口兩側比較靠近塔心，要從那裡開始挖 */ cut([dx ? x + dx * q : px, h, dz ? z + dz * q : pz], [dx ? x + dx * (r + .2) : px, h, dz ? z + dz * (r + .2) : pz], .6, 2.15, 'stone', { f: 0 }); };
+    round(g, `${side}${nm}箭孔`, x, z, r, face, CLOW, r - R * .5, SHELL, front || 'wmx'.includes(id[0]) ? {} : { idle: 1 }); if (id[0] === 'v' || id[0] === 'y') round(g, `${side}${nm}側面箭孔`, x, z, r, s * PI / 2, CLOW, r - R * .5, SHELL, id[0] === 'v' ? {} : { idle: 1 });
+    if (roof) { disc(reg, h, x, z, R, { zone: front ? 'C' : back ? 'top' : 's' + (s < 0 ? 'L' : 'R'), slab: ['wood', r - SHELL + .05] }); const pass = (dx, dz) => { const px = dx ? x : WX * s, pz = dz ? z : front ? CITY.z : WZ, q = sqrt(Math.max(.04, (r - SHELL) ** 2 - (abs(dx ? pz - z : px - x) + .62) ** 2)) - .1; /* 圓牆在洞口兩側比較靠近塔心，要從那裡開始挖 */ cut([dx ? x + dx * q : px, h, dz ? z + dz * q : pz], [dx ? x + dx * (r + .2) : px, h, dz ? z + dz * (r + .2) : pz], .6, 2.15, 'stone', { f: 0 }); };
       if (id[0] === 'v') { pass(-s, 0); pass(0, -1); } else if (id[0] === 'y') { pass(-s, 0); pass(0, 1); } else if (id[0] === 'z') { pass(-1, 0); pass(1, 0); } else { pass(0, -1); pass(0, 1); } }
   }
   const hall = (id, g, p, q, x, n, face, ts, front) => { const A = T[p], C = T[q], c = x ? front ? CITY.z : B : sign(A.x) * X, k = t => sqrt(t * t - ((x ? A.z : A.x) - c) ** 2), kc = t => sqrt(t * t - ((x ? C.z : C.x) - c) ** 2), a0 = x ? A.x : A.z, c0 = x ? C.x : C.z, d = sign(c0 - a0), P = v => x ? [v, c] : [c, v], H = v => x ? [v, CLOW, c] : [c, CLOW, v];
@@ -130,8 +130,8 @@ function outwall({ node, link, lane, disc, lift, cut, round, flatLoop }) {
     ts.forEach((t, i) => flatLoop(g, `${n} ${i + 1}`, x ? t : c + sin(face) * .1, CLOW, x ? c + cos(face) * .1 : t, face, .85, .47, front ? {} : { idle: 1 })); };
   for (const [k, s] of [['L', -1], ['R', 1]]) {
     const n = s < 0 ? '西' : '東', F = s * PI / 2; hall('_ha' + k, 'nGa' + k, 'g' + k, 'u' + k, 1, n + '外牆走廊箭孔', 0, [11.1, 15, 18.7].map(a => s * a), 1); hall('_hb' + k, 'nGb' + k, 'u' + k, 'v' + k, 1, n + '外牆遠處箭孔', 0, [28, 32].map(a => s * a), 1);
-    hall('_hc' + k, 'nGc' + k, 'v' + k, 'w' + k, 0, n + '外側牆前段箭孔', F, s < 0 ? [12, 4] : [11], 0); hall('_hd' + k, 'nGd' + k, s < 0 ? 'wL' : 'mR', 'x' + k, 0, n + '外側牆中段箭孔', F, [-10, -15], 0); hall('_he' + k, 'nGe' + k, 'x' + k, 'y' + k, 0, n + '外側牆後段箭孔', F, [-27, -32], 0); hall('_hf' + k, 'nGf' + k, 'y' + k, 'z' + k, 1, n + '外後牆箭孔', PI, [-29, -20].map(a => -s * a), 0);
-    lane('_S' + k, 'cS' + k, h, [s * WX, CITY.z - 1.9], [s * WX, B + 1.6], .5, { zone: 'top' }); node('_Y' + k, s * (X - .6), h, CITY.z - .2, 'cF'); link('pp' + k, '_Y' + k, `_S${k}0`); link(`_l${'v' + k}b`, '_Y' + k); link(`_l${'g' + k}b`, 'ss' + k); link(`_l${'g' + k}b`, 'cc'); link(`_l${'u' + k}b`, 'pp' + k); for (const t of s < 0 ? ['w', 'x'] : ['w', 'm', 'x']) link(`_S${k}0`, `_l${t + k}b`, `_S${k}1`); link(`_S${k}1`, `_l${'y' + k}b`, '_Z' + (s < 0 ? 0 : 1)); link('_Z0', `_l${'z' + k}b`, '_Z1');
+    hall('_hc' + k, 'nGc' + k, 'v' + k, 'w' + k, 0, n + '外側牆前段箭孔', F, s < 0 ? [12, 4] : [11], 1); hall('_hd' + k, 'nGd' + k, s < 0 ? 'wL' : 'mR', 'x' + k, 0, n + '外側牆中段箭孔', F, [-10, -15], 1); hall('_he' + k, 'nGe' + k, 'x' + k, 'y' + k, 0, n + '外側牆後段箭孔', F, [-27, -32], 0); hall('_hf' + k, 'nGf' + k, 'y' + k, 'z' + k, 1, n + '外後牆箭孔', PI, [-29, -20].map(a => -s * a), 0);
+    lane('_S' + k, 'cS' + k, h, [s * WX, CITY.z - 1.9], [s * WX, B + 1.6], .5, { zone: 's' + k }); node('_Y' + k, s * (X - .6), h, CITY.z - .2, 'cF'); link('pp' + k, '_Y' + k, `_S${k}0`); link(`_l${'v' + k}b`, '_Y' + k); link(`_l${'g' + k}b`, 'ss' + k); link(`_l${'g' + k}b`, 'cc'); link(`_l${'u' + k}b`, 'pp' + k); for (const t of s < 0 ? ['w', 'x'] : ['w', 'm', 'x']) link(`_S${k}0`, `_l${t + k}b`, `_S${k}1`); link(`_S${k}1`, `_l${'y' + k}b`, '_Z' + (s < 0 ? 0 : 1)); link('_Z0', `_l${'z' + k}b`, '_Z1');
   }
   hall('_hg', 'nGg', 'zL', 'zR', 1, '外後牆中段箭孔', PI, [-4, 4], 0); lane('_Z', 'cBB', h, [-X + 1.6, WZ], [X - 1.6, WZ], .5, { zone: 'top' });
 }
