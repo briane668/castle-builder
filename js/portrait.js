@@ -11,7 +11,7 @@ const foe = (k, orc, o = {}) => Object.assign(bornFoe(k, 0, 0, { orc, seed: k ==
 const DAY = ['木寨', '石門', '雙塔起'];
 /** 守軍那一頁：城主、三個基本兵種在不同城堡階段的裝備、每一種晉階。 */
 export const OURS = [
-  { id: 'hero', n: '城主', d: '就是你。拿到的升級卡越多，穿得越好；武器用得越熟，樣子越好看。', make: () => ({ ...base, ...G.hero, ...base, yaw: 0, act: 'bow', raise: 0, draw: 0, gear: G.hero.gear }) },
+  { id: 'hero', n: '城主', d: '就是你，這座城的領主。升級「主角裝備」會換上整套新甲；武器用得越熟，樣子越好看。', make: () => ({ ...base, ...G.hero, ...base, yaw: 0, act: 'bow', raise: 0, draw: 0, gear: G.hero.gear }) },
   ...['archer', 'xbow', 'sword'].flatMap(k => [
     ...DAY.map((s, t) => ({ id: k + t, n: CLASS[k].n, s, d: ['剛入伍，穿自己的舊衣服。', '城主發了成套的裝備。', '裝備換成最好的一套。'][t], make: () => man(k, t) })),
     ...Object.keys(CLASS).filter(q => CLASS[q].lv && CLASS[q].kind === k).map(q => ({ id: q, n: CLASS[q].n, s: `由${CLASS[CLASS[q].from].n}晉階`, d: CLASS[q].d, make: () => man(q, CLASS[q].lv + 1) }))]),

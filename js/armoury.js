@@ -18,6 +18,17 @@ const make = {
 const fit = ({ tint, box }, r) => [tint(box(.05, .13 + r * .02, .3, 0, 0, 0), GRIP[r]), ...[-1, 1].flatMap(s => [tint(box(.045, .05 + r * .012, .34, 0, s * .475, -.93), TRIM[r]), ...(r > 1 ? [tint(box(.05, .025, .3, 0, s * .1, -.02), TRIM[r])] : [])])];
 /** 給 people.js 併進人物零件。 */
 export const heroParts = P => { const o = {}; for (const k in make) for (let r = 0; r < 4; r++) o[`h_${k}${r}`] = P.merge(make[k](P, r)); for (let r = 1; r < 4; r++) o['h_bow' + r] = P.merge(fit(P, r)); return o; };
+/** 城主的行頭：金冠、胸前的城堡家徽和腰帶、白貂毛領、鑲金邊的長披風。人物座標和 people.js 相同。 */
+export const lordParts = P => {
+  const { tint, box, at, merge } = P, GOLD = 0xe6b23e, NAVY = 0x1d3f8f, ring = (r, y, h, sq = 1) => at(new T.CylinderGeometry(r, r, h, 20, 1, true), 0, y, 0).scale(1, 1, sq), around = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * Math.PI * 2, i));
+  const crown = (r, y, tall) => merge([tint(ring(r, y, .034, 1.04), GOLD), tint(ring(r + .003, y - .015, .008, 1.04), 0xb8862a), ...around(8, (a, i) => { const h = i % 2 ? tall * .6 : tall; return tint(at(new T.ConeGeometry(.021, h, 4).rotateY(Math.PI / 4), Math.sin(a) * r, y + .015 + h / 2, Math.cos(a) * r * 1.04), GOLD); }), ...around(8, (a, i) => tint(at(new T.OctahedronGeometry(.0105), Math.sin(a) * (r + .006), y, Math.cos(a) * (r + .006) * 1.04), i % 2 ? 0x9c1f1c : 0x2a5fc0))]);
+  const q = new T.Shape(); q.moveTo(-.068, .07); q.lineTo(.068, .07); q.lineTo(.066, -.01); q.quadraticCurveTo(.05, -.075, 0, -.1); q.quadraticCurveTo(-.05, -.075, -.066, -.01); const shield = k => new T.ExtrudeGeometry(q, { depth: .008, bevelEnabled: false, curveSegments: 5 }).scale(k, k, 1);
+  const crest = z => merge([tint(shield(1.14).translate(0, .66, z), GOLD), tint(shield(1).translate(0, .66, z + .004), NAVY), tint(box(.062, .05, .006, 0, .655, z + .014), GOLD), ...[-1, 0, 1].map(s => tint(box(.016, .02, .006, s * .023, .69, z + .014), GOLD)), tint(box(.018, .028, .004, 0, .644, z + .019), NAVY)]);
+  const belt = merge([tint(ring(.182, .1, .045, .84), 0x4a2616), tint(box(.06, .06, .02, 0, .1, .155), GOLD), ...around(14, a => tint(at(new T.OctahedronGeometry(.011), Math.sin(a) * .184, .1, Math.cos(a) * .184 * .84), GOLD))]);
+  const fur = new T.TorusGeometry(.17, .058, 7, 22).rotateX(Math.PI / 2).scale(1.12, 1, .92).translate(0, .9, -.01), mantle = merge([tint(fur, 0xf2ede2), ...around(13, (a, i) => tint(at(new T.ConeGeometry(.009, .034, 4), Math.sin(a) * .245, .885 + (i % 2) * .03, Math.cos(a) * .205 - .01, Math.PI), 0x1a1614))]);
+  const drape = (r0, r1, y0, y1) => new T.CylinderGeometry(r1, r0, y1 - y0, 18, 2, true, Math.PI * .55, Math.PI * .9).translate(0, (y0 + y1) / 2, 0), cape = merge([tint(drape(.33, .15, -.12, 1), 0x3560c4), tint(drape(.337, .328, -.125, -.06), GOLD)]);
+  return { h_circlet: crown(.146, .05, .05), h_crown: crown(.14, .085, .075), h_crest0: crest(.166), h_crest1: crest(.186), h_belt: belt, lmantle: mantle, lcape: cape };
+};
 export const partOf = k => `h_${k}${rank(k)}`;
 
 /** 武器架：靠著城牆內側。買了武器就掛上去，拿在手上的那把位子是空的。 */
