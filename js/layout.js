@@ -75,6 +75,7 @@ export function applyStage(n) {
   Object.assign(HERO, [{ x: 0, y: 4.4, z: -4.5 }, { x: 0, y: 8, z: -2.8 }, { x: 0, y: 9.4, z: -2 }][i]); for (const p of posts) { if (p.at && p.at[i]) Object.assign(p, p.at[i]); if (p.side) p.x = n > 2 ? clamp(p.x0, -19.2, 19.2) : p.x0; if (p.id[0] === 'T') { const q = p.x0 - Math.sign(p.x0) * LAY.wallOut; Object.assign(p, n > 2 ? { x: p.x0 + q * 1.3, y: CORNERH, z: -1.9 } : { x: p.x0, y: WATCHH, z: LAY.wallZ + .55 }); } }
   LAY.run = round(W / .42) * .42; LAY.barrX = n > 2 ? -17 : -15.5; // 上牆樓梯的長度、兵舍位置
   for (const k in MACH) delete MACH[k]; MACH.door = { x: 0, y: 0, z: LAY.doorZ - 2.4, r: 2.2 }; MACH.keep = { x: 0, y: 0, z: -19.7, r: 1.9 }; // 塔門前
+  MACH.rack = { x: 9.6, y: 0, z: [-7.15, -8.05, -10.05][i], r: 1.25, back: [.95, .95, 1][i] }; // 武器架：人站的地方，架子在他身後 back 公尺、靠著牆
   if (n) Object.assign(MACH, { winch: { x: .9, y: LEVEL, z: -2, r: .95 }, inner: { x: .9, y: LEVEL, z: -5.1, r: .8 }, stone: { x: 0, y: LEVEL, z: -3.7, r: 1.1 } }); // 都在城門樓樓上
   furnish(n); if (n > 2) for (const k in SLOTS) { const [x, y, z] = SLOTS[k].at; MACH[k] = { x, y, z: z - (k === 'EY' ? 2.6 : 2), r: 1.5 }; }
 }

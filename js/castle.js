@@ -249,7 +249,7 @@ export function buildCastle(mats, up, cut) {
   if (up.barracks) { const bx = LAY.barrX; house(B, bx, -11.3, 4.6, 6, 3.3, 1.55); B.box('dark', bx + 3.9, 0, -13.5, .12, 1.3, 2.4); for (let i = 0; i < 5; i++) B.box('dark', bx + 4.1, 0, -14.4 + i * .45, .05, 2.4, .05, 0, 0, .12); }
   ring(B, 'rubble', 'rubble', 7.5, -14, .8, 1.15, 0, () => .95, 0, Math.PI * 2, 20); disc(B, 'black', 7.5, -14, .85, .5, .1); for (const s of [-1, 1]) B.box('dark', 7.5 + s, .9, -14, .16, 1.6, .16); B.beam('log', V(6.3, 2.4, -14), V(8.7, 2.4, -14), .12);
   for (const [x, z, r] of [[10.5, -17, 1], [11.6, -16.3, .75]]) B.cyl('straw', x, 0, z, r, r * .55, r * 1.3, 10);
-  for (const [x, z] of [[-8.6, -11.2], [-7.8, -11], [8.6, -9.4]]) barrel(B, x, 0, z); B.box('wood', 9.6, 0, -9.6, 1.1, .9, .9, .3); B.box('wood', 9.8, .9, -9.6, .8, .7, .8, -.3);
+  for (const [x, z] of [[-8.6, -11.2], [-7.8, -11], [8.7, -14.9]]) barrel(B, x, 0, z);
   if (!cut) hollow({ O, Q, Co, Kp: kc ? new Batch() : Kp, Fr, Up, In }, up);
   const g = B.build(mats), shell = Q.build(mats).children.slice(); const front = Fr.build(mats).children.slice(); const extra = (q, k) => { const L = q.build(mats).children.slice(); if (L.length) g.add(...L); g[k] = L; }; extra(Up, 'high'); extra(In, 'in'); for (const m of g.in) m.userData.whole = 1; extra(Co, 'corner'); extra(Kp, 'keep'); if (shell.length) g.add(...shell); if (front.length) g.add(...front); g.shell = shell; g.front = front; for (const s of [-1, 1]) if (up.live) g.add(g[s] = buildCrest(mats, s, up.scars, up.hoard)); else g.add(...buildCrest(mats, s, [], up.hoard).children); return g;
 }

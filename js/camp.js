@@ -46,6 +46,7 @@ export const waiting = o => G.day || !!o.s && G.spawn.includes(o.s);
 export const TREBX = 14, trebZ = () => LAY.city ? 51 : 43, FLY = 3.1;
 export function trebStep(t, n, dt, mvTo) {
   if (t.st === 'march') { if (n && mvTo(t.wx, trebZ())) { t.st = 'fire'; t.load = .3; hooks.alert('敵方投石車架好了！射倒操作的人'); hooks.sfx('wood', t); } return; }
+  const idle = !G.spawn.length && !S.men.some(m => !m.dead && !(m.down > 0)); t.lone = idle ? (t.lone || 0) + dt : 0; if (n && t.lone > 12) { hooks.alert('敵軍丟下投石車，衝過來了！'); return true; } // 守軍都倒了，牆上沒有目標，就跟著衝進城
   for (const f of G.foes) if (!f.dead && !f.team && f.zone === 'field' && abs(f.x - t.x) < 2.4 && abs(f.z - t.z) < 3) f.x += (f.x < t.x ? -1 : 1) * 3 * dt; // 後面的人從兩旁繞過去
   t.swing = max(0, (t.swing || 0) - dt * 1.1); t.load = min(1, t.load + dt * n / 4 / 16); if (t.load < 1 || !n) return;
   t.load = 0; t.swing = 1; const s = t.wx < 0 ? -1 : 1, W = wallTop() + .1, men = x => S.men.concat(G.hero).filter(m => abs(m.x - x) < 2 && abs(m.y - W) < 1).length, X = GAPS.map(a => a * s).sort((a, b) => men(b) - men(a) + random() - .5)[random() < .6 ? 0 : 1];

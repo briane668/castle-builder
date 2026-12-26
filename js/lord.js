@@ -5,7 +5,7 @@ import { woodMax } from './estate.js';
 import { CITY, SIDE, spurY, BARB, LAY, MACH, floors, wallTop } from './layout.js';
 import { clamp, turn } from './util.js';
 import { HIT, pose } from './pose.js';
-import { COMBO } from './moves.js';
+import * as AR from './arms.js';
 import * as X from './game.js';
 import { loopBy, liftBy, board, ride } from './inside.js';
 import { USES, useBy, useLeft, use } from './keep.js';
@@ -49,13 +49,14 @@ export function can(h = G.hero) {
   if (h.lift) return { k: 'none', t: '爬梯中' };
   if (h.zone === 'in') return within(h); { const l = liftBy(h, .45); if (l && !near(h, 2.5)) return { k: 'lift', t: l[1] ? l[0].up : l[0].down, l }; }
   const onWall = G.foes.some(f => alive(f) && f.zone === h.zone && dist(h, f) < 2.3), l = G.ladders.find(l => !l.gone && !l.rubble && l.up >= 1 && l.side === h.zone && abs(l.fs ? l.z - h.z : l.x - h.x) < 1.5);
-  if (l && !onWall) { if (!stuck(l, h, might())) return { k: 'push', t: '推倒雲梯', l }; const f = topMan(l); return f ? { k: 'sword', t: '砍梯上的人', f } : { k: 'push', t: '太重，推不動', l }; } if (near(h, 2.5)) return { k: 'sword', t: '揮劍' };
+  if (l && !onWall) { if (!stuck(l, h, might())) return { k: 'push', t: '推倒雲梯', l }; const f = topMan(l); return f ? { k: 'sword', t: '砍梯上的人', f } : { k: 'push', t: '太重，推不動', l }; } if (near(h, 2.5)) return { k: 'sword', t: AR.ARMS[AR.held()].verb };
+  if (AR.atRack(h) && AR.nextArm()) return { k: 'rack', t: '換成' + AR.ARMS[AR.nextArm()].n };
   { const t = !onWall && G.teams.find(t => digging(t) && at(h, { ...above(t), r: 1.5 })); if (t) return h.rock > G.t ? { k: 'none', t: '搬石頭中', sap: t } : { k: 'sap', t: '砸木棚', sap: t }; }
   const b = bayFor(h); if (b !== null && ready(b)) return { k: 'drop', t: '砸牆腳', b };
   for (const e of G.eng) if (at(h, MACH[e.id])) { const n = X.ENG[e.kind].n; return { k: 'eng', t: e.load < 1 ? n + '・上弦中' : '發射' + n, e }; }
   if (at(h, MACH.door) && G.doorHp > 0 && G.doorHp < X.maxDoor() && G.wood > 0) return { k: 'door', t: `修城門・木料 ${Math.ceil(G.wood / woodMax() * 100)}%` };
   if (at(h, MACH.keep) && G.keepHp < maxKeep() && G.wood > 0) return { k: 'keep', t: `修塔門・木料 ${Math.ceil(G.wood / woodMax() * 100)}%` };
-  return h.zone === 'yard' || h.zone === 'stairs' ? { k: 'sword', t: '揮劍' } : { k: 'shoot', t: '射箭' };
+  return h.zone === 'yard' || h.zone === 'stairs' ? { k: 'sword', t: AR.ARMS[AR.held()].verb } : { k: 'shoot', t: AR.nextHeavy(h) ? '射重箭' : '射箭' };
 }
 
 /** 哪裡需要你。畫面上的警示標記讀這裡。lv 2 是危急。 */
@@ -78,21 +79,26 @@ export function alarms() {
   return o;
 }
 
-const nextCut = h => G.t - (h.lastHit ?? -9) < 1.2 ? (h.combo || 0) % 3 + 1 : 1;
-function strikeFoes(h) { // 一劍掃過面前的人，一劍比一劍重；連續第三劍會把人打飛
-  h.combo = h.cut || nextCut(h); h.lastHit = G.t; const big = h.combo === 3, w = h.combo - 1; const wh = big ? lv('whirl') : 0; let n = 0, dead = 0, off = null, offs = 0, hard = 0, wood = 0, cut = 0;
+const nextCut = h => G.t - (h.lastHit ?? -9) < 1.2 ? (h.combo || 0) % AR.chain(AR.held()).length + 1 : 1;
+function strikeFoes(h) { // 一劍掃過面前的人，一劍比一劍重；連續第三劍會把人打飛。每種武器的差別都寫在 arms.js
+  const K = AR.held(), W = AR.ARMS[K], rk = AR.rank(K), fury = h.fury > 0 ? 1.5 : 1; h.via = K; h.fury = max(0, (h.fury || 0) - 1);
+  h.combo = h.cut || nextCut(h); h.lastHit = G.t; const big = h.combo > 2, w = min(2, h.combo - 1), i = h.combo - 1, stab = h.combo > 3; const spin = K === 'great' && big && rk > 1 ? rk - 1 : 0, wh = big && !stab ? lv('whirl') + spin : 0, R = stab ? 3.4 + (rk > 2 ? .8 : 0) : W.reach + wh * .5, many = (stab ? 6 : W.many) + wh * 2; let n = 0, dead = 0, off = null, offs = 0, hard = 0, wood = 0, cut = 0;
   for (const f of G.foes) {
-    if (!alive(f) || f.team || dist(h, f) > 2.5 + wh * .5 || abs(f.y - h.y) > 1.8 || n > 3 + wh * 2) continue; const dx = f.x - h.x, dz = f.z - h.z, d = hypot(dx, dz) || 1; if (!wh && d > .7 && (dx * sin(h.yaw) + dz * cos(h.yaw)) / d < .1) continue; n++;
-    const block = f.shield && !big; gash(f, f.x - (block ? dx / d * .4 : 0), f.y + 1.6, f.z - (block ? dz / d * .4 : 0), dx / d * (1 + w * .6), dz / d * (1 + w * .6), block); if (big && f.armor) hooks.fx('blood', f.x, f.y + 1.6, f.z, dx / d, dz / d); if (f.armor) hard = 1; else if (f.shield) wood = 1; const wall = f.zone === 'L' || f.zone === 'R' || isSide(f.zone) || f.zone === 'climb', out = isSide(f.zone) ? (f.zone === 'sL' ? -1 : 1) : f.zone === 'climb' && f.lad ? f.lad.fs || 0 : 0;
-    X.hurtFoe(f, (big ? 52 : 30) * (1 + S.up.bow * .2) * (f.armor ? .65 : f.shield && !big ? .6 : 1), h); if (f.dead) { dead++; const c = slash(f, big ? 2 : 1, dx / d, dz / d); if (c === 'half' || c === 'head') { if (!cut++) hooks.say({ x: f.x, y: f.y + .5, z: f.z }, c === 'half' ? '腰斬！' : '斬首！', 'hot'); } } else beat(f, .2);
+    if (!alive(f) || f.team || dist(h, f) > R || abs(f.y - h.y) > 1.8 || n >= many) continue; const dx = f.x - h.x, dz = f.z - h.z, d = hypot(dx, dz) || 1; if (!wh && d > .7 && (dx * sin(h.yaw) + dz * cos(h.yaw)) / d < .1) continue; if (stab && abs(dx * cos(h.yaw) - dz * sin(h.yaw)) > 1.1) continue; n++;
+    const split = big || K === 'axe', block = f.shield && !split; gash(f, f.x - (block ? dx / d * .4 : 0), f.y + 1.6, f.z - (block ? dz / d * .4 : 0), dx / d * (1 + w * .6), dz / d * (1 + w * .6), block); if (big && f.armor) hooks.fx('blood', f.x, f.y + 1.6, f.z, dx / d, dz / d); if (f.armor) hard = 1; else if (f.shield) wood = 1; const wall = f.zone === 'L' || f.zone === 'R' || isSide(f.zone) || f.zone === 'climb', out = isSide(f.zone) ? (f.zone === 'sL' ? -1 : 1) : f.zone === 'climb' && f.lad ? f.lad.fs || 0 : 0;
+    X.hurtFoe(f, W.dmg[i] * AR.power(K) * fury * (1 + S.up.bow * .2) * (f.armor ? W.armor : f.shield && !split ? W.wood : 1), h); if (f.dead) { dead++; const c = slash(f, big ? 2 : 1, dx / d, dz / d, K); if (c === 'half' || c === 'head' || c === 'pop') { if (!cut++) hooks.say({ x: f.x, y: f.y + .5, z: f.z }, { half: '腰斬！', head: '斬首！', pop: '砸爆！' }[c], 'hot'); } } else beat(f, .2);
     if (wall && (f.dead || (big && !f.boss && (!f.armor || f.hp < 70)))) { if (!f.dead) X.killFoe(f, h); f.falling = 1; f.vy = 3.4; if (out) f.vx = out * 5.6; else f.vz = 5.6; f.fallDir = -1; f.y += .3; off ||= f; offs++; h.kicks = (h.kicks || 0) + 1; }
-    else if (big && f.shield && !f.dead) { splitShield(f, dx / d * 3, dz / d * 3); f.stag = .7; hooks.say(f, '盾牌劈開！', 'hot'); }
-    else if (f.dead) { if (f.zone !== 'climb') { const v = [2.4, 3.4, 6][w]; f.falling = 1; f.vx = dx / d * v; f.vz = dz / d * v; f.vy = [1, 1.6, 3.4][w]; } }
-    if (!f.dead && f.zone !== 'climb') { f.stag = max(f.stag, [.35, .45, .7][w]); f.stagDir = dx * sin(f.yaw) + dz * cos(f.yaw) > 0 ? -1 : 1; shove(f, dx / d, dz / d, (f.armor ? .7 : 1) * [.4, .6, 1.5][w]); }
+    else if (split && f.shield && !f.dead) { splitShield(f, dx / d * 3, dz / d * 3); f.stag = .7; hooks.say(f, '盾牌劈開！', 'hot'); }
+    else if (f.dead) { if (f.zone !== 'climb') { const v = [2.4, 3.4, 6][w] * (K === 'hammer' ? 1.4 : 1); f.falling = 1; f.vx = dx / d * v; f.vz = dz / d * v; f.vy = [1, 1.6, 3.4][w]; } }
+    if (!f.dead && f.zone !== 'climb') { f.stag = max(f.stag, [.35, .45, .7][w]); f.stagDir = dx * sin(f.yaw) + dz * cos(f.yaw) > 0 ? -1 : 1; shove(f, dx / d, dz / d, (f.armor ? .7 : 1) * W.push[i]); if (K === 'hammer' && big) floor(f); }
   }
+  if (K === 'hammer' && big && rk > 1) { const r = rk > 2 ? 4.8 : 3.6; let k = 0; for (const f of G.foes) if (alive(f) && !f.team && abs(f.y - h.y) < 1.2 && f.zone !== 'climb' && hypot(f.x - h.x, f.z - h.z) < r) { if (rk > 2) X.hurtFoe(f, 25, h); if (alive(f)) { floor(f); k++; } } for (let q = 0; q < 8; q++) hooks.fx('dust', h.x + sin(q * .785) * r * .7, h.y + .1, h.z + cos(q * .785) * r * .7); hooks.sfx('impact', h); G.shakeHit = .3; if (k) hooks.say(h, `震倒 ${k} 人`, 'hot'); }
+  if (K === 'axe' && dead && rk > 1) { h.fury = rk > 2 ? 2 : 1; hooks.say(h, '開山！', 'hot'); } h.via = null;
   if (off) hooks.say(off, offs > 1 ? `踢下城牆 ×${offs}` : '踢下城牆', 'hot');
-  if (n) { hooks.sfx((hard ? 'heroMetal' : wood ? 'heroShield' : 'heroFlesh') + h.combo, h); if (dead) hooks.sfx('heroKill', h); G.stop = [.06, .08, .15][w] + (dead ? .05 : 0) + (cut ? .04 : 0); G.shakeHit = [.1, .14, .28][w] + (dead ? .06 : 0); }
+  if (n) { hooks.sfx((hard ? 'heroMetal' : wood ? 'heroShield' : 'heroFlesh') + min(3, h.combo + (K === 'hammer' || K === 'great' ? 1 : 0)), h); if (dead) hooks.sfx('heroKill', h); G.stop = [.06, .08, .15][w] + (dead ? .05 : 0) + (cut ? .04 : 0); G.shakeHit = [.1, .14, .28][w] + (dead ? .06 : 0); }
 }
+/** 震倒在地，過一會兒才爬起來。巨漢和敵將站得穩。 */
+const floor = f => { if (f.size || f.boss) return; f.kd = 1.8; f.stag = 0; f.fallDir = -1; };
 function aimAt(h, want) { // 自動挑最近、而且城牆沒有擋住的敵人；want 是玩家點的那個，射得到就先射他
   if (h.nook) { const L = G.foes.filter(f => alive(f)).map(f => [f === want ? -99 : hypot(f.x - h.x, f.z - h.z) - (f.zone === 'climb' ? 8 : 0), f]).sort((a, b) => a[0] - b[0]).slice(0, 16); for (const [, f] of L) if (X.through(h, h.nook, f, 50)) for (const part of f.armor || f.shield ? ['head', 'leg'] : ['torso', 'head']) { const hit = X.foresee(X.heroAim({ f, part })); if (hit && hit !== 'shield') return { f, part }; } return null; }
   const L = [...(want && alive(want) && want.z < trebZ() + 5 ? [[-99, want]] : []), ...G.foes.filter(f => alive(f) && (f.z > .6 || f.fs) && f.z < (LAY.city ? 60 : 48)).map(f => [hypot(f.x - h.x, f.z - h.z) - (f.team ? 5 : 0) - (f.kind === 'bow' ? 4 : 0), f])].sort((a, b) => a[0] - b[0]).slice(0, 7);
@@ -118,7 +124,7 @@ function follow(h, o) {
   const block = near(h, 2.3); if (block && block.zone !== 'field' && block.zone !== 'climb') return { press: 1 }; // 路上有人擋著先打
   if (o.k === 'ladder') { if (o.l.gone) return { done: 1 }; const p = rungTop(o.l); return at(h, { ...p, r: .9 }) ? { press: o.l.up >= 1 } : { to: p, r: .3 }; }
   if (o.k === 'sap') { if (!digging(o.t)) return { done: 1 }; const p = above(o.t); return at(h, { ...p, r: .9 }) ? { press: 1 } : { to: p, r: .3 }; }
-  if (o.k === 'mach') { const m = MACH[o.id]; if (!m) return { done: 1 }; if (!at(h, { ...m, r: m.r * .6 })) return { to: m, r: .4 }; const k = can(h).k, own = { stone: 'stone', winch: 'winch', inner: 'inner', door: 'door', keep: 'keep' }[o.id] || 'eng'; if (k !== own) return o.id === 'stone' && G.murderCd > 0 ? {} : k === 'sword' && block ? { press: 1 } : { done: 1 }; return own === 'winch' || own === 'inner' ? { hit: 1, press: 1, done: 1 } : { hit: 1, press: 1 }; }
+  if (o.k === 'mach') { const m = MACH[o.id]; if (!m) return { done: 1 }; if (!at(h, { ...m, r: m.r * .6 })) return { to: m, r: .4 }; const k = can(h).k, own = { stone: 'stone', winch: 'winch', inner: 'inner', door: 'door', keep: 'keep', rack: 'rack' }[o.id] || 'eng'; if (k !== own) return o.id === 'stone' && G.murderCd > 0 ? {} : k === 'sword' && block ? { press: 1 } : { done: 1 }; return own === 'winch' || own === 'rack' || own === 'inner' ? { hit: 1, press: 1, done: 1 } : { hit: 1, press: 1 }; }
   let f = o.f; if (!alive(f) && o.t) f = o.f = o.t.crew.find(alive) || f; if (!alive(f) && !canShoot(h)) f = o.f = G.foes.filter(q => alive(q) && (q.zone === 'yard' || q.zone === 'stairs')).sort((a, b) => dist(h, a) - dist(h, b))[0] || f;
   if (alive(f)) { if (f.zone === 'climb') { const l = f.lad && !f.lad.gone ? f.lad : null; if (l) { o.k = 'ladder'; o.l = l; return {}; } }
     else if (f.zone !== 'field') return dist(h, f) < 2.2 ? { press: 1 } : { to: { x: f.x, y: f.zone === 'yard' || f.zone === 'stairs' ? 0 : f.y, z: f.zone === 'stairs' ? min(f.z, -5.8 - LAY.run) : min(f.z, f.zone === 'yard' || f.zone === 'B' || f.zone === 'C' || isSide(f.zone) ? f.z : -4.4) }, r: .6 }; }
@@ -134,10 +140,11 @@ export function step(h, dt) {
   const c = can(h), press = inp.act || inp.hit || au.press, hit = inp.hit || au.hit, inl = min(1, hypot(inp.x, inp.z)); let busy = null, sp = 5.6 * (1 + .12 * lv('swift')); const arm = 1 + .35 * lv('strong');
 
   // 動作
-  if (h.swing) { const w = h.swing; h.swing += dt * (h.cut === 3 ? 2.2 : 2.7); if (w < HIT && h.swing >= HIT) strikeFoes(h); if (h.swing > 1) h.swing = h.heavy = 0; sp *= .45; }
+  if (h.swing) { const w = h.swing; h.swing += dt * AR.ARMS[AR.held()].sp[(h.cut || 1) - 1] * (h.fury > 0 ? 1.4 : 1); if (h.cut === 4 && w > .16 && w < HIT + .06) { const v = dt * (AR.rank('sword') > 2 ? 15 : 11), f = floorAt(h.x + sin(h.yaw) * v, h.z + cos(h.yaw) * v, h.gy ?? h.y); if (f && abs(f[0] - (h.gy ?? h.y)) < .3) { h.x += sin(h.yaw) * v; h.z += cos(h.yaw) * v; } } if (w < HIT && h.swing >= HIT) strikeFoes(h); if (h.swing > 1) h.swing = h.heavy = 0; sp *= .45; }
   else if (h.shoot && c.k !== 'shoot') { h.shoot = null; h.draw = 0; }
   if (press && !h.swing && !h.shoot) {
-    if (c.k === 'sword') { let f = c.f || near(h, 3.2); if (G.aim && !(f && off(atan2(f.x - h.x, f.z - h.z), G.aim.yaw) < 1.2)) { f = null; h.yaw = G.aim.yaw; } h.swing = .01; h.cut = nextCut(h); h.heavy = h.cut === 3; h.move = COMBO[h.cut - 1]; h.poise = 1.6; hooks.sfx('heroSwing' + h.cut, h); if (f) h.yaw = atan2(f.x - h.x, f.z - h.z); inp.hit = false; }
+    if (c.k !== 'sword' && c.k !== 'shoot') h.via = null;
+    if (c.k === 'sword') { let f = c.f || near(h, 3.2); if (G.aim && !(f && off(atan2(f.x - h.x, f.z - h.z), G.aim.yaw) < 1.2)) { f = null; h.yaw = G.aim.yaw; } h.swing = .01; h.cut = nextCut(h); { const L = AR.chain(AR.held()); h.heavy = h.cut > 2; h.move = L[h.cut - 1] || L[0]; h.two = AR.held() !== 'sword'; } h.poise = 1.6; hooks.sfx('heroSwing' + min(3, h.cut + (h.two ? 1 : 0)), h); if (f) h.yaw = atan2(f.x - h.x, f.z - h.z); inp.hit = false; }
     else if (c.k === 'push') { busy = 'push'; h.yaw = turn(h.yaw, (c.l.fs || 0) * PI / 2, dt * 14); if (!inl) { if (c.l.fs) h.z += (c.l.z - h.z) * min(1, dt * 6); else h.x += (c.l.x - h.x) * min(1, dt * 6); } c.l.push += dt * .75 * arm * heave(c.l, h, might()); if (c.l.push >= 1) { c.l.gone = 1; c.l.pusher = h; hooks.sfx('wood'); hooks.say(h, '推倒雲梯！', 'hot'); G.shakeHit = .25; h.ladders = (h.ladders || 0) + 1; inp.hit = false; } }
     else if (c.k === 'keep') { busy = 'door'; const q = min(dt * 20 * arm, G.wood, maxKeep() - G.keepHp); G.keepHp += q; G.wood -= q; h.yaw = turn(h.yaw, PI, dt * 14); h.knock = (h.knock || 0) - dt; if (h.knock < 0) { h.knock = .42; hooks.sfx('build'); } }
     else if (c.k === 'door') { busy = 'door'; const q = min(dt * 20 * arm, G.wood, X.maxDoor() - G.doorHp); G.doorHp += q; G.wood -= q; h.yaw = turn(h.yaw, 0, dt * 14); h.knock = (h.knock || 0) - dt; if (h.knock < 0) { h.knock = .42; hooks.sfx('build'); } }
@@ -145,6 +152,7 @@ export function step(h, dt) {
     else if (c.k === 'stone' && hit) { X.dropStones(); h.yaw = 0; h.push = .5; inp.hit = false; G.murderCd = 9; }
     else if (c.k === 'inner' && hit) { G.innerWant = G.innerWant ? 0 : 1; G.manualT = G.t; hooks.sfx('chain'); h.yaw = PI; h.push = .5; inp.hit = false; }
     else if (c.k === 'lift' && hit) { board(h, c.l); inp.hit = false; }
+    else if (c.k === 'rack' && hit) { AR.hold(AR.nextArm()); h.push = .35; h.poise = 1.2; hooks.sfx('heroPing', h); hooks.say(h, AR.ARMS[AR.held()].n, 'hot'); inp.hit = false; }
     else if (c.k === 'use' && hit) { use(c.u, h); h.push = .4; inp.hit = false; }
     else if (c.k === 'sap') { hurl(c.sap, h); h.rock = G.t + 1.3; h.yaw = (c.sap.fs || 0) * PI / 2; h.push = .4; inp.hit = false; }
     else if (c.k === 'drop') { toss(c.b, h); h.yaw = 0; h.push = .4; inp.hit = false; }
@@ -155,7 +163,7 @@ export function step(h, dt) {
   if (c.k !== 'push' && c.k !== 'door' && c.k !== 'keep' && c.k !== 'eng' || !inp.act) inp.hit = inp.hit && (h.swing > 0 || !!h.shoot) && c.k !== 'shoot';
   if (h.shoot) {
     const s = h.shoot; s.t += dt; sp *= .5; if (s.free && G.aim) { s.f = G.aim.f; s.part = G.aim.part; } if (s.free ? !G.aim || s.t > 4 : s.f.dead || !h.nook && s.f.z < .5 && !s.f.fs || s.t > 2.5) { h.shoot = null; h.draw = 0; }
-    else { const a = s.f ? X.heroAim(s) : X.heroArc(G.aim.p); h.yaw = turn(h.yaw, a.yaw, dt * 14); h.pitch += (a.pitch - h.pitch) * min(1, dt * 14); h.draw = min(1, h.draw + dt * (1.8 + S.up.bow * .25)); if (h.draw >= 1 && off(h.yaw, a.yaw) < .12) { X.heroRelease(a); h.shoot = null; } }
+    else { const a = s.f ? X.heroAim(s) : X.heroArc(G.aim.p); h.yaw = turn(h.yaw, a.yaw, dt * 14); h.pitch += (a.pitch - h.pitch) * min(1, dt * 14); h.draw = min(1, h.draw + dt * (1.8 + S.up.bow * .25) * AR.drawn()); if (h.draw >= 1 && off(h.yaw, a.yaw) < .12) { X.heroRelease(a); h.shoot = null; } }
   }
   h.raise = clamp((h.raise || 0) + (h.shoot || h.cool > 0 ? dt * 8 : -dt * 4), 0, 1); h.push = max(0, (h.push || 0) - dt);
   h.act = h.swing || busy === 'door' || (c.k === 'sword' && near(h, 6)) ? 'melee' : busy === 'push' || busy === 'eng' || h.push ? 'push' : 'bow'; if (busy === 'door') h.work = ((h.work || 0) + dt * 2.4) % 1;
