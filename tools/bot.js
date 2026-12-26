@@ -47,5 +47,5 @@ module.exports = (X, Q, K, LAY, E, D, BN, R, F) => {
       rel(); time += t / 30; notes.push(`  波${w + 1} 階${S.stage} 金${g0}>${S.gold} 人${n}>${S.men.length} ${t / 30 | 0}秒 門${G.doorHp | 0} 塔${G.keepHp | 0}/${low | 0}${G.over ? ' 輸' : ''}`); if (G.over || stuck) break;
     } return { win: S.wave >= X.lastWave(), wave: S.wave, stage: S.stage, time, stuck, notes };
   }
-  return { habits, walk, press, rel, mk, fight, shop, campaign, dt, I };
+  return { flanks, habits, walk, press, rel, mk, fight, shop, campaign, dt, I };
 };

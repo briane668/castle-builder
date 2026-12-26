@@ -5,12 +5,12 @@ import { slant } from './city.js';
 const { max, min } = Math;
 
 /** 一個人推得動多少。空梯是 0；一個人掛在梯頂是 1，重甲兵 1.4，越靠近梯腳力矩越小。 */
-const LIFT = 1.6;
+const LIFT = 1.4;
 /** 雲梯的編號：正面用 x，側牆用哪一面加 z。 */
 export const lid = l => l.fs ? (l.fs < 0 ? 'L' : 'R') + l.z : l.x;
 export const riders = l => G.foes.filter(f => !f.dead && f.zone === 'climb' && f.lad === l);
 /** 站在梯腳扶著的人，最多算四個。 */
-const brace = l => { const z = l.fs ? l.z : l.foot ?? LAY.ladderFoot; let n = 0; for (const f of G.foes) if (!f.dead && !f.team && f.zone === 'field' && f.goal === (l.fs ? 'flank' : 'climb') && Math.hypot(f.x - l.x, f.z - z) < 4) n++; return min(4, n) * .1; };
+const brace = l => { const z = l.fs ? l.z : l.foot ?? LAY.ladderFoot; let n = 0; for (const f of G.foes) if (!f.dead && !f.team && f.zone === 'field' && f.goal === (l.fs ? 'flank' : 'climb') && Math.hypot(f.x - l.x, f.z - z) < 4) n++; return min(4, n) * .16; };
 export const load = l => brace(l) + riders(l).reduce((a, f) => a + (f.armor ? 1.4 : 1) * max(.1, f.s), 0);
 const hands = (l, not) => { let n = 0; if (l.hands) for (const [m, [t, k]] of l.hands) if (m !== not && G.t - t < .15) n += k; return n; };
 const spare = (l, n) => l.rubble ? 0 : max(0, 1 - load(l) / (LIFT * (l.city ? slant() : 1) * n));

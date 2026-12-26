@@ -3,8 +3,8 @@ import { S } from './game.js';
 /** hp、dmg、slow（出手間隔）、sg（準頭誤差）都是相對基本兵種的倍率；armor 是受傷倍率，block 是擋箭機率。 */
 export const CLASS = {
   archer: { n: '弓箭手', kind: 'archer' }, xbow: { n: '弩手', kind: 'xbow' }, sword: { n: '步兵', kind: 'sword' },
-  longbow: { n: '長弓手', kind: 'archer', from: 'archer', lv: 1, cost: 45, d: '長弓射得遠，一箭更痛。', dmg: 1.4, range: 8 },
-  royal: { n: '王家弓衛', kind: 'archer', from: 'longbow', lv: 2, cost: 110, d: '披鎖子甲的御用弓手。射得最遠，箭能穿過一人再射中後面的人。', dmg: 1.8, range: 14, hp: 1.5, thru: 1 },
+  longbow: { n: '長弓手', kind: 'archer', from: 'archer', lv: 1, cost: 45, d: '長弓射得遠，一箭更痛。', dmg: 1.4 },
+  royal: { n: '王家弓衛', kind: 'archer', from: 'longbow', lv: 2, cost: 110, d: '披鎖子甲的御用弓手。射得最遠，箭能穿過一人再射中後面的人。', dmg: 1.8, hp: 1.5, thru: 1 },
   hunter: { n: '獵兵', kind: 'archer', from: 'archer', lv: 1, cost: 45, d: '山林裡長大的獵人，搭箭快得多。', slow: .62, sg: .9 },
   sniper: { n: '神射手', kind: 'archer', from: 'hunter', lv: 2, cost: 110, d: '專挑頭部，很少失手。', slow: .62, sg: .4, dmg: 1.25, head: .6 },
   arbalest: { n: '重弩手', kind: 'xbow', from: 'xbow', lv: 1, cost: 55, d: '鋼弩上弦更慢，一箭能穿過兩個人。', dmg: 1.45, slow: 1.12, thru: 1 },

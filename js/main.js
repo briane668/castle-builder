@@ -15,6 +15,7 @@ import { makeSettlers } from './settlers.js';
 import * as RM from './realm.js';
 import * as FD from './food.js';
 import * as LT from './loot.js';
+import * as RG from './range.js';
 import { setupLedger } from './ledger.js';
 // 畫面、鏡頭、輸入與介面。規則都在 game.js。
 import * as T from '../lib/three.module.min.js';
@@ -327,11 +328,12 @@ function codexPins() {
 const gold = n => `<span class="g">${icon('coin')}${n}</span>`, pips = (n, max) => `<span class="pips" aria-label="${n}/${max}">${Array.from({ length: max }, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</span>`;
 function stats(k) {
   const c = U.CLASS[k], v = (q, d = 1) => c[q] ?? d, bow = c.kind !== 'sword', base = { archer: [1, 2, 3], xbow: [1, 3, 1], sword: [3, 2, 2] }[c.kind], five = n => max(1, min(6, Math.round(n)));
-  const L = [['hp', '耐打', five(base[0] * v('hp') / v('armor') + v('block', 0) * 3)], ['dmg', '傷害', five(base[1] * v('dmg'))], ['speed', '出手速度', five(base[2] / v('slow'))]]; if (bow) L.push(['range', '射程', five((c.kind === 'xbow' ? 4 : 3) + v('range', 0) / 5)]); if (v('hits') > 1 || v('thru', 0)) L.push(['many', '一次打到幾人', bow ? v('thru', 0) + 1 : v('hits')]);
+  const L = [['hp', '耐打', five(base[0] * v('hp') / v('armor') + v('block', 0) * 3)], ['dmg', '傷害', five(base[1] * v('dmg'))], ['speed', '出手速度', five(base[2] / v('slow'))]]; if (bow) L.push(['range', '射程', five((RG.BOWS[k].far - 17) / 4)]); if (v('hits') > 1 || v('thru', 0)) L.push(['many', '一次打到幾人', bow ? v('thru', 0) + 1 : v('hits')]);
   return `<span class="stats">${L.map(([i, n, q]) => `<span title="${n}" aria-label="${n} ${q}">${icon(i)}${pips(q, q)}</span>`).join('')}</span>`;
 }
 function manCard(m) {
   const k = m.cls || m.kind, c = U.cls(m), r = X.rank(m), next = U.paths(m); let h = `<h2 class="who">${badge(k, c.lv)}<span>${m.name}<small>${X.isCaptain(m) ? icon('star') + '隊長・' : ''}${X.RANK[r]}${c.n}</small></span></h2>${stats(k)}<p class="tally"><span title="擊倒">${icon('foe')}${m.kills}</span><span title="守過幾波">${icon('wave')}${m.served || 0}</span>${m.kind !== 'sword' && m.shots ? `<span title="命中率">${icon('aim')}${Math.round(m.hits / m.shots * 100)}%</span>` : ''}</p>`;
+  if (m.kind !== 'sword') { const w = RG.BOWS[RG.bowOf(m)], y = m.y; h += `<p class="nt">${w.n}：${Math.round(RG.near(k, y))} 公尺內最有力，最遠 ${Math.round(RG.reach(k, y))} 公尺。站得越高射得越遠，地上的兩個圈就是他的射程。</p>`; }
   if (next.length) h += `<h3 class="floor">晉階</h3>`; for (const n of next) { const q = U.CLASS[n], need = U.NEED[q.lv], ok = U.ripe(m, n, r); h += `<div class="it">${badge(n, q.lv)}<b>${q.n}</b><p>${q.d}${ok ? '' : `<br><span class="need">${icon('lock')}${S.stage < need.stage ? '城堡升到「' + X.STAGES[need.stage].n + '」' : need.n}</span>`}</p>${stats(n)}<button data-pro="${n}" ${X.canPromote(m, n) ? '' : 'disabled'}>${icon('up')}${gold(q.cost)}</button></div>`; }
   if (m.kind !== 'sword' && S.stage) { const l = loopAt(m.at); h += `<div class="it">${badge('gloop')}<b>${l ? l.n : '進塔守箭孔'}</b><p>從牆裡面往外射，敵人的箭打不到他，但只看得到孔前面。</p><button data-loop="1">${icon('enter')}${l ? '下一個箭孔' : '派進去'}</button></div>`; }
   return h + (next.length > 1 ? '<p class="nt">兩條路只能選一條，選定就不能換。</p>' : next.length ? '' : '<p class="nt">已經是最高階的兵種。</p>') + `<p class="nt">按住他拖曳就能換位置。</p><button data-fire="1">遣散，退回 ${gold(X.refundOf(m))}</button>`;
@@ -451,7 +453,11 @@ const ROCK = new T.Color(0x8d887c), held = ({ j }) => crowd.bit((j[21] + j[24]) 
 // ---- 擺人的提示：腳下的圈，拖曳時亮出所有站得了的地方 ----
 const flat = (g, n, o) => { const m = new T.InstancedMesh(g.rotateX(-PI / 2), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: o, depthWrite: false }), n); m.frustumCulled = false; m.renderOrder = 3; m.count = 0; m.setColorAt(0, new T.Color()); scene.add(m); return m; };
 const discs = flat(new T.RingGeometry(.5, .68, 28), 48, .85), area = flat(new T.PlaneGeometry(.36, .36), 9000, .5), M4 = new T.Matrix4(), COL = { set: new T.Color(0x9cc4ff), raw: new T.Color(0xffc53d), sel: new T.Color(0xffffff), tile: new T.Color(0x5ea2ff) };
+/** 選到或拖著弓弩手時，在地上畫出有效射程（黃）和最遠射程（白）。 */
+const rings = flat(new T.RingGeometry(.985, 1, 120), 2, .8);
+function markRange() { const m = G.day && !cine && !blue && (drag && drag.m || sel && sel.man), k = m && m.kind !== 'sword' && RG.bowOf(m); rings.visible = !!k; rings.count = 2; if (k) [RG.near(k, m.y), RG.reach(k, m.y)].forEach((r, i) => { rings.setMatrixAt(i, M4.makeScale(r, 1, r).setPosition(m.x, .35, m.z)); rings.setColorAt(i, i ? COL.sel : COL.raw); rings.instanceMatrix.needsUpdate = rings.instanceColor.needsUpdate = true; }); }
 function markMen() {
+  markRange();
   discs.count = 0; if (free()) for (const m of S.men) { const i = discs.count++, k = m.raw ? 1 + .14 * sin(performance.now() / 160) : 1; discs.setMatrixAt(i, M4.makeScale(k, 1, k).setPosition(m.x, m.y + .06, m.z)); discs.setColorAt(i, drag && drag.m === m || sel && sel.man === m ? COL.sel : m.raw ? COL.raw : COL.set); } discs.instanceMatrix.needsUpdate = discs.instanceColor.needsUpdate = true;
   area.visible = !!(drag && drag.go); if (area.visible && area.list !== tiles()) { const L = area.list = tiles(); area.count = min(L.length, 9000); L.slice(0, 9000).forEach(([x, y, z], i) => { area.setMatrixAt(i, M4.makeTranslation(x, y + .05, z)); area.setColorAt(i, COL.tile); }); area.instanceMatrix.needsUpdate = area.instanceColor.needsUpdate = true; }
 }

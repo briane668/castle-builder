@@ -1,5 +1,6 @@
 // 王城的外城：低一截的外城牆、外城門、連到角塔的階梯牆，和住在牆內的人。純規則，不碰畫面。
 // 敵人在外城牆外面時由 approach() 帶路，進了城郊就交回 game.js 原本的走法。
+import { can } from './range.js';
 import { S, G, hooks, openPosts, postOf, aimFrom, shoot } from './game.js';
 import { stoneK } from './estate.js';
 import { LAY, CITY } from './layout.js';
@@ -76,7 +77,7 @@ export function townsfolk() {
   for (let i = 0; i < 12 + 3 * S.up.ctown; i++) { const s = i % 3 === 2 ? 1 : -1, way = i < 4 ? SQUARE : i === 5 || i === 8 ? EAST : STREET(s), [x, z] = way[i % way.length]; G.towners.push({ ...base(i), x, z, way, at: i % way.length, dir: i % 2 ? 1 : -1, home: [s * (ST - 1.2), -7.5 - i % 4 * 8] }); }
   for (let i = 0; i < [0, 0, 2, 4][S.up.ctown]; i++) { const o = G.towners[i], s = i > 1 ? 1 : -1; Object.assign(o, { haul: i % 2 + 1, from: [CITY.haul[s], 5.4], to: [CITY.haul[s], 18.2] }); if (s > 0) Object.assign(o, { way: EAST, at: i, x: EAST[i][0], z: EAST[i][1], home: [ST - 1.2, -7.5 - i * 8] }); }
   if (S.up.cgate > 1) for (const s of [-1, 1]) G.masons.push({ ...base(30 + s), folk: 0, unarmed: 0, warder: 1, tier: S.stage, s, y: CITY.h, x: s * 1.05, z: CITY.z + 1.45, wait: .3 + s * .3, kills: 0 });
-  if (S.up.cwall > 2) for (const s of [-1, 1]) for (const q of [-1, 1]) G.bowmen.push({ ...base(40 + s * 2 + q), folk: 0, unarmed: 0, act: 'bow', tier: S.stage, zone: 'top', y: CITY.nest.y, x: s * CITY.nest.x + q * .62, z: CITY.nest.z + .35, cd: 1 + (s + q) * .4, kills: 0, raise: 0, draw: 0, pitch: 0 });
+  if (S.up.cwall > 2) for (const s of [-1, 1]) for (const q of [-1, 1]) G.bowmen.push({ ...base(40 + s * 2 + q), cls: 'longbow', folk: 0, unarmed: 0, act: 'bow', tier: S.stage, zone: 'top', y: CITY.nest.y, x: s * CITY.nest.x + q * .62, z: CITY.nest.z + .35, cd: 1 + (s + q) * .4, kills: 0, raise: 0, draw: 0, pitch: 0 });
   for (let i = 0; i < 4; i++) { const s = i % 2 ? 1 : -1; G.watch.push({ ...base(20 + i), folk: 0, unarmed: 0, act: 'melee', kind: 'sword', tier: S.stage, y: CITY.h, x: s * (CITY.x + .1), z: i < 2 ? 12 : -14, a: i < 2 ? 16.5 : -8, b: i < 2 ? 8.4 : -18, dir: 1 }); }
 }
 export function townStep(dt) {
@@ -99,8 +100,8 @@ function mason(o, dt) {
 /** 箭塔弓手：只射越過牆頭看得到的人，和已經上牆或進城的人。 */
 function bowman(o, dt) {
   o.t += dt; o.cd -= dt; if (G.day) { o.raise = o.draw = 0; o.yaw = turn(o.yaw, sin(o.t * .25 + o.seed * 9) * .8, dt * 2); return; }
-  if (!o.f || o.f.dead) { o.f = null; let d = 40; if (o.cd < .3) for (const f of G.foes) { if (!live(f) || f.y < -1 || !(f.zone === 'C' || f.zone === 'field' && (f.z > CITY.z + 7 || f.z < CITY.z - 5 && f.z > 2))) continue; const q = hypot(f.x - o.x, f.z - o.z) + random() * 5; if (q < d) { d = q; o.f = f; } } }
+  if (!o.f || o.f.dead) { o.f = null; let d = 60; if (o.cd < .3) for (const f of G.foes) { if (!live(f) || f.y < -1 || !can(o, f) || !(f.zone === 'C' || f.zone === 'field' && (f.z > CITY.z + 5.3 || f.z < CITY.z - 5 && f.z > 2))) continue; const q = hypot(f.x - o.x, f.z - o.z) + random() * 5; if (q < d) { d = q; o.f = f; } } }
   if (!o.f) { o.draw = 0; o.raise = max(0, o.raise - dt * 3); return; }
   const a = aimFrom(o, o.f, 'torso', 45); o.yaw = turn(o.yaw, a.yaw, dt * 8); o.pitch = a.pitch; o.raise = min(1, o.raise + dt * 4); if (o.cd > 0 || o.raise < 1) return; o.draw = min(1, o.draw + dt * 1.4); if (o.draw < 1) return;
-  a.yaw += (random() - .5) * .05; a.pitch += (random() - .5) * .02; shoot(o, a, 45, 28, {}); hooks.sfx('bow', o); o.draw = 0; o.cd = 1.2 + random() * .6; o.f = null;
+  a.yaw += (random() - .5) * .05; a.pitch += (random() - .5) * .02; shoot(o, a, 45, 28, { bow: 'longbow' }); hooks.sfx('bow', o); o.draw = 0; o.cd = 1.2 + random() * .6; o.f = null;
 }
