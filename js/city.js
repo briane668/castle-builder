@@ -21,10 +21,10 @@ export function smashCity(d) { if (G.cityHp <= 0) return; G.cityHp -= d; if (G.c
 // ---- 敵人 ----
 /** 外城牆外的敵人怎麼走。回傳 true 代表這一格已經處理完。 */
 export function approach(f, sp, dt, h) {
-  if (!outside(f) || f.goal === 'shoot') return false; const { go, blocked, loiter, strike, smash } = h, F = CITY.z + 3.3; f.y = 0;
+  if (!outside(f) || f.goal === 'shoot') return false; const { go, blocked, loiter, strike, smash } = h; let F = CITY.z + 3.3; f.y = 0;
   if (f.goal === 'climb') {
     const L = G.ladders.filter(l => l.city && !l.gone); let l = f.lad && L.includes(f.lad) ? f.lad : null; if (!l) { let d = 1e9; for (const q of L) { const e = abs(f.x - q.x) + (q.wait || 0) * 2.5; if (e < d) { d = e; l = q; } } if (l) { l.wait = (l.wait || 0) + 1; f.lad = l; } }
-    if (l) { f.guard = 0; if (f.rank > 2 && f.z < F + 12) { loiter(f, l.x, F + 2.2, f.rank - 3, 0, sp, dt); return true; } if (blocked(f)) return true;
+    if (l) { f.guard = 0; if (l.rubble) F = l.foot; if (f.rank > 2 && f.z < F + 12) { loiter(f, l.x, F + 2.2, f.rank - 3, 0, sp, dt); return true; } if (blocked(f)) return true;
       if (abs(f.x - l.x) > .5 || f.z > F + 3) { go(f, l.x + f.lane * .2, max(F + 2, f.z - 6), sp, dt); if (abs(f.x - l.x) > .5) return true; }
       if (l.up < 1) { if (f.z > F + 1.9) go(f, l.x, F + 1.9, sp, dt); else { f.mv = 0; f.vx = f.vz = 0; } return true; }
       if (go(f, l.x, F, sp, dt) && !G.foes.some(o => o !== f && live(o) && o.zone === 'climb' && o.lad === l && o.s < .2)) { f.zone = 'climb'; f.s = 0; } return true; }

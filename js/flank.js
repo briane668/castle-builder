@@ -23,14 +23,14 @@ export const tell = f => f ? ' ' + [['L', '西'], ['R', '東']].filter(([k]) => 
 export function muster(q, f) {
   if (!f) return; const cut = (kind, n, s) => { const L = q.filter(o => o.kind === kind && !o.fs && !o.boss); for (let i = 0; i < n && L.length > 2; i++) { const o = L.splice(L.length * (i * .37 % 1) | 0, 1)[0]; o.fs = s; o.x = s * rnd(16, 27); } };
   const all = k => q.filter(o => o.kind === k).length, m = all('militia'), h = all('shield'), b = all('bow');
-  for (const s of [-1, 1]) { const n = f[s < 0 ? 'L' : 'R']; if (!n) continue; for (let i = 0; i < n; i++) q.push({ t: 4 + i * 9 + random() * 3, team: 'ladder', fs: s, x: s * 25 }); cut('militia', min(m * .2, 5 + 5 * n) | 0, s); cut('shield', min(h * .2, 4 * n) | 0, s); cut('bow', min(b * .25, 1 + 2 * n) | 0, s); }
+  for (const s of [-1, 1]) { const n = f[s < 0 ? 'L' : 'R']; if (!n) continue; for (let i = 0; i < n; i++) q.push({ t: 4 + i * 9 + random() * 3, team: 'ladder', fs: s, x: s * 25 }); cut('militia', min(m * .2, 5 + 5 * n) | 0, s); cut('shield', min(h * .2, 4 * n) | 0, s); cut('bow', min(b * .25, 1 + 2 * n) | 0, s); cut('berserk', all('berserk') * .2 | 0, s); }
 }
 const live = f => !f.dead, crew = s => G.teams.filter(t => t.fs === s && (t.crew.length || !((t.idle || 0) > 15)));
 const FOE = (s, lad) => G.foes.filter(o => live(o) && o.fs === s && o.zone === 'field' && !o.team && o.lad === lad);
 export const alarmed = s => G.foes.some(f => live(f) && (f.fs === s && !inTown(f) || f.zone === zoneOf(s)));
 
 // ---- 路線：先在正面外側往下走，離角塔夠遠再轉到側面 ----
-const turnIn = (o, s, off = 0) => { for (const [x, z, till] of SIDE.turn) if (o.z > till) return [s * x + off, z]; return null; };
+export const turnIn = (o, s, off = 0) => { for (const [x, z, till] of SIDE.turn) if (o.z > till) return [s * x + off, z]; return null; };
 /** 側面的人在城外的一格。 */
 export function step(f, sp, dt, h) {
   if (inTown(f)) return void street(f, sp, dt, h);
@@ -71,7 +71,7 @@ export function hold(f) { if (!f.fs) return false; if (LAY.city && !f.way && f.z
 export function watch(o, dt, walk) {
   const s = sign(o.x); if (G.day || !alarmed(s)) return false; if (G.foes.some(f => live(f) && f.zone === zoneOf(s))) o.hide = G.t + 6; const up = o.hide > G.t, /* 敵人一個接一個上來，別在空檔跑出去 */ go = z => walk(o, o.x, z, up ? 3.6 : 2.8), first = z => !G.watch.some(q => q !== o && sign(q.x) === s && abs(q.z - z) + (q.b > 0 ? 0 : .01) < abs(o.z - z)), rest = () => { o.act = 'melee'; o.yaw = turn(o.yaw, s * PI / 2, dt * 5); return true; };
   if (up) return go(o.b > 0 ? SIDE.cz : -21) ? rest() : true;
-  const l = G.ladders.filter(l => l.fs === s && !l.gone && l.up > .5 && first(l.z)).sort((a, b) => abs(a.z - o.z) - abs(b.z - o.z))[0]; const c = !l && G.teams.find(t => t.fs === s && t.crew.length && t.z < SIDE.seen && first(t.wz)); if (!l) return go((c ? c.wz : o.b > 0 ? 9 : -12) + (o.b > 0 ? .5 : -.5)) ? rest() : true;
+  const l = G.ladders.filter(l => l.fs === s && !l.gone && !l.rubble && l.up > .5 && first(l.z)).sort((a, b) => abs(a.z - o.z) - abs(b.z - o.z))[0]; const c = !l && G.teams.find(t => t.fs === s && t.crew.length && t.z < SIDE.seen && first(t.wz)); if (!l) return go((c ? c.wz : o.b > 0 ? 9 : -12) + (o.b > 0 ? .5 : -.5)) ? rest() : true;
   if (!go(l.z + (o.b > 0 ? .5 : -.5))) return true; rest(); o.act = 'push'; if (l.up < 1) return true;
   l.push += dt * .27 * heave(l, o); if (l.push >= 1) { l.gone = 1; l.pusher = o; hooks.sfx('wood', o); hooks.say(o, '推倒雲梯！', 'hot'); } return true;
 }

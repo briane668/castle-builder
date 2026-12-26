@@ -14,7 +14,7 @@ module.exports = (X, Q, K, LAY, E, D, BN) => {
     const n = K.N[B.plan[0]]; if (n[3] === a ? near(n[0], n[1], n[2]) : to(n[0], n[2])) { const was = B.plan.shift(); if (K.ladderTo(was, B.plan[0])) { if (Math.hypot(n[0] - h.x, n[2] - h.z) > .3) { B.plan.unshift(was); I.x = (n[0] - h.x) * 2; I.z = (n[2] - h.z) * 2; } else I.hit = true; } } return false; // 梯子要按動作鍵才會爬
   }
   function fight(B) { K.nav(); // 一格的決定：先顧眼前，再跑去最急的地方
-    const h = G.hero, c = Q.can(); if (c.k === 'push' || (c.k === 'sword' && G.foes.some(f => !f.dead && Math.hypot(f.x - h.x, f.y - h.y, f.z - h.z) < 2.6))) { press(c.k === 'push' ? true : !I.act); I.x = I.z = 0; return; }
+    const h = G.hero, c = Q.can(); if (c.k === 'push' || c.k === 'sap' || (c.k === 'sword' && G.foes.some(f => !f.dead && Math.hypot(f.x - h.x, f.y - h.y, f.z - h.z) < 2.6))) { press(c.k === 'push' || c.k === 'sap' ? true : !I.act); I.x = I.z = 0; return; }
     const A = Q.alarms().filter(a => !a.who && a.t !== '雲梯架起中' && a.t !== '雲梯逼近' && a.t !== '雲梯繞到側面' && a.id[0] !== 't'), d = a => Math.hypot(a.x - h.x, (a.y - h.y) * 2, a.z - h.z) - a.lv * 14, a = A.sort((p, q) => d(p) - d(q))[0]; press(false);
     if (a) { if (walk(B, a.x, a.y, a.z) && (c.k === 'stone' || c.k === 'door' || c.k === 'keep')) press(true); return; } const e = G.eng[0], m = e && LAY.MACH[e.id]; if (m ? walk(B, m.x, m.y, m.z) : walk(B, ...K.N.roof.slice(0, 3))) press(true);
   }

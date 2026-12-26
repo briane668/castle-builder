@@ -20,7 +20,7 @@ function ik(a, b, l, px, py, pz) { // 兩段等長的關節，彎向 (px,py,pz)
 /** 依 A 的動作欄位算出世界座標關節，寫入 A.j（45 個數）。 */
 export function pose(A) {
   if (A.rag) return A.j; // 倒下的人交給 react.js 的關節物理
-  const mv = A.mv || 0, ph = A.phase || 0, act = A.act, fall = A.fall || 0, st = A.stag || 0;
+  const Q = SCALE * (A.size || 1), mv = A.mv || 0, ph = A.phase || 0, act = A.act, fall = A.fall || 0, st = A.stag || 0;
   const knee = A.knee || 0, c = A.crouch || 0, sit = act === 'sit', climb = act === 'climb';
   let lean = (A.orc ? .105 : 0) + (A.lean || 0) + mv * .08 - st * .35 * (A.stagDir || 1) + c * .35 + knee * .3, tw = (A.jolt || 0) * Math.min(1, st * 2.5);
   const oh = fall || sit ? 0 : A.ouch || 0, reel = oh > .85 ? (1 - oh) / .15 : oh / .85, ow = reel * reel * (3 - 2 * reel), od = A.stagDir || 1, op = A.ouchAt; // 中箭：一瞬間仰過去，再慢慢站直
@@ -80,7 +80,7 @@ export function pose(A) {
     let [x, y, z] = pts[i];
     if (fall) { const y0 = y; y = y0 * ca + Math.abs(z) * sa * .5 + .1 * fall; z = z * ca + fd * y0 * sa; }
     if (tb) { const y0 = y - .9; y = .9 + y0 * ct2 - z * st2; z = z * ct2 + y0 * st2; }
-    j[i * 3] = A.x + (x * cy + z * sy) * SCALE; j[i * 3 + 1] = A.y + y * SCALE; j[i * 3 + 2] = A.z + (-x * sy + z * cy) * SCALE;
+    j[i * 3] = A.x + (x * cy + z * sy) * Q; j[i * 3 + 1] = A.y + y * Q; j[i * 3 + 2] = A.z + (-x * sy + z * cy) * Q;
   }
   if (M) { // 兵器指的方向和刃口的方向，畫的時候直接用
     const b = M.b, B = A.blade || (A.blade = new Float32Array(6)), n = A.swing ? moveAt(A, Math.min(.99, A.swing + .03)) : null, e = n ? [n.b[0] - b[0] + (n.h[0] - M.h[0]), n.b[1] - b[1] + (n.h[1] - M.h[1]), n.b[2] - b[2] + (n.h[2] - M.h[2])] : [0, -.3, 1]; if (Math.hypot(...e) < .02) e[1] = -1;
@@ -91,8 +91,8 @@ export function pose(A) {
 
 /** 揮到 w 時，兵器上離手 r 的那一點在世界的哪裡。畫刀光用。 */
 export function tip(A, w, r) {
-  const M = moveAt(A, w), lz = M.f * (1 - (A.mv || 0) * .7), l = (A.orc ? .105 : 0) + (A.lean || 0) + M.l, y = .93 - M.q + .44 * Math.cos(l) + M.h[1] + M.b[1] * r, z = .44 * Math.sin(l) + lz + M.h[2] + M.b[2] * r, x = M.h[0] + M.b[0] * r, a = A.yaw + M.s, s = Math.sin(a), c = Math.cos(a);
-  return [A.x + (x * c + z * s) * SCALE, A.y + y * SCALE, A.z + (-x * s + z * c) * SCALE];
+  const M = moveAt(A, w), lz = M.f * (1 - (A.mv || 0) * .7), l = (A.orc ? .105 : 0) + (A.lean || 0) + M.l, y = .93 - M.q + .44 * Math.cos(l) + M.h[1] + M.b[1] * r, z = .44 * Math.sin(l) + lz + M.h[2] + M.b[2] * r, x = M.h[0] + M.b[0] * r, a = A.yaw + M.s, s = Math.sin(a), c = Math.cos(a), Q = SCALE * (A.size || 1);
+  return [A.x + (x * c + z * s) * Q, A.y + y * Q, A.z + (-x * s + z * c) * Q];
 }
 /** 兩線段最短距離，回傳 [距離平方, 第一段參數, 第二段參數]。 */
 function segSeg(px, py, pz, qx, qy, qz, ax, ay, az, bx, by, bz) {
@@ -111,15 +111,15 @@ export function shieldOf(A) {
 
 /** 線段 p→q 打到 A 的哪裡；pad 會放寬半徑（準星用）。 */
 export function hitActor(A, px, py, pz, qx, qy, qz, pad = 0) {
-  const cx = A.x, cy = A.y + 1.2, cz = A.z, r = segSeg(px, py, pz, qx, qy, qz, cx, cy, cz, cx, cy, cz); if (r[0] > (2.3 + pad) ** 2) return null;
+  const Q = SCALE * (A.size || 1), cx = A.x, cy = A.y + 1.2 * (A.size || 1), cz = A.z, r = segSeg(px, py, pz, qx, qy, qz, cx, cy, cz, cx, cy, cz); if (r[0] > (2.3 * (A.size || 1) + pad) ** 2) return null;
   let best = null; const j = A.j;
   if (A.shield && !A.dead) {
     const s = shieldOf(A), d0 = (px - s.x) * s.nx + (pz - s.z) * s.nz, d1 = (qx - s.x) * s.nx + (qz - s.z) * s.nz;
     if (d0 > 0 && d1 <= 0) { const t = d0 / (d0 - d1), x = px + (qx - px) * t - s.x, y = py + (qy - py) * t - s.y, z = pz + (qz - pz) * t - s.z; if (Math.hypot(x, z) < s.r * .78 && Math.abs(y) < s.r * 1.15) best = { part: 'shield', bone: -1, s: t, t: 0, d: 0 }; }
   }
   for (let i = 0; i < PARTS.length; i++) {
-    const [part, a, b, rad] = PARTS[i], A3 = a * 3, B3 = b * 3, R = rad * SCALE + pad, h = segSeg(px, py, pz, qx, qy, qz, j[A3], j[A3 + 1], j[A3 + 2], j[B3], j[B3 + 1], j[B3 + 2]);
-    if (h[0] < R * R) { const d = Math.sqrt(h[0]) - rad * SCALE; if (!best || (pad ? d < best.d - .01 : h[1] < best.s)) best = { part, bone: i, s: h[1], t: h[2], d }; }
+    const [part, a, b, rad] = PARTS[i], A3 = a * 3, B3 = b * 3, R = rad * Q + pad, h = segSeg(px, py, pz, qx, qy, qz, j[A3], j[A3 + 1], j[A3 + 2], j[B3], j[B3 + 1], j[B3 + 2]);
+    if (h[0] < R * R) { const d = Math.sqrt(h[0]) - rad * Q; if (!best || (pad ? d < best.d - .01 : h[1] < best.s)) best = { part, bone: i, s: h[1], t: h[2], d }; }
   }
   return best;
 }

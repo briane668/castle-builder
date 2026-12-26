@@ -2,12 +2,24 @@
 import * as T from '../lib/three.module.min.js';
 import { Batch, aimEngine, buildCatapult, ladder } from './castle.js';
 import { LAY } from './layout.js';
-import { G } from './game.js';
+import { S, G } from './game.js';
 import { floorY } from './react.js';
 const { max, min, PI } = Math, V = (x, y, z) => new T.Vector3(x, y, z);
 const gearGeo = (() => { const mk = f => { const B = new Batch(); f(B); return B; }; return { ram: mk(B => { for (const s of [-1, 1]) { B.beam('log', V(s * 1.15, .5, -2.1), V(s * 1.15, .5, 2.1), .11); for (const z of [-1.9, 1.9]) { B.beam('log', V(s * 1.15, .5, z), V(s * 1.15, 2.2, z), .09); B.geo('wood', new T.CylinderGeometry(.5, .5, .16, 14).rotateZ(PI / 2).translate(s * 1.32, .5, z)); } B.box('dark', s * .72, 2.42, 0, 1.75, .1, 4.9, 0, 0, -s * .62); B.box('canvas', s * .74, 2.5, 0, 1.72, .05, 4.7, 0, 0, -s * .62); } B.beam('log', V(0, 2.8, -2.3), V(0, 2.8, 2.3), .08); }), log: mk(B => { B.beam('log', V(0, 1.45, -3.1), V(0, 1.45, 1.9), .27, 10); B.beam('iron', V(0, 1.45, -3.5), V(0, 1.45, -2.9), .3, 10); for (const z of [-1.4, 1.2]) for (const s of [-1, 1]) B.beam('dark', V(0, 1.45, z), V(s * .5, 2.5, z), .025, 4); }) };
 })();
 export const ramModel = mats => { const g = new T.Group(); g.add(gearGeo.ram.build(mats)); g.log = gearGeo.log.build(mats); g.add(g.log); return g; };
+// 挖牆工兵的木棚：兩層木板蓋著濕牛皮的斜頂，前面一片擋板，後面是開的
+const shedGeo = (() => { const B = new Batch(); for (const s of [-1, 1]) { B.beam('log', V(s * 1.15, .42, -2), V(s * 1.15, .42, 2), .1); for (const z of [-1.8, 0, 1.8]) B.beam('log', V(s * 1.15, .4, z), V(s * 1.15, 2.3, z), .08); for (const z of [-1.4, 1.4]) B.geo('wood', new T.CylinderGeometry(.42, .42, .14, 14).rotateZ(PI / 2).translate(s * 1.3, .42, z)); for (let i = 0; i < 5; i++) B.box('dark', s * 1.17, .72 + i * .34, 0, .07, .3, 4.1); B.box('dark', s * .64, 2.55, 0, 1.5, .1, 4.3, 0, 0, -s * .5); B.box('canvas', s * .66, 2.63, .05, 1.46, .05, 3.9, 0, 0, -s * .5); } B.beam('log', V(0, 2.95, -2.2), V(0, 2.95, 2.2), .08); for (let i = 0; i < 5; i++) B.box('wood', -.92 + i * .46, .95 + (i % 2) * .06, -2.12, .42, 1.95, .08); return B; })();
+export const shedModel = mats => shedGeo.build(mats);
+/** 牆塌下來的碎石坡：貼著牆，往外斜下去。局部座標 +z 朝城外。 */
+function moundModel(mats, p) {
+  const B = new Batch(), n = 14, L = 2.7, back = p.fs || p.h < 6 && !p.wood ? -.8 : -.3, v = [], uv = [], ix = [], hash = (i, j) => { const q = Math.sin(i * 127.1 + j * 311.7 + p.x) * 43758.5; return q - Math.floor(q); };
+  const top = (x, z) => { const k = max(0, 1 - max(0, z) / p.run), e = max(0, Math.abs(x) - 1.25 - .35 * (1 - k)) / 1.1; return max(-.2, p.h * k * (1 - e * e * .9 - e * .25)); };
+  for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) { const x = (i / n * 2 - 1) * L, z = back + (p.run + .6 - back) * j / n, y = top(x, z) + (hash(i, j) - .55) * .32; v.push(x, j && i && i < n ? y : -.2, z); uv.push(x, y - z); if (i < n && j < n) { const a = i * (n + 1) + j; ix.push(a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1); } }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(ix); g.computeVertexNormals(); B.geo(p.wood ? 'dirt' : 'rubble', g);
+  for (let i = 0; i < (p.wood ? 60 : 120); i++) { const x = (hash(i, 1) * 2 - 1) * L * .9, z = hash(i, 2) * (p.run + 1), y = max(0, top(x, z)), s = .16 + hash(i, 3) * .3; if (p.wood) B.box(i % 3 ? 'log' : 'pale', x, y, z, .2, .2, .7 + hash(i, 4) * 1.3, hash(i, 5) * 6, (hash(i, 6) - .5) * .8, 0); else if (i % 2) B.box('stone', x, y - s * .3, z, s * 2, s * 1.1, s * 1.4, hash(i, 5) * 6, (hash(i, 6) - .5) * .9, (hash(i, 7) - .5) * .6); else B.geo('rubble', new T.DodecahedronGeometry(s, 0).translate(x, y, z)); }
+  return B.build(mats);
+}
 export function makeGear(scene, mats) {
 const gear = new Map(); let seen; function thing(key, make) { let o = gear.get(key); if (!o) { o = make(); o.traverse(m => m.isMesh && (m.renderOrder = 0)); gear.set(key, o); scene.add(o); } seen.add(key); return o; }
 const ladMesh = len => { const B = new Batch(); ladder(B, V(0, 0, 0), V(0, len, 0), .38); return B.build(mats); };
@@ -16,8 +28,10 @@ function drawGear() {
   seen = new Set();
   for (const t of G.teams) if (t.kind === 'ram') { const o = thing(t, () => ramModel(mats)); o.position.set(t.x, .05, t.z); o.log.position.z = t.swing < .75 ? t.swing * 1.1 : .82 - (t.swing - .75) * 6.2; }
     else if (t.kind === 'treb') { const o = thing(t, () => { const g = buildCatapult(mats); g.scale.setScalar(1.45); return g; }); o.position.set(t.x, .05, t.z); aimEngine(o, { kind: 'cat', yaw: PI, swing: t.swing || 0, load: t.load || 0 }); }
+    else if (t.kind === 'sap') { const o = thing(t, () => shedModel(mats)), k = max(0, 1 - (G.t - (t.hitT ?? -9)) * 4); o.position.set(t.x, .03 - k * .12, t.z); o.rotation.set(0, (t.yaw ?? PI) - PI, k * .05); }
     else if (!t.lad) { const o = thing(t, () => ladMesh(t.len || 7)); o.rotation.set(-PI / 2, t.fs ? t.yaw - PI : 0, 0, 'YXZ'); o.lift = (o.lift ?? (t.down ? 0 : 1)) + ((t.crew.length > 1 ? 1 : 0) - (o.lift ?? (t.down ? 0 : 1))) * .08; const e = (t.len || 7) / 2, y = t.fs ? t.yaw - PI : 0; o.position.set(t.x + Math.sin(y) * e, .15 + 1.9 * o.lift, t.z + Math.cos(y) * e); }
-  for (const l of G.ladders) { const z0 = l.foot ?? LAY.ladderFoot, o = thing(l, () => ladMesh(l.len)), th = Math.atan2(l.fs ? -Math.abs(l.tx - l.x) : l.tz - z0, l.h), k = max(0, min(1, l.up)), e = l.gone ? k * k : k; o.position.set(l.x, .05, l.fs ? l.z : z0); o.rotation.set(1.5 + (th - 1.5) * e, (l.fs || 0) * PI / 2, 0, 'YXZ'); }
+  for (const p of S.scars.piles) { const o = thing(p, () => moundModel(mats, p)); o.position.set(p.x, -p.fix * p.h * .5, p.z); o.rotation.y = p.fs * PI / 2; o.scale.set(1, max(.02, 1 - p.fix), 1 - p.fix * .5); } // 白天工人清掉一點就矮一點
+  for (const l of G.ladders) { if (l.rubble) continue; const z0 = l.foot ?? LAY.ladderFoot, o = thing(l, () => ladMesh(l.len)), th = Math.atan2(l.fs ? -Math.abs(l.tx - l.x) : l.tz - z0, l.h), k = max(0, min(1, l.up)), e = l.gone ? k * k : k; o.position.set(l.x, .05, l.fs ? l.z : z0); o.rotation.set(1.5 + (th - 1.5) * e, (l.fs || 0) * PI / 2, 0, 'YXZ'); }
   for (const s of G.stones) { const o = thing(s, () => { const m = new T.Mesh(rockG, rockM); m.castShadow = true; m.scale.setScalar(s.r); return m; }); o.position.set(s.x, s.y, s.z); if (!s.done) o.rotation.x += .1; }
   for (const b of G.boulders) { const o = thing(b, () => { const m = new T.Mesh(rockG, rockM); m.castShadow = true; m.scale.setScalar(b.r); return m; }); o.position.set(b.x, b.y, b.z); if (b.done === undefined) o.rotation.x += .12; }
   for (const b of G.shots) { const o = thing(b, () => { const g = new T.Group(); g.rock = new T.Mesh(rockG, rockM); g.rock.castShadow = true; g.rock.scale.setScalar(b.r); g.ring = new T.Mesh(new T.RingGeometry(1.9, 2.3, 32).rotateX(-PI / 2), new T.MeshBasicMaterial({ color: 0xff4a2a, transparent: true, opacity: .9, depthWrite: false })); g.ring.position.set(b.at[0], b.at[1] + .06, b.at[2]); g.add(g.rock, g.ring); return g; }); o.rock.position.set(b.x, b.y, b.z); o.ring.visible = !b.done; if (!b.done) { o.rock.rotation.x += .15; const k = 1 + max(0, b.t) * .35; o.ring.scale.set(k, 1, k); } } // 紅圈縮小到底就是落點

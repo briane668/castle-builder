@@ -13,7 +13,7 @@ export const riders = l => G.foes.filter(f => !f.dead && f.zone === 'climb' && f
 const brace = l => { const z = l.fs ? l.z : l.foot ?? LAY.ladderFoot; let n = 0; for (const f of G.foes) if (!f.dead && !f.team && f.zone === 'field' && f.goal === (l.fs ? 'flank' : 'climb') && Math.hypot(f.x - l.x, f.z - z) < 4) n++; return min(4, n) * .1; };
 export const load = l => brace(l) + riders(l).reduce((a, f) => a + (f.armor ? 1.4 : 1) * max(.1, f.s), 0);
 const hands = (l, not) => { let n = 0; if (l.hands) for (const [m, [t, k]] of l.hands) if (m !== not && G.t - t < .15) n += k; return n; };
-const spare = (l, n) => max(0, 1 - load(l) / (LIFT * (l.city ? slant() : 1) * n));
+const spare = (l, n) => l.rubble ? 0 : max(0, 1 - load(l) / (LIFT * (l.city ? slant() : 1) * n));
 /** by 用力氣 k 推這一格，回傳推的速度倍率。大家的力氣加在一起，0 代表推不動。 */
 export function heave(l, by, k = 1) { (l.hands ||= new Map()).set(by, [G.t, k]); return spare(l, hands(l)) * (l.city ? slant() : 1); }
 /** by 加進去之後還是推不動。 */
@@ -32,4 +32,4 @@ export function drop(l) {
 }
 /** 地上的梯子還有沒有人會來扛。等太久沒人來，排隊的人就改攻城門。 */
 export const usable = t => t.kind === 'ladder' && !t.fs && (t.crew.length > 0 || !((t.idle || 0) > 15));
-export const carriers = t => f => !f.dead && !f.team && !f.boss && f.zone === 'field' && f.goal !== 'flee' && !f.way && (f.fs || 0) === (t.fs || 0) && !f.ret && (f.kind === 'militia' || t.kind === 'ladder' && f.kind !== 'bow');
+export const carriers = t => f => !f.dead && !f.team && !f.boss && f.zone === 'field' && f.goal !== 'flee' && !f.way && (f.fs || 0) === (t.fs || 0) && !f.ret && (f.kind === 'militia' || t.kind === 'ladder' && f.kind !== 'bow' && f.kind !== 'berserk' && !f.size);

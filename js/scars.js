@@ -3,7 +3,7 @@
 import { LAY, wallTop } from './layout.js';
 import { S, G, hooks, maxDoor } from './game.js';
 const { abs, min, max, ceil } = Math;
-export const newScars = () => ({ wall: [], door: 0, boards: 0, arrows: [] });
+export const newScars = () => ({ wall: [], piles: [], door: 0, boards: 0, arrows: [] });
 export const gapW = g => .55 + g.n * .4; // 缺口的半寬
 /** 城門破損 0～4：完好、裂開、掉木板、破大洞、撞倒。白天看還沒修完的部分。 */
 export const doorLv = () => { if (G.day) return ceil(S.scars.door); const p = G.doorHp / maxDoor(); return p > .85 ? 0 : p > .6 ? 1 : p > .35 ? 2 : p > 0 ? 3 : 4; };
@@ -14,6 +14,8 @@ export function breach(x) {
   const w = S.scars.wall, W = wallTop(); let g = w.find(g => abs(g.x - x) < 1.3); if (g) { g.n = g.fix < 1 ? min(3, g.n + 1) : max(1, g.n - 1); g.fix = 0; } else w.push(g = { x, n: 1, fix: 0 });
   unstick(a => a.wall && a.y > W && abs(a.x - g.x) < gapW(g) + .2); const k = LAY.stage > 2 ? 'dust' : 'chips'; for (const d of [-.5, .5]) { hooks.fx(k, x + d, W + 1, LAY.wallZ + .9); hooks.fx('chip', x + d, W + 1, LAY.wallZ + .9); } hooks.sfx(LAY.stage > 2 ? 'crash' : 'wood');
 }
+/** 牆被挖塌：牆頂直接缺到最大。 */
+export function cave(x) { breach(x); const g = S.scars.wall.find(g => abs(g.x - x) < 1.3); if (g) g.n = 3; }
 /** 這個位置的牆頂有沒有掩護。 */
 export const gapAt = x => S.scars.wall.some(g => g.fix < .6 && abs(g.x - x) < gapW(g));
 /** 敵人的箭打在矮牆上。 */
@@ -30,9 +32,9 @@ export function keep() { const r = v => +v.toFixed(2); S.scars.arrows = G.stuck.
 export function recall() { G.stuck = S.scars.arrows.map(([x, y, z, dx, dy, dz, big, wall]) => ({ x, y, z, dx, dy, dz, big, wall })); }
 
 // ---- 白天修補：城門一組，牆頂同時最多兩處 ----
-export const sites = () => { const c = S.scars, o = c.wall.filter(g => g.fix < 1).slice(0, 2); if (c.door > 0) o.unshift('door'); return o; };
+export const sites = () => { const c = S.scars, o = c.wall.filter(g => g.fix < 1).slice(0, 2).concat(c.piles.slice(0, 2)); if (c.door > 0) o.unshift('door'); return o; };
 export function mend(dt) {
   const c = S.scars, L = sites(); if (!L.length) return;
-  for (const g of L) if (g === 'door') { const l = ceil(c.door); c.door = max(0, c.door - dt / 3); if (ceil(c.door) < l) c.boards = min(5, c.boards + 1); } else g.fix = min(1, g.fix + dt / (6 + g.n * 3)); if (!sites().length) hooks.mended();
+  for (const g of L) if (g === 'door') { const l = ceil(c.door); c.door = max(0, c.door - dt / 3); if (ceil(c.door) < l) c.boards = min(5, c.boards + 1); } else g.fix = min(1, g.fix + dt / (6 + g.n * 3)); c.piles = c.piles.filter(g => g.fix < 1); if (!sites().length) hooks.mended();
 }
-export function finish() { const c = S.scars; if (c.door > 0) c.boards = min(5, c.boards + 1); c.door = 0; for (const g of c.wall) g.fix = 1; } // 提早開戰就當作趕工完成
+export function finish() { const c = S.scars; if (c.door > 0) c.boards = min(5, c.boards + 1); c.door = 0; c.piles = []; for (const g of c.wall) g.fix = 1; } // 提早開戰就當作趕工完成

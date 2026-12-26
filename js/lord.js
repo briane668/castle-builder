@@ -15,6 +15,7 @@ import { trebZ } from './camp.js';
 import { bayFor, ready, toss } from './wall.js';
 import { splitShield, shove, gash } from './react.js';
 import { lv } from './boon.js';
+import { above, key, digging, hurl } from './brutes.js';
 import { isSide, zoneOf, inTown } from './flank.js';
 import { heave, stuck, topMan, riders, beat, lid } from './ladder.js';
 import { rungTop, operate, crewStart, helper, travel, nearNode, route, regOf, N } from './crew.js';
@@ -47,8 +48,9 @@ export function can(h = G.hero) {
   if (h.down > 0) return { k: 'none', t: '倒地' };
   if (h.lift) return { k: 'none', t: '爬梯中' };
   if (h.zone === 'in') return within(h); { const l = liftBy(h, .45); if (l && !near(h, 2.5)) return { k: 'lift', t: l[1] ? l[0].up : l[0].down, l }; }
-  const onWall = G.foes.some(f => alive(f) && f.zone === h.zone && dist(h, f) < 2.3), l = G.ladders.find(l => !l.gone && l.up >= 1 && l.side === h.zone && abs(l.fs ? l.z - h.z : l.x - h.x) < 1.5);
+  const onWall = G.foes.some(f => alive(f) && f.zone === h.zone && dist(h, f) < 2.3), l = G.ladders.find(l => !l.gone && !l.rubble && l.up >= 1 && l.side === h.zone && abs(l.fs ? l.z - h.z : l.x - h.x) < 1.5);
   if (l && !onWall) { if (!stuck(l, h, might())) return { k: 'push', t: '推倒雲梯', l }; const f = topMan(l); return f ? { k: 'sword', t: '砍梯上的人', f } : { k: 'push', t: '太重，推不動', l }; } if (near(h, 2.5)) return { k: 'sword', t: '揮劍' };
+  { const t = !onWall && G.teams.find(t => digging(t) && at(h, { ...above(t), r: 1.5 })); if (t) return h.rock > G.t ? { k: 'none', t: '搬石頭中', sap: t } : { k: 'sap', t: '砸木棚', sap: t }; }
   const b = bayFor(h); if (b !== null && ready(b)) return { k: 'drop', t: '砸牆腳', b };
   for (const e of G.eng) if (at(h, MACH[e.id])) { const n = X.ENG[e.kind].n; return { k: 'eng', t: e.load < 1 ? n + '・上弦中' : '發射' + n, e }; }
   if (at(h, MACH.door) && G.doorHp > 0 && G.doorHp < X.maxDoor() && G.wood > 0) return { k: 'door', t: `修城門・木料 ${Math.ceil(G.wood / woodMax() * 100)}%` };
@@ -63,15 +65,16 @@ export function alarms() {
   for (const s of [-1, 1]) if (LAY.city && G.arch[s < 0 ? 0 : 1] < 1) { const n = G.foes.filter(f => alive(f) && f.fs === s && inTown(f)).length; if (n) o.push({ id: 'a' + s, x: s * CITY.spur, y: 6.5, z: 8.2, t: `敵人搶拱門 ${n}`, lv: 2 }); }
   if (LAY.city) { const f = G.foes.filter(f => alive(f) && f.zone === 'C'), p = G.cityHp / maxCity(); if (f.length) o.push({ id: 'wC', x: f[0].x, y: f[0].y, z: f[0].z, t: `敵人上外城 ${f.length}`, lv: 2 }); if (p > 0 && p < .6) o.push({ id: 'c', x: 0, y: CITY.h, z: CITY.z, t: `外城門 ${Math.round(p * 100)}%`, lv: 1 }); }
   if (LAY.barb) { const f = G.foes.filter(f => alive(f) && f.zone === 'B'), p = G.barbHp / maxBarb(); if (f.length) o.push({ id: 'wB', x: f[0].x, y: f[0].y, z: f[0].z, t: `敵人上外堡 ${f.length}`, lv: 2 }); else if (p > 0 && p < .6) o.push({ id: 'b', x: 0, y: BARB.h, z: 9.3, t: `外門 ${Math.round(p * 100)}%`, lv: 1 }); }
-  G.ladders.forEach(l => { if (!l.gone) o.push({ id: 'l' + lid(l), ...rungTop(l), t: l.up >= 1 ? riders(l).length ? `雲梯上有 ${riders(l).length} 人` : '推倒雲梯' : '雲梯架起中', lv: l.up >= 1 ? 2 : 1 }); });
-  for (const t of G.teams) if (t.fs) { if (t.st === 'march' && t.crew.length && t.z < SIDE.seen) o.push({ id: 'l' + lid({ fs: t.fs, z: t.wz }), ...rungTop(t), t: '雲梯繞到側面', lv: 1 }); } else if (t.kind === 'ladder' && t.st === 'march' && LAY.city && t.z > CITY.z) { if (t.cx && t.crew.length && t.z < 40) o.push({ id: 'l' + t.cx, ...rungTop({ x: t.cx, city: 1 }), t: '雲梯逼近', lv: 1 }); } else if (t.kind === 'ladder' && t.crew.length && t.z < 16) o.push({ id: 'l' + t.wx, x: t.wx, y: W, z: -4.5, t: '雲梯逼近', lv: 1 });
+  G.ladders.forEach(l => { if (!l.gone) o.push({ id: 'l' + lid(l), ...rungTop(l), t: l.rubble ? riders(l).length ? `缺口衝上 ${riders(l).length} 人` : '牆塌了一個缺口' : l.up >= 1 ? riders(l).length ? `雲梯上有 ${riders(l).length} 人` : '推倒雲梯' : '雲梯架起中', lv: l.up >= 1 ? 2 : 1 }); });
+  for (const t of G.teams) if (digging(t)) o.push({ id: 'p' + key(t), ...above(t), t: `工兵挖牆 ${Math.round(t.dig * 100)}%`, lv: t.dig > .4 ? 2 : 1 });
+  for (const t of G.teams) if (t.kind === 'sap') continue; else if (t.fs) { if (t.st === 'march' && t.crew.length && t.z < SIDE.seen) o.push({ id: 'l' + lid({ fs: t.fs, z: t.wz }), ...rungTop(t), t: '雲梯繞到側面', lv: 1 }); } else if (t.kind === 'ladder' && t.st === 'march' && LAY.city && t.z > CITY.z) { if (t.cx && t.crew.length && t.z < 40) o.push({ id: 'l' + t.cx, ...rungTop({ x: t.cx, city: 1 }), t: '雲梯逼近', lv: 1 }); } else if (t.kind === 'ladder' && t.crew.length && t.z < 16) o.push({ id: 'l' + t.wx, x: t.wx, y: W, z: -4.5, t: '雲梯逼近', lv: 1 });
   for (const t of G.teams) if (t.kind === 'treb' && t.st === 'fire' && t.crew.length) o.push({ id: 't' + t.wx, x: t.x, y: 0, z: t.z, t: `敵方投石車 ${t.crew.length} 人`, lv: 1 });
   const y = G.foes.filter(f => alive(f) && f.zone === 'yard'); if (y.length) o.push({ id: 'y', x: y[0].x, y: 0, z: y[0].z, t: `敵人進城 ${y.length}`, lv: 2 });
   const hall = G.foes.filter(inGate), ram = G.teams.some(t => t.kind === 'ram' && t.z < 1), p = G.doorHp / X.maxDoor();
   if (S.up.murder && MACH.stone && (hall.length > 1 || ram) && !(G.murderCd > 0)) o.push({ id: 's', ...MACH.stone, t: ram ? '砸攻城槌' : `門洞裡有 ${hall.length} 人`, lv: ram || hall.length > 3 ? 2 : 1 });
   if (G.doorHp > 0 && p < .7 && G.wood > 0) o.push({ id: 'd', ...MACH.door, t: `修門 ${Math.round(p * 100)}%`, lv: p < .4 ? 2 : 1 });
   const kp = G.keepHp / maxKeep(), hit = G.foes.some(f => alive(f) && f.siege); if (hit || kp < .7 && G.wood > 0 && !y.length) o.push({ id: 'k', ...MACH.keep, t: `${hit ? '主塔被圍攻' : '修塔門'} ${Math.round(kp * 100)}%`, lv: hit ? 2 : 1 });
-  for (const a of o) { const w = helper({ l: 'push' + a.id.slice(1), s: 'stone', d: 'door', k: 'keep', y: 'fightyard', w: 'fight' + a.id.slice(1) }[a.id[0]]); if (w) { a.lv = 1; a.who = w; } } // 有守軍去處理了
+  for (const a of o) { const w = helper({ l: 'push' + a.id.slice(1), s: 'stone', d: 'door', k: 'keep', p: 'sap' + a.id.slice(1), y: 'fightyard', w: 'fight' + a.id.slice(1) }[a.id[0]]); if (w) { a.lv = 1; a.who = w; } } // 有守軍去處理了
   return o;
 }
 
@@ -101,7 +104,7 @@ function aimAt(h, want) { // 自動挑最近、而且城牆沒有擋住的敵人
 export function order(o) { G.order = G.day || G.over ? null : o; G.hero.way = G.hero.goal = null; }
 /** 點危急標記：直接去處理那件事。 */
 export function answer(id) {
-  const k = id[0]; if (k === 't') { const t = G.teams.find(t => t.kind === 'treb' && 't' + t.wx === id), f = t && t.crew.find(alive); return order(f ? { k: 'foe', f, t } : null); } if (k === 'c') return order({ k: 'go', p: { x: 0, y: CITY.h, z: CITY.z } }); if (k === 'a') return order({ k: 'go', p: { x: +id.slice(1) * CITY.spur, y: spurY(7), z: 7 } }); if (k === 'b') return order({ k: 'go', p: { x: 0, y: BARB.h, z: 9.3 } }); if (k === 's') return order({ k: 'mach', id: 'stone' }); if (k === 'd') return order({ k: 'mach', id: 'door' }); if (k === 'k') { const f = G.foes.find(f => alive(f) && f.siege); return order(f ? { k: 'foe', f } : { k: 'mach', id: 'keep' }); }
+  const k = id[0]; if (k === 'p') { const t = G.teams.find(t => digging(t) && 'p' + key(t) === id); return order(t ? { k: 'sap', t } : null); } if (k === 't') { const t = G.teams.find(t => t.kind === 'treb' && 't' + t.wx === id), f = t && t.crew.find(alive); return order(f ? { k: 'foe', f, t } : null); } if (k === 'c') return order({ k: 'go', p: { x: 0, y: CITY.h, z: CITY.z } }); if (k === 'a') return order({ k: 'go', p: { x: +id.slice(1) * CITY.spur, y: spurY(7), z: 7 } }); if (k === 'b') return order({ k: 'go', p: { x: 0, y: BARB.h, z: 9.3 } }); if (k === 's') return order({ k: 'mach', id: 'stone' }); if (k === 'd') return order({ k: 'mach', id: 'door' }); if (k === 'k') { const f = G.foes.find(f => alive(f) && f.siege); return order(f ? { k: 'foe', f } : { k: 'mach', id: 'keep' }); }
   if (k === 'l' && 'LR'.includes(id[1])) { const l = G.ladders.find(l => !l.gone && 'l' + lid(l) === id); return order(l ? { k: 'ladder', l } : { k: 'go', p: rungTop({ fs: id[1] === 'L' ? -1 : 1, z: +id.slice(2) }) }); }
   if (k === 'l') { const x = +id.slice(1), l = G.ladders.find(l => !l.gone && l.x === x); return order(l ? { k: 'ladder', l } : { k: 'go', p: rungTop({ x, city: LAY.city && !!CITY.lad.includes(abs(x)) }) }); }
   const z = k === 'y' ? 'yard' : id.slice(1), f = G.foes.filter(f => alive(f) && f.zone === z).sort((a, b) => dist(G.hero, a) - dist(G.hero, b))[0]; if (f) order({ k: 'foe', f });
@@ -110,9 +113,11 @@ const canShoot = h => h.zone === 'in' ? !!loopBy(h) : h.zone !== 'yard' && h.zon
 function perchFor(h) { let b = null, d = 1e9; const at = nearNode(h.x, h.gy ?? h.y, h.z, regOf({ x: h.x, y: h.gy ?? h.y, z: h.z }).split('>')[0]); for (const k of ['roof', 'gL', 'gR', ...LAY.city && h.zone === 'C' ? ['cc', 'ssL', 'ssR'] : []]) { const q = route(at, k).d; if (q < d) { d = q; b = N[k]; } } return { x: b[0], y: b[1], z: b[2] }; }
 /** 把命令變成這一格的動作：to 要走去哪，press 要不要出手，hit 是單次按下。 */
 function follow(h, o) {
+  if (o.k === 'foe' && o.f.team && digging(o.f.team)) { o.k = 'sap'; o.t = o.f.team; } // 躲在木棚下的人射不到，改成去砸木棚
   if (o.k === 'go') return { to: o.p, r: .15, end: 1 };
   const block = near(h, 2.3); if (block && block.zone !== 'field' && block.zone !== 'climb') return { press: 1 }; // 路上有人擋著先打
   if (o.k === 'ladder') { if (o.l.gone) return { done: 1 }; const p = rungTop(o.l); return at(h, { ...p, r: .9 }) ? { press: o.l.up >= 1 } : { to: p, r: .3 }; }
+  if (o.k === 'sap') { if (!digging(o.t)) return { done: 1 }; const p = above(o.t); return at(h, { ...p, r: .9 }) ? { press: 1 } : { to: p, r: .3 }; }
   if (o.k === 'mach') { const m = MACH[o.id]; if (!m) return { done: 1 }; if (!at(h, { ...m, r: m.r * .6 })) return { to: m, r: .4 }; const k = can(h).k, own = { stone: 'stone', winch: 'winch', inner: 'inner', door: 'door', keep: 'keep' }[o.id] || 'eng'; if (k !== own) return o.id === 'stone' && G.murderCd > 0 ? {} : k === 'sword' && block ? { press: 1 } : { done: 1 }; return own === 'winch' || own === 'inner' ? { hit: 1, press: 1, done: 1 } : { hit: 1, press: 1 }; }
   let f = o.f; if (!alive(f) && o.t) f = o.f = o.t.crew.find(alive) || f; if (!alive(f) && !canShoot(h)) f = o.f = G.foes.filter(q => alive(q) && (q.zone === 'yard' || q.zone === 'stairs')).sort((a, b) => dist(h, a) - dist(h, b))[0] || f;
   if (alive(f)) { if (f.zone === 'climb') { const l = f.lad && !f.lad.gone ? f.lad : null; if (l) { o.k = 'ladder'; o.l = l; return {}; } }
@@ -141,6 +146,7 @@ export function step(h, dt) {
     else if (c.k === 'inner' && hit) { G.innerWant = G.innerWant ? 0 : 1; G.manualT = G.t; hooks.sfx('chain'); h.yaw = PI; h.push = .5; inp.hit = false; }
     else if (c.k === 'lift' && hit) { board(h, c.l); inp.hit = false; }
     else if (c.k === 'use' && hit) { use(c.u, h); h.push = .4; inp.hit = false; }
+    else if (c.k === 'sap') { hurl(c.sap, h); h.rock = G.t + 1.3; h.yaw = (c.sap.fs || 0) * PI / 2; h.push = .4; inp.hit = false; }
     else if (c.k === 'drop') { toss(c.b, h); h.yaw = 0; h.push = .4; inp.hit = false; }
     else if (c.k === 'winch' && hit) { X.togglePort(); G.manualT = G.t; G.keeperPort = 0; h.yaw = 0; h.push = .5; inp.hit = false; }
     else if (c.k === 'shoot' && h.cool <= 0 && G.aim && !od) { if (h.nook) { h.x = h.nook.x; h.z = h.nook.z; } h.shoot = { free: 1, t: 0 }; inp.hit = false; }

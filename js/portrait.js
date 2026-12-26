@@ -16,7 +16,7 @@ export const OURS = [
     ...DAY.map((s, t) => ({ id: k + t, n: CLASS[k].n, s, d: ['剛入伍，穿自己的舊衣服。', '城主發了成套的裝備。', '裝備換成最好的一套。'][t], make: () => man(k, t) })),
     ...Object.keys(CLASS).filter(q => CLASS[q].lv && CLASS[q].kind === k).map(q => ({ id: q, n: CLASS[q].n, s: `由${CLASS[CLASS[q].from].n}晉階`, d: CLASS[q].d, make: () => man(q, CLASS[q].lv + 1) }))]),
 ];
-const USE = { militia: '人數最多，會架雲梯、扛攻城槌。', shield: '舉著大盾擋箭，盾牌中太多箭會裂開。', knight: '一身重甲，走得慢但打得痛。', bow: '停在城外往牆頭射箭。' };
+const USE = { militia: '人數最多，會架雲梯、扛攻城槌，也會躲在木棚下挖牆腳。', shield: '舉著大盾擋箭，盾牌中太多箭會裂開。', knight: '一身重甲，走得慢但打得痛。', bow: '停在城外往牆頭射箭。', berserk: '沒穿盔甲，跑得最快，兩把斧頭連砍。趁還沒靠近就射倒。', brute: '一錘把人打飛，砸門也最快。很耐射，頭是弱點，怕石頭和弩砲，倒下會壓到自己人。' };
 /** 敵人那一頁：獸人和人類各一張，加上敵將。 */
 export const THEIRS = [1, 0].flatMap(orc => [
   ...Object.keys(USE).map(k => ({ id: k + orc, n: FOE[k].n, s: orc ? '獸人' : '人類', d: USE[k], make: () => foe(k, !!orc) })),
@@ -29,7 +29,7 @@ function open() {
   const scene = new T.Scene(), sun = new T.DirectionalLight(0xffe7bf, 3), rim = new T.DirectionalLight(0xbfd4ff, 1.2), cam = new T.PerspectiveCamera(20, W / H, .1, 40); sun.position.set(-3, 5, 6); rim.position.set(4, 3, -4); cam.position.set(0, 2.1, 10.2); cam.lookAt(0, 1.42, 0); scene.add(new T.HemisphereLight(0xdfe9f5, 0x9a8a66, 2.2), sun, rim); return { R, scene, cam, crowd: new Crowd(scene, 8) };
 }
 function snap(q) {
-  const { R, scene, cam, crowd } = studio ||= open(), a = q.make(), w = a.shield ? 1.05 : .85; // 鏡頭固定，體型大小才比得出來
+  const { R, scene, cam, crowd } = studio ||= open(), a = q.make(), w = a.size ? 1.35 : a.shield ? 1.05 : .85; cam.position.z = a.size ? 16 : 10.2; cam.lookAt(0, a.size ? 2.2 : 1.42, 0); // 鏡頭固定，體型大小才比得出來
   crowd.begin(); for (const [x, yaw] of [[-w, .35], [w, Math.PI + .5]]) { Object.assign(a, { x, yaw, j: null }); pose(a); crowd.person(a); } crowd.end(); R.render(scene, cam); return R.domElement.toDataURL('image/webp', .85);
 }
 function close() { if (!studio) return; studio.scene.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); studio.R.dispose(); studio.R.forceContextLoss(); studio = null; }

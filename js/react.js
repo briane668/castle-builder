@@ -20,7 +20,7 @@ const SOFT = [[2, 3, .25], [2, 4, .25]], APART = [[9, 13, .5], [10, 14, .5], [3,
 function begin(A) {
   const p = Float32Array.from(A.j), q = Float32Array.from(p), R = A.rag = { p, q, t: 0, acc: 0, still: 0, len: BONE.map(([a, b]) => dist(p, a, b)), soft: SOFT.map(([a, b]) => dist(p, a, b)), leg: [dist(p, 9, 13), dist(p, 10, 14)], limp: 0, hit: new Set([A]) };
   const f = A.falling, bx = (A.vx || 0) * (f ? 1 : .8), by = f ? A.vy || 0 : 0, bz = f ? A.vz || 0 : (A.vz || 0) * .8, spin = f ? r2(2) : 0, I = A.imp;
-  for (let i = 0; i < 15; i++) { const u = (p[i * 3 + 1] - A.y) / K - .9; set(i, bx + r2(.25), by + r2(.2), bz + spin * u + r2(.25)); }
+  for (let i = 0; i < 15; i++) { const u = (p[i * 3 + 1] - A.y) / K / (A.size || 1) - .9; set(i, bx + r2(.25), by + r2(.2), bz + spin * u + r2(.25)); }
   if (I) for (const [i, w] of { head: [[2, 1], [1, .45]], torso: [[1, .8], [3, .7], [4, .7], [0, .5]], arm: [[I.b > 0 && (I.b === 3 || I.b === 5) ? 4 : 3, 1.2], [1, .3]], leg: [[I.b > 0 && (I.b === 7 || I.b === 9) ? 12 : 11, 1.1], [13, .5], [0, .3]], all: [...Array(15)].map((_, i) => [i, 1]) }[I.part] || []) add(i, I.x * w, I.y * w, I.z * w);
   R.limp = I && I.part === 'head' ? .05 : f ? 0 : .4; A.falling = 0; // 被射頭會直接癱軟，其他人會先踉蹌
   if (!A.unarmed) toss(A, 'arm', 8, bx * .6 + r2(1), 1 + random() * 1.5, bz * .6 + r2(1)); if (A.shield) toss(A, 'kite', 7, bx + r2(.8), 1.2, bz + r2(.8)); A.shield = 0; A.unarmed = 1; if (helmOf(A) && random() < .35) doff(A, bx, 1.5, bz); if (A.cuts) split(A);
@@ -33,12 +33,12 @@ const dist = (p, a, b) => hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1]
 function link(p, a, b, l, k, minOnly) { a *= 3; b *= 3; const x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2], d = sqrt(x * x + y * y + z * z) || 1e-4; if (minOnly && d >= l) return; const s = (d - l) / d * .5 * k; p[a] += x * s; p[a + 1] += y * s; p[a + 2] += z * s; p[b] -= x * s; p[b + 1] -= y * s; p[b + 2] -= z * s; }
 /** R.keep：守軍倒在牆上會被矮牆和護欄擋住，不會穿出去摔到城外。 */
 function tick(A, R) {
-  const { p, q } = R; R.keep = A.mine && A.y > 1 && !R.drag; let mv = 0, land = 0; R.t += H; const drag = .995, on = R.on || EVERY, all = !R.on, o = on[0] * 3;
+  const { p, q } = R; R.keep = A.mine && A.y > 1 && !R.drag; let mv = 0, land = 0; R.t += H; const Q = K * (A.size || 1), drag = .995, on = R.on || EVERY, all = !R.on, o = on[0] * 3;
   for (const k of on) { const i = k * 3, x = p[i], y = p[i + 1], z = p[i + 2], c = v => max(-.45, min(.45, v)); p[i] += c((x - q[i]) * drag); p[i + 1] += c((y - q[i + 1]) * drag - 14 * H * H); p[i + 2] += c((z - q[i + 2]) * drag); q[i] = x; q[i + 1] = y; q[i + 2] = z; }
   for (let n = 0; n < 7; n++) {
-    if (all) { BONE.forEach(([a, b], i) => link(p, a, b, R.len[i], 1)); SOFT.forEach(([a, b, k], i) => link(p, a, b, R.soft[i], k)); } else { for (const [a, b, i] of R.bones) link(p, a, b, R.len[i], 1); for (const [a, b, k, i] of R.soft2) link(p, a, b, R.soft[i], k); } for (const [a, b, l] of all ? APART : R.apart) link(p, a, b, l * K, .8, 1); if (R.pins) for (const [k, x, y, z, s] of R.pins) { const i = k * 3; p[i] += (x - p[i]) * s; p[i + 1] += (y - p[i + 1]) * s; p[i + 2] += (z - p[i + 2]) * s; } // 被人抓著的關節
+    if (all) { BONE.forEach(([a, b], i) => link(p, a, b, R.len[i], 1)); SOFT.forEach(([a, b, k], i) => link(p, a, b, R.soft[i], k)); } else { for (const [a, b, i] of R.bones) link(p, a, b, R.len[i], 1); for (const [a, b, k, i] of R.soft2) link(p, a, b, R.soft[i], k); } for (const [a, b, l] of all ? APART : R.apart) link(p, a, b, l * Q, .8, 1); if (R.pins) for (const [k, x, y, z, s] of R.pins) { const i = k * 3; p[i] += (x - p[i]) * s; p[i + 1] += (y - p[i + 1]) * s; p[i + 2] += (z - p[i + 2]) * s; } // 被人抓著的關節
     if (R.t < R.limp) { if (all || A.live[13]) link(p, 9, 13, R.leg[0], .7); if (all || A.live[14]) link(p, 10, 14, R.leg[1], .7); }
-    for (const k of on) { const i = k * 3, r = RAD[k] * K; if (n === 0 && !R.drag && solid(p[i], p[i + 1], p[i + 2]) && !solid(q[i], q[i + 1], q[i + 2])) { p[i] = q[i]; p[i + 2] = q[i + 2] + .01; q[i + 2] = p[i + 2] - .012; }
+    for (const k of on) { const i = k * 3, r = RAD[k] * Q; if (n === 0 && !R.drag && solid(p[i], p[i + 1], p[i + 2]) && !solid(q[i], q[i + 1], q[i + 2])) { p[i] = q[i]; p[i + 2] = q[i + 2] + .01; q[i + 2] = p[i + 2] - .012; }
       if (n === 0 || n === 6) R['g' + k] = floorY(p[i], q[i + 1], p[i + 2]); if (R.keep && (n === 0 || n === 6) && !floors(p[i], p[i + 2]).some(f => abs(f[0] - A.y) < 1.2)) { R['g' + k] = max(R['g' + k], A.y); p[i] += (p[0] - p[i]) * .06; p[i + 2] += (p[2] - p[i + 2]) * .06; if (k === 0) { p[0] = q[0]; p[2] = q[2]; } } const g = R['g' + k] + r; if (p[i + 1] < g) { const v = q[i + 1] - p[i + 1]; if (n === 0 && v > .06) land = max(land, v); p[i + 1] = g; if (n === 6) { q[i] += (p[i] - q[i]) * .38; q[i + 2] += (p[i + 2] - q[i + 2]) * .38; q[i + 1] = g + min(0, (p[i + 1] - q[i + 1]) * -.1); } } }
   }
   for (const k of on) for (let i = k * 3; i < k * 3 + 3; i++) mv = max(mv, abs(p[i] - q[i]));
@@ -64,7 +64,7 @@ export function land(A, dt) {
   const x = A.x + v.x * dt, z = A.z + v.z * dt, k = 1 - min(1, dt * 10); v.x *= k; v.z *= k; if (A.zone === 'yard' || A.zone === 'field' ? !solid(x, A.y + 1, z) : floors(x, z).some(f => abs(f[0] - A.y) < .3)) { A.x = x; A.z = z; } else A.shove = null;
 }
 /** 打退一段距離（公尺）。在牆上只沿著牆退，才不會掉出去。 */
-export function shove(A, dx, dz, m) { A.shove = A.zone === 'yard' ? { x: dx * m * 10, z: dz * m * 10 } : { x: Math.sign(dx || 1) * m * 10, z: 0 }; A.blow = null; }
+export function shove(A, dx, dz, m) { if (A.size) m *= .25; A.shove = A.zone === 'yard' ? { x: dx * m * 10, z: dz * m * 10 } : { x: Math.sign(dx || 1) * m * 10, z: 0 }; A.blow = null; }
 /** 打中的樣子：人閃一下；鐵甲冒火花，盾牌掉木屑，其他人噴血。 */
 /** 依對方出的招，把人打得往那一邊歪。 */
 export const knockAside = (f, by) => { const m = by.swing && MOVES[by.move]; if (m) f.jolt = m.side * .95; };

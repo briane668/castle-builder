@@ -1,7 +1,7 @@
 // 敵軍營地的模型：帳篷、柵欄、旗幟、營火和排在前面的攻城器具。擺什麼由 camp.js 決定。
 import * as T from '../lib/three.module.min.js';
 import { Batch, buildCatapult, ground, ladder } from './castle.js';
-import { ramModel } from './props.js';
+import { ramModel, shedModel } from './props.js';
 import { S, G } from './game.js';
 import { LAY } from './layout.js';
 import { waiting } from './camp.js';
@@ -23,7 +23,7 @@ export function makeCamp(scene, mats) {
     if (c.fence) for (let x = -31; x <= 31; x += .85) { if (Math.abs(x) < 4 || Math.abs(Math.abs(x) - 14) < 2.6) continue; const z = Z - 10 + sin(x * .7) * .3, y = ground(x, z); B.beam('log', V(x, y - .3, z), V(x + sin(x * 9) * .08, y + 1.7 + sin(x * 5) * .2, z - .5), .11, 6); if (Math.abs(x) < 30) B.beam('log', V(x, y + .8, z - .2), V(x + .85, y + .8, z - .2), .06, 5); } // 朝城堡的尖木樁，留三個出口
     if (c.on) for (const s of [-1, 1]) standard(B, s * 4.6, Z - 9, 6); if (c.boss) for (const s of [-1, 1]) standard(B, s * 4, Z + 20, 7.5);
     if (c.w.bows && c.on) for (const x of [18, 21, 24]) { const z = Z - 8, y = ground(x, z); B.geo('straw', new T.CylinderGeometry(.62, .62, .3, 14).rotateX(PI / 2 - .2).translate(x, y + 1.15, z)); B.geo('red', new T.CylinderGeometry(.2, .2, .33, 10).rotateX(PI / 2 - .2).translate(x, y + 1.15, z)); for (const s of [-1, 1]) B.beam('log', V(x + s * .4, y, z - .4), V(x + s * .2, y + 1.7, z - .1), .05, 5); } // 弓手的靶
-    g = B.build(mats); for (const o of c.gear) { const m = o.kind === 'ram' ? ramModel(mats) : o.kind === 'treb' ? buildCatapult(mats) : (() => { const L = new Batch(); ladder(L, V(0, 0, -3), V(0, .25, 3), .38); return L.build(mats); })(); m.position.set(o.x, ground(o.x, o.z) + (o.kind === 'ladder' ? .2 : .05), o.z); m.rotation.y = o.yaw; if (o.kind === 'treb') m.scale.setScalar(1.45); if (m.rock) m.rock.visible = false; g.add(m); gear.push([o, m]); }
+    g = B.build(mats); for (const o of c.gear) { const m = o.kind === 'ram' ? ramModel(mats) : o.kind === 'sap' ? shedModel(mats) : o.kind === 'treb' ? buildCatapult(mats) : (() => { const L = new Batch(); ladder(L, V(0, 0, -3), V(0, .25, 3), .38); return L.build(mats); })(); m.position.set(o.x, ground(o.x, o.z) + (o.kind === 'ladder' ? .2 : .05), o.z); m.rotation.y = o.yaw; if (o.kind === 'treb') m.scale.setScalar(1.45); if (m.rock) m.rock.visible = false; g.add(m); gear.push([o, m]); }
     scene.add(g);
   }
   return {
@@ -42,7 +42,7 @@ export function makeCamp(scene, mats) {
 }
 /** 軍情面板打開時，在營地上標出有什麼。回傳 [[名稱, x, y, z], …]。 */
 export function campTags() {
-  const c = G.camp; if (!c || !c.on) return []; const o = [], Z = LAY.spawnZ, N = { ladder: '雲梯', ram: '攻城槌', treb: '投石車' };
+  const c = G.camp; if (!c || !c.on) return []; const o = [], Z = LAY.spawnZ, N = { ladder: '雲梯', ram: '攻城槌', treb: '投石車', sap: '挖牆木棚' };
   for (const k in N) { const L = c.gear.filter(q => q.kind === k); if (L.length) o.push([`${N[k]} ${L.length}`, L[0].x, 3.4, L[0].z]); }
-  for (const [n, t, x, z] of [[c.w.shields, S.orcs ? '盾衛' : '盾兵', -15, 0], [c.w.bows, S.orcs ? '獵手' : '弓手', 21, 0], [c.w.knights, S.orcs ? '勇士' : '重甲兵', -6, 12]]) if (n) o.push([`${t} ${n}`, x, 3.2, Z + z]); if (c.w.chief) o.push(['敵將 ' + c.w.chief.name, 0, 4.2, Z - 4]); return o;
+  for (const [n, t, x, z] of [[c.w.shields, S.orcs ? '盾衛' : '盾兵', -15, 0], [c.w.bows, S.orcs ? '獵手' : '弓手', 21, 0], [c.w.knights, S.orcs ? '勇士' : '重甲兵', -6, 12], [c.w.berserks, '狂戰士', 0, 3.5], [c.w.brutes, '巨漢', .5, 8.5]]) if (n) o.push([`${t} ${n}`, x, 3.2, Z + z]); if (c.w.chief) o.push(['敵將 ' + c.w.chief.name, 0, 4.2, Z - 4]); return o;
 }
