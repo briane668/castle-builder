@@ -42,7 +42,7 @@ export function hold(f) {
   if (abs(z) < 1.15 && !(G.cityHp <= 0 && a < 1.55)) { if (G.cityHp <= 0 && a < 2.2) f.x = sign(f.x) * 1.5; else f.z = CITY.z + (z > -.6 ? 1.2 : -1.2); } else if (z < 0 && f.z > .6 && a > CITY.spur - 1.5) f.x = sign(f.x) * (CITY.spur - 1.5);
 }
 /** 潰逃的人從外城門出去；門還沒破就沒有路，只好繼續打。 */
-export function flee(f) { if (!LAY.city || f.z > CITY.z + 1.2) return null; if (G.cityHp > 0) { f.goal = 'gate'; return null; } return abs(f.x) > 1.2 ? { x: f.lane, z: min(f.z + 3, CITY.z - 2.2) } : { x: f.x, z: CITY.z + 3 }; }
+export function flee(f) { if (!LAY.city || f.z > CITY.z + 1.2) return null; if (G.cityHp > 0) { f.goal = 'gate'; return null; } return abs(f.x) > 1.2 ? { x: max(-1.1, min(1.1, f.lane)), z: min(f.z + 3, CITY.z - 2.2) } : { x: f.x, z: CITY.z + 3 }; }
 const wallMen = () => { const L = S.men.filter(m => m.zone === 'C'), h = G.hero; if (h.zone === 'C' && !(h.down > 0)) L.push(h); return L.filter(m => m.z > CITY.z - 1.2); };
 /** 爬上外城牆的敵人：先打牆上的人，沒人了就從牆內的梯子下去。 */
 export function onWall(f, sp, dt, h) {

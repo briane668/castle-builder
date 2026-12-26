@@ -7,7 +7,7 @@ const V = (x, y, z) => new T.Vector3(x, y, z);
 export function vol(a, b, w, h, o = {}) {
   const L = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, dx = (b[0] - a[0]) / L, dz = (b[2] - a[2]) / L, s = (b[1] - a[1]) / L, ux = -dz, uz = dx;
   const at = (p, q, y) => V(p[0] + ux * w * q, p[1] + y, p[2] + uz * w * q), C = [a, b].map(p => [at(p, -1, 0), at(p, 1, 0), at(p, 1, h), at(p, -1, h)]);
-  const P = [[-dx, 0, -dz, a], [dx, 0, dz, b], [-ux, 0, -uz, C[0][0].toArray()], [ux, 0, uz, C[0][1].toArray()], [s * dx, -1, s * dz, [a[0], a[1] + .03, a[2]]], [-s * dx, 1, -s * dz, [a[0], a[1] + h, a[2]]]].map(([x, y, z, p]) => [x, y, z, x * p[0] + y * p[1] + z * p[2]]);
+  const P = [[-dx, 0, -dz, a], [dx, 0, dz, b], [-ux, 0, -uz, C[0][0].toArray()], [ux, 0, uz, C[0][1].toArray()], [s * dx, -1, s * dz, [a[0], a[1] + .001, a[2]]], [-s * dx, 1, -s * dz, [a[0], a[1] + h, a[2]]]].map(([x, y, z, p]) => [x, y, z, x * p[0] + y * p[1] + z * p[2]]);
   return box({ P, C, L, w, h, dir: [dx, dz], ...o }, C.flat());
 }
 const box = (v, pts) => { v.lo = [0, 1, 2].map(i => Math.min(...pts.map(p => p.getComponent(i)))); v.hi = [0, 1, 2].map(i => Math.max(...pts.map(p => p.getComponent(i)))); return v; };

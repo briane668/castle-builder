@@ -19,14 +19,14 @@ export function leaf(B, x, y, z, a, w, h, iron = 1) {
   const c = cos(a), s = sin(a), p = (k, u, q, o, l, t, d) => B.box(k, x + u * c + o * s, y + q, z - u * s + o * c, l, t, d, a), n = Math.max(2, near(w / .28));
   for (let i = 0; i < n; i++) p('dark', (i + .5) * w / n, .02 + i % 2 * .015, 0, w / n - .015, h - .06, .09); for (const q of iron > 1 ? [.18, .5, .82] : [.22, .76]) p('iron', w * .46, h * q, 0, w * .9, iron > 1 ? .2 : .1, .13); p('iron', w * .84, h * .48, 0, .07, .2, .17);
 }
-/** 石階，從 a 到 b，半寬 w。 */
+/** 石階，從 a 到 b，半寬 w。兩側伸進牆裡，才不會漏縫。 */
 function steps(B, { a, b, w }) {
   const up = a[1] < b[1] ? [a, b] : [b, a], [p, q] = up, l = hypot(q[0] - p[0], q[2] - p[2]), h = q[1] - p[1], n = Math.max(2, near(h / .28)), r = atan2(q[0] - p[0], q[2] - p[2]);
-  for (let i = 0; i < n; i++) { const t = (i + .5) / n; B.box('flag', p[0] + (q[0] - p[0]) * t, p[1] + h * i / n - .16, p[2] + (q[2] - p[2]) * t, w * 2 - .06, h / n + .15, l / n + .02, r); }
+  for (let i = 0; i < n; i++) { const t = (i + .5) / n; B.box('flag', p[0] + (q[0] - p[0]) * t, p[1] + h * i / n - .16, p[2] + (q[2] - p[2]) * t, w * 2 + .22, h / n + .15, l / n + .02, r); }
 }
 /** P 裡面是各批三角形：O 主體、Q 城門樓、Co 角塔、Kp 主塔、Fr 外堡正面、Up 樓板、In 不挖洞的東西。 */
 export function hollow(P, up) {
-  floors(0, 0); const st = LAY.stage, { O, Q, Co, Kp, Fr, Up, In } = P, cuts = [], big = up.city && LAY.city, barb = up.barb >= 2 && LAY.barb >= 2;
+  floors(0, 0); const st = LAY.stage, { O, Q, Co, Kp, Fr, Up, In } = P, cuts = [], W = new Batch(), big = up.city && LAY.city, barb = up.barb >= 2 && LAY.barb >= 2;
   const home = (x, y, z) => z < -20.8 && z > -30.6 && abs(x) < 6 ? Kp : st && abs(x) < 11.7 && z > -9.2 && z < .62 ? Q : st > 2 && hypot(abs(x) - LAY.wallOut, z - LAY.wallZ) < 3.9 ? Co : O, add = (v, b) => { cuts.push(v); if (b) line(b.lining ||= new Batch(), v); };
   for (const c of IN.cuts) { if (!barb && c.a[2] > .8 && c.a[2] < 12 && abs(c.a[0]) < 6 || !big && (abs(c.a[0]) > 30 || c.a[2] > 15)) continue; add(vol(c.a, c.b, c.w, c.h, c), home((c.a[0] + c.b[0]) / 2, c.a[1], (c.a[2] + c.b[2]) / 2)); }
   for (const l of IN.loops) { // 外窄內寬的箭孔
@@ -38,8 +38,8 @@ export function hollow(P, up) {
     if (!d.main) for (const q of d.two ? [-1, 1] : [1]) { const u = q * (d.w + .02), g = d.a + (q > 0 ? -.62 : PI + .62), w = d.two ? d.w : d.w * 2 - .06; leaf(In, d.x + u * cos(d.a) + .2 * sin(d.a), d.y, d.z - u * sin(d.a) + .2 * cos(d.a), g, w, d.h - .05); }
   }
   for (const f of IN.flats) if (f.slab && (big || f.g[1] !== 'T' && !(f.g[0] === 'c'))) if (barb || f.g[1] !== 'W') disc(Up, f.slab[0], f.x, f.z, f.slab[1], f.y - .005, .1);
-  if (barb && LAY.barb > 2 && up.barb > 2) for (const s of [-1, 1]) { const r = BARB.tr - SHELL, y = st > 1 ? BASE : 0; cuts.push(round(s * BARB.tx, BARB.tz, r, y - .1, BARB.h - .35)); well(O, s * BARB.tx, BARB.tz, r, y - .1, BARB.h - .35, 1); }
-  if (big) for (const [, x, z, r, roof] of ctowers()) { const q = r - SHELL, h = CITY.h; cuts.push(round(x, z, q, CLOW - .1, h - .3)); well(O, x, z, q, CLOW - .1, h - .3, 1); if (roof) { cuts.push(round(x, z, q, h + .01, h + 3.2)); well(O, x, z, q, h, h + 3); } }
+  if (barb && LAY.barb > 2 && up.barb > 2) for (const s of [-1, 1]) { const r = BARB.tr - SHELL, y = st > 1 ? BASE : 0; cuts.push(round(s * BARB.tx, BARB.tz, r, y - .1, BARB.h - .35)); well(W, s * BARB.tx, BARB.tz, r, y - .1, BARB.h - .35, 1); }
+  if (big) for (const [, x, z, r, roof] of ctowers()) { const q = r - SHELL, h = CITY.h; cuts.push(round(x, z, q, CLOW - .1, h - .3)); well(W, x, z, q, CLOW - .1, h - .3, 1); if (roof) { cuts.push(round(x, z, q, h + .01, h + 3.2)); well(W, x, z, q, h, h + 3); } }
   for (const l of IN.lifts) { if (!big && (abs(l.a[0]) > 30 || l.a[2] > 15) || !barb && l.a[2] > 5 && l.a[2] < 12) continue; // 爬梯、樓板上的洞和掀開的木蓋
     const { a, b } = l, y = b[1], d = l.yaw === 0 ? 1 : -1, x = a[0], z = a[2]; ladder(In, V(x, a[1], z + d * .3), V(x, y + .85, z + d * .4), .3);
     if (l.open) { cuts.push(vol([x, y + .02, z], [b[0], y + .02, b[2]], .42, 1.5)); continue; }
@@ -49,6 +49,7 @@ export function hollow(P, up) {
   // 圓塔本來就是空心的：伸進房間裡的洞壁要修掉
   const rooms = []; if (st > 1) for (const s of [-1, 1]) { const G = LAY.gate, r = (x, z, q, h) => rooms.push(round(s * x, z, (q - 1.1) * .966, -.2, h - .4)); r(G.tx, G.tz, G.r, TOWERH); if (st > 2) { r(LAY.wallOut, LAY.wallZ, LAY.cr, CORNERH); r(LAY.wallOut, LAY.back, LAY.cr * .86, CORNERH * .92); } }
   for (const b of new Set([O, Q, Co, Kp, Fr])) { carve(b, cuts); const L = b.lining; if (!L) continue; carve(L, [...cuts, ...rooms]); for (const k in L.m) { const q = b.b(k), m = L.m[k]; for (const c of ['p', 'n', 'u']) for (let i = 0; i < m[c].length; i++) q[c].push(m[c][i]); } }
+  carve(W, cuts.filter(v => v.P.length === 6).map(v => ({ ...v, lo: [v.lo[0], v.lo[1] - .1, v.lo[2]], P: v.P.map(n => n[1] === -1 ? [n[0], n[1], n[2], n[3] + .1] : n) }))); /* 往下多挖一點，門口地上才不會留一條門檻 */ for (const k in W.m) { const q = O.b(k); for (const c of ['p', 'n', 'u']) for (let i = 0; i < W.m[k][c].length; i++) q[c].push(W.m[k][c][i]); } // 圓房間的內壁最後才放，不然會被房間自己挖掉
   carve(Up, cuts.filter(v => v.P.length === 6 && !v.k));
   for (const s of IN.steps) if (s.ladder) up.barb && ladder(In, V(...s.a), V(...s.b).add(V(0, .3, 0)), s.w - .02); else steps(Up, s);
 }

@@ -101,7 +101,7 @@
   - 站在箭孔後面的人有 `nook`，箭從孔口 `nx, nz` 射出，角度限制在 `ARC` 內，由 `through()` 判斷。敵弓手不選 `zone` 是 `in` 的人。
   - 城主的室內動作在 `lord.js` 的 `within()`，主塔房間的用途在 `keep.js` 的 `USES`。
   - 畫面：`castle.high` 是樓上（城主在底層時藏起來），`castle.corner` 是角塔外殼，`castle.keep` 是主塔，城主進主塔時換成 `buildKeepInside()`。都由 `main.js` 的 `enter()` 切換。
-- **打通檢查** `tools/open.js`：沿著每條室內和牆頂的路、每個門和箭孔打光線，模型上有東西擋著就回報。
+- **打通檢查** `tools/open.js`：沿著每條室內和牆頂的路、每個門和箭孔打光線，模型上有東西擋著就回報；也貼著每座圓塔的牆腳往下看，地板沒接到牆就回報漏縫。新的圓塔地板要比內壁大一點，內壁放進 `hollow.js` 的 `W`。
 - **重疊面** `tools/zfight.js`：找出城堡模型裡看得到、朝向相同又在同一平面的兩種材質，這種面會閃爍。
 - **看穿城門樓**：`buildCastle` 把城門樓外殼收進另一個 Batch，放在 `g.shell`。`main.js` 的 `fade()` 換成半透明材質，內部（`buildInside`）一直在，只是平常被擋住。
 - **勝負**：`G.keepHp` 歸零才設 `G.over`，上限是 `keep.js` 的 `maxKeep()`。敵人進內院先找附近的守軍打，沒有就走 `game.js` 的 `siege()`：最多 `FRONT` 人佔塔門前的格子砸門，其他人在後面圍著。`G.fell` 記這一波外牆是否失守。`MACH.keep` 是修塔門的位置，城主和守軍共用 `G.wood`。

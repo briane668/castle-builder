@@ -9,6 +9,9 @@ async function blocked(st, up = {}) {
   let n = 0; for (const [u, v] of E) { if (!indoor(u) && !indoor(v) || I.liftOn(u, v)) continue; n++; for (const y of [1.1, 1.7]) { const w = hit([N[u][0], N[u][1] + y, N[u][2]], [N[v][0], N[v][1] + y, N[v][2]]); if (w) { bad.push(`${u}-${v} ${w}`); break; } } }
   for (const l of I.IN.loops) { n++; const s = Math.sin(l.face), e = Math.cos(l.face), w = hit([l.x, l.y + 1.75, l.z], [l.wx + s * .4, l.y + 1.75, l.wz + e * .4]); if (w) bad.push(l.n + ' ' + w); }
   for (const d of I.IN.doors) { n++; const s = Math.sin(d.a), e = Math.cos(d.a), w = hit([d.x + s * 1.2, d.y + 1.3, d.z + e * 1.2], [d.x - s * (d.d + .1), d.y + 1.3, d.z - e * (d.d + .1)]); if (w) bad.push(d.t + ' ' + w); }
+  const O = new T.Vector3(), rooms = st < 2 ? [] : [['城門塔', L.LAY.gate.tx, L.LAY.gate.tz, [I.BASE, I.LEVEL]]]; // 圓塔的牆腳：貼著牆往下看，要看到地板
+  if (st > 2) rooms.push(['角塔', L.LAY.wallOut, L.LAY.wallZ, [I.BASE, I.LEVEL]], ['後角塔', L.LAY.wallOut, L.LAY.back, [I.BASE, I.LEVEL]]); if (st > 1 && up.barb > 2) rooms.push(['外堡小塔', L.BARB.tx, L.BARB.tz, [I.BASE]]); if (st > 3) for (const [id, x, z] of I.ctowers()) if (x > 0) rooms.push(['王城塔' + id, x, z, [I.CLOW]]);
+  for (const [t, x, z, F] of rooms) for (const y of F) for (let i = 0; i < 24; i++) { n++; const s = Math.sin((i + .37) * Math.PI / 12), e = Math.cos((i + .37) * Math.PI / 12), h = y + .7, w = hit([x, h, z], [x + s * 5, h, z + e * 5]); if (!w || I.IN.lifts.some(l => Math.abs(l.b[1] - y) < .3 && Math.hypot(Math.abs(l.b[0]) - x - s * 2, l.b[2] - z - e * 2) < 1.2)) continue; const p = w.split('@')[1].split(','), r = Math.hypot(p[0] - x, p[2] - z) - .12, f = hit([x + s * r, h, z + e * r], [x + s * r, y - 1, z + e * r]); if (!f || +f.split(',')[1] < y - .2) bad.push(`${t}牆腳漏縫 ${f} ${i}`); }
   return { n, bad };
 }
 module.exports = { blocked };

@@ -22,7 +22,7 @@ export function buildInside(L, H, up, cut) {
   // 看穿時留下的骨架：通道兩側矮牆、樓板的梁和殺人孔的木框
   for (const s of [-1, 1]) {
     B = L; B.box('stone', s * 2.62, -.1, -4.05, .5, .75, 8.7); const [bx, bz] = bedAt(s); B.box('dark', bx, .05, bz + 1.15, 1, .3, 2.5); B.box('straw', bx, .35, bz + 1.15, .9, .1, 2.4); B.box('canvas', bx, .45, bz + 2.1, .7, .12, .4);
-    if (!cut) if (s2) { for (const [q, f] of [[L, BASE], [H, LEVEL]]) { if (f === LEVEL) disc(q, 'wood', s * G.tx, G.tz, 3.45, f - .01, .14); else disc(q, 'flag', s * G.tx, G.tz, 3.45, f - .01, .1); ring(q, 'stone', 'plaster', s * G.tx, G.tz, 3.42, 3.75, f - .1, a => f + (Math.cos(a - (f === LEVEL ? -s * 1.25 : Math.PI + .28 * s)) > .93 ? 0 : .55), 0, Math.PI * 2, 48); } H.box('wood', s * 3, y - .13, -2.6, 1.9, .14, 1.15); }
+    if (!cut) if (s2) { for (const [q, f] of [[L, BASE], [H, LEVEL]]) { if (f === LEVEL) disc(q, 'wood', s * G.tx, G.tz, G.r - 1, f - .01, .14); else disc(q, 'flag', s * G.tx, G.tz, G.r - 1, f - .01, .1); } /* 地板伸進牆裡一點，牆腳才不會有縫 */ H.box('wood', s * 3, y - .13, -2.6, 1.9, .14, 1.15); }
     else { L.box('flag', s * 3.95, -.1, -4.1, 2.5, .11, 7.6); H.box('wood', s * 3.75, y - .13, -4.1, 2.8, .14, 7.5); for (const [q, f] of [[L, 0], [H, y]]) { q.box('stone', s * 5.25, f, -4.1, .3, .6, 7.8); q.box('stone', s * 4, f, -.3, 2.6, .6, .25); q.box('stone', s * (f ? 4 : 4.85), f, -7.9, f ? 2.6 : .7, .6, .25); } }
     B = H; B.box('dark', s * 2.2, y - .3, -4.05, .2, .28, 8.6); // 樓板的梁
   }
@@ -41,7 +41,7 @@ export function buildInside(L, H, up, cut) {
 }
 /** 正面角塔的兩層房間。 */
 export function buildCorner(L, H) {
-  for (const s of [-1, 1]) for (const [B, f] of [[L, BASE], [H, LEVEL]]) { const cx = s * LAY.wallOut, cz = LAY.wallZ; disc(B, f > 2 ? 'wood' : 'flag', cx, cz, 2.6, f - .01, .12); ring(B, 'stone', 'plaster', cx, cz, 2.56, 2.85, f - .1, a => f + (f < 2 && Math.cos(a - Math.atan2(-s * 1.9, -2.6)) > .9 ? 0 : .5), 0, Math.PI * 2, 40); }
+  for (const s of [-1, 1]) for (const [B, f] of [[L, BASE], [H, LEVEL]]) { const cx = s * LAY.wallOut, cz = LAY.wallZ; disc(B, f > 2 ? 'wood' : 'flag', cx, cz, LAY.cr - 1, f - .01, .12); }
   fittings(L, H, g => /^n[2-5]/.test(g));
 }
 /** 外觀：內閘門的鐵箍拱門和火籃，通道箭孔的木造遮棚。 */
