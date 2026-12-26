@@ -7,6 +7,7 @@ import { icon } from './icons.js';
 import { IN, where } from './inside.js';
 import { rungTop } from './crew.js';
 import { above } from './brutes.js';
+import { LOOT, iconOf } from './loot.js';
 import { ARMS, held, rank, toward, nextArm, ROMAN } from './arms.js';
 import { inp, can, alarms, order, answer } from './lord.js';
 const $ = q => document.querySelector(q), { sin, cos, min, max, hypot, PI, abs } = Math;
@@ -30,6 +31,7 @@ function drawTags() {
   for (const [k, p, t, ic] of places(h, inn)) { const q = at(p.x, p.y + (inn ? .3 : 1.6), p.z); if (q[0] < 50 || q[0] > W - 50 || q[1] < 60 || used.some(u => abs(u[0] - q[0]) < 60 && abs(u[1] - q[1]) < 22)) continue; used.push([q[0], q[1], 30]); tag(k, 'mk', icon(ic) + t).style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,0)`; }
   for (const b of LAY.bays) { const n = prey(b).length, p = at(b, wallTop() + .2, -3.9); if (!n || hypot(h.x - b, h.z + 4) > 14 || p[0] < 50 || p[0] > W - 50 || used.some(u => abs(u[0] - p[0]) < 70 && abs(u[1] - p[1]) < 26)) continue; tag('b' + b, 'mk', ready(b) ? `牆腳 ${n} 人` : '搬石頭中').style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,0)`; }
   { const f = G.foes.find(f => f.boss && !f.dead); if (f) { const p = at(f.x, f.y + 4.6, f.z); if (p[0] > 40 && p[0] < W - 40 && p[1] > 60 && p[1] < H - 20) tag('boss', 'mk boss', `${icon('chief')}${f.boss.name}<i><u style="width:${Math.ceil(max(0, f.hp) / f.max * 100)}%"></u></i>`).style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-100%)`; } }
+  for (const o of G.loot) { const p = at(o.x, o.y + 2, o.z); if (p[0] > 40 && p[0] < W - 40 && p[1] > 60 && p[1] < H - 20) tag('lt' + o.k, 'mk loot', icon(iconOf(o.k)) + LOOT[o.k].n).style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-100%)`; }
   for (const b of G.bodies) { const w = b.wound; if (!w || w.done) continue; const p = at(b.j[0], b.j[1] + 1.5, b.j[2]); if (p[0] < 40 || p[0] > W - 40 || p[1] < 60 || p[1] > H - 20) continue; tag('w' + b.name, 'mk hurt', w.lay ? w.tend ? `${b.name}・包紮中` : `${b.name}・等人包紮` : `${b.name}・${w.by ? '拖回帳篷' : '重傷'} ${Math.ceil(w.t)} 秒`).style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-100%)`; }
   if (!eye.on) { const p = at(h.x, h.y + 3.3, h.z), off = p[0] < 14 || p[0] > W - 14 || p[1] < 60 || p[1] > H - 14, dx = p[0] - W / 2, dy = p[1] - H / 2, ar = !off ? '▼' : abs(dx) / W > abs(dy) / H ? (dx > 0 ? '▶' : '◀') : dy > 0 ? '▼' : '▲'; tag('me', off ? 'me off' : 'me', off ? `${ar} 你` : ar).style.transform = `translate(${min(W - 40, max(40, p[0]))}px,${min(H - 40, max(80, p[1]))}px) translate(-50%,-${off ? 50 : 100}%)`; }
   for (const [k, e] of tags) if (!e.live) { e.remove(); tags.delete(k); }

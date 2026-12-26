@@ -18,4 +18,4 @@ export function crown(f, c) {
   const hp = (180 + 60 * c.n) * (c.hp || 1) * (f.armor ? .75 : c.kind === 'bow' ? .7 : 1);
   return Object.assign(f, { boss: c, hp, max: hp, dmg: f.dmg * 1.5, gold: 30 + 6 * c.n, goal: c.goal, spear: 0, roar: 0, build: f.build ? 1.45 : f.build, look: null, shHp: (f.shHp || 95) * 2 });
 }
-export function slain(f) { S.trophy = 1; S.slain++; hooks.alert(`敵將「${f.boss.name}」倒下！明天多一張卡可選`); hooks.sfx('victory'); }
+export function slain(f, item) { S.trophy = 1; S.slain++; hooks.alert(`敵將「${f.boss.name}」倒下！${item ? `掉下「${item}」，走過去撿` : '明天多一張卡可選'}`); hooks.sfx('victory'); }

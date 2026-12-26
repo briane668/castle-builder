@@ -1,6 +1,7 @@
 // 城誌只顯示當局資料。城名用文字節點，避免玩家輸入被解析成標記。
 import { cls } from './troops.js';
 import { badge } from './icons.js';
+import { ROLE } from './realm.js';
 import { S, G, RANK, rank, banners, heraldry, appoint, relieve, isCaptain } from './game.js';
 
 export function setupLedger(onSave, onFocus) {
@@ -11,7 +12,7 @@ export function setupLedger(onSave, onFocus) {
   function records() {
     const active = [...S.men].sort((a,b) => b.kills - a.kills);
     const rows = [...active, ...S.hurt, ...S.memorial.slice().reverse()];
-    get('.counts').textContent = `在役 ${active.length}　休養 ${S.hurt.length}　陣亡 ${S.memorial.length}`;
+    get('.counts').textContent = `在役 ${active.length}　休養 ${S.hurt.length}　住民 ${S.folks.length}　陣亡 ${S.memorial.length}`;
     list.replaceChildren();
     for (const m of rows) {
       const row = document.createElement('div'), info = document.createElement('div');
@@ -19,7 +20,7 @@ export function setupLedger(onSave, onFocus) {
       const status = m.wave ? `第 ${m.wave} 波陣亡` : serving ? cls(m).n : '休養中';
       const title = document.createElement('b');
       title.textContent = (captain ? '★ 隊長 ' : '') + m.name + ' · ' + RANK[rank(m)];
-      info.append(title, document.createElement('br'), `${status}　出戰 ${m.served || 0} 波　擊倒 ${m.kills} 人`);
+      info.append(title, document.createElement('br'), `${m.from ? m.from + '逃來的' : ''}${status}　出戰 ${m.served || 0} 波　擊倒 ${m.kills} 人`);
       row.innerHTML = badge(m.cls || m.kind, cls(m).lv); row.append(info);
       if (m.wave) row.className = 'fallen';
       function action(text, fn) {
@@ -32,6 +33,7 @@ export function setupLedger(onSave, onFocus) {
       });
       list.append(row);
     }
+    for (const f of S.folks) { const row = document.createElement('div'), info = document.createElement('div'), t = document.createElement('b'), q = ROLE[f.r]; t.textContent = f.name + ' · ' + q.n; info.append(t, document.createElement('br'), `${f.from}逃來的，第 ${f.wave} 波後住進城裡。${q.d}`); row.innerHTML = badge(q.icon); row.append(info); list.append(row); }
   }
   get('form').onsubmit = e => {
     e.preventDefault();

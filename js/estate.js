@@ -3,12 +3,14 @@ import { S, G, UP, save, tradeDiscount } from './game.js';
 import { fit } from './layout.js';
 import { wardersKills } from './gate.js';
 import { pose } from './pose.js';
+import { vigor } from './food.js';
+import { helpers } from './realm.js';
 
 /** 每棟房子最多一個選擇，寫在它的面板裡，每個白天都能改。第一項是預設。 */
 export const USES = {
   farm: {
     sell: { n: '賣糧', d: '守住這一波後收成換成金幣。' },
-    store: { n: '留糧', d: '這一波不賣糧。守軍吃飽上陣，體力每級多 10%。' }
+    store: { n: '留糧', d: '這一波不賣糧。每級多存 10 份糧，守軍吃飽上陣，體力每級多 10%。' }
   },
   smithy: {
     arrow: { n: '破甲箭', d: '你和弓箭手的箭更能射穿重甲，每級都更痛。' },
@@ -32,7 +34,7 @@ export function choose(k, v) {
 export const feed = () => S.men.forEach(manFresh);
 
 /** 留糧時的體力倍率。磨坊把麥子磨成麵包，效果多一半。 */
-export const foodHp = () => using('farm', 'store') ? 1 + .1 * S.up.farm * (S.up.mill ? 1.5 : 1) : 1;
+export const foodHp = () => vigor() * (using('farm', 'store') ? 1 + .1 * S.up.farm * (S.up.mill ? 1.5 : 1) : 1);
 /** 有麵包吃的傷兵當晚就能歸隊。 */
 export const bread = () => using('farm', 'store') && S.up.mill > 0;
 /** 弓箭射中重甲時留下的傷害比例，沒有破甲箭是 0.32。 */
@@ -82,5 +84,5 @@ export function muster() {
     const at = fit({ x: 12.6 - i * 1.3, z: -13, g: 'yard' }, []);
     const m = { x: at.x, y: 0, z: at.z, home: { x: at.x, y: 0, z: at.z }, name: '村民', kind: 'archer', act: 'idle', zone: 'yard', yaw: 0, mine: 1, folk: 1, unarmed: 1, seed: (i * .37 + .2) % 1, t: i, phase: 0, mv: 0, wait: 0 };
     pose(m); return m;
-  });
+  }).concat(helpers());
 }

@@ -1,4 +1,5 @@
 // 主塔：每升一階多一層，每層二選一，選定後本局不能換。純規則，不碰畫面。
+import { lives } from './realm.js';
 import { S, G, lastWave, waveOf, save, load, shoot, aimFrom, hooks } from './game.js';
 import { LAY, KEEPF } from './layout.js';
 import { lv } from './boon.js';
@@ -15,7 +16,7 @@ export const keepLv = () => { if (G.day) return 0; const p = G.keepHp / maxKeep(
 // ---- 主塔的強化：石門起每升一階多開一級 ----
 export const WORKS = ['kwall', 'kloop', 'karm', 'kmail', 'kbell'];
 /** 守軍的攻擊、體力、出手速度倍率。 */
-export const attack = () => (1 + .1 * S.up.karm) * (1 + .06 * lv('atk')), vigor = () => 1 + .1 * S.up.kmail, haste = () => (G.drumT > G.t ? 1.25 : 1) * (1 + .08 * S.up.kbell) * (1 + .05 * lv('quick'));
+export const attack = () => (1 + .1 * S.up.karm) * (1 + .06 * lv('atk')), vigor = () => 1 + .1 * S.up.kmail, haste = () => (G.drumT > G.t ? 1.25 : 1) * (1 + .08 * S.up.kbell) * (1 + .05 * lv('quick')) * (lives('bard') ? 1.06 : 1);
 /** 箭孔的位置，每級多兩個。 */
 const LOOPS = [[-2.6, 3.6], [2.6, 3.6], [-4.6, 8], [4.6, 8], [-4.3, 12.2], [4.3, 12.2]];
 export function garrison() { G.loops = LOOPS.slice(0, 2 * S.up.kloop).map(([x, y], i) => ({ x, y: y - 1.95, z: LAY.keep.front + .4, mine: 1, loop: 1, zone: 'top', kind: 'archer', cd: 1 + i * .5, kills: 0 })); }

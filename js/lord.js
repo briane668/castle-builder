@@ -6,6 +6,7 @@ import { CITY, SIDE, spurY, BARB, LAY, MACH, floors, wallTop } from './layout.js
 import { clamp, turn } from './util.js';
 import { HIT, pose } from './pose.js';
 import * as AR from './arms.js';
+import { has } from './loot.js';
 import * as X from './game.js';
 import { loopBy, liftBy, board, ride } from './inside.js';
 import { USES, useBy, useLeft, use } from './keep.js';
@@ -33,7 +34,7 @@ const inGate = f => alive(f) && f.zone === 'field' && abs(f.x) < 2.2 && f.z < .4
 
 /** 城主推梯的力氣，守軍一個人是 1。 */
 const off = (a, b) => abs(atan2(sin(a - b), cos(a - b)));
-const might = () => 1.3 * (1 + .35 * lv('strong'));
+const might = () => 1.3 * (1 + .35 * lv('strong')) * (has('boots') ? 1.4 : 1);
 /** 在房間裡：離哪樣東西最近，就用哪樣。 */
 function within(h) {
   const L = [], add = (m, r, o) => { const d = abs(h.y - m.y) < 1 ? hypot(h.x - m.x, h.z - m.z) : 9; if (d < r) L.push([d / r, o]); }, l = loopBy(h); if (l) add(l, .75, l.idle && !G.foes.some(f => alive(f) && X.through(h, l, f, 50)) ? { k: 'none', t: '外面沒有敵人' } : G.aim && off(G.aim.yaw, l.face) > X.ARC ? { k: 'none', t: '轉向箭孔' } : { k: 'shoot', t: l.face === PI ? '從後窗射箭' : '從箭孔射箭', loop: l });
@@ -81,7 +82,7 @@ export function alarms() {
 
 const nextCut = h => G.t - (h.lastHit ?? -9) < 1.2 ? (h.combo || 0) % AR.chain(AR.held()).length + 1 : 1;
 function strikeFoes(h) { // 一劍掃過面前的人，一劍比一劍重；連續第三劍會把人打飛。每種武器的差別都寫在 arms.js
-  const K = AR.held(), W = AR.ARMS[K], rk = AR.rank(K), fury = h.fury > 0 ? 1.5 : 1; h.via = K; h.fury = max(0, (h.fury || 0) - 1);
+  const K = AR.held(), W = AR.stat(K), rk = AR.rank(K), fury = h.fury > 0 ? 1.5 : 1; h.via = K; h.fury = max(0, (h.fury || 0) - 1);
   h.combo = h.cut || nextCut(h); h.lastHit = G.t; const big = h.combo > 2, w = min(2, h.combo - 1), i = h.combo - 1, stab = h.combo > 3; const spin = K === 'great' && big && rk > 1 ? rk - 1 : 0, wh = big && !stab ? lv('whirl') + spin : 0, R = stab ? 3.4 + (rk > 2 ? .8 : 0) : W.reach + wh * .5, many = (stab ? 6 : W.many) + wh * 2; let n = 0, dead = 0, off = null, offs = 0, hard = 0, wood = 0, cut = 0;
   for (const f of G.foes) {
     if (!alive(f) || f.team || dist(h, f) > R || abs(f.y - h.y) > 1.8 || n >= many) continue; const dx = f.x - h.x, dz = f.z - h.z, d = hypot(dx, dz) || 1; if (!wh && d > .7 && (dx * sin(h.yaw) + dz * cos(h.yaw)) / d < .1) continue; if (stab && abs(dx * cos(h.yaw) - dz * sin(h.yaw)) > 1.1) continue; n++;
@@ -137,7 +138,7 @@ export function step(h, dt) {
   if (h.down > 0) { h.down -= dt; h.fall = min(1, (h.fall || 0) + dt * 3); h.mv = 0; h.draw = 0; h.shoot = null; if (h.down <= 0) { h.fall = 0; h.hp = rest().hp; } inp.hit = false; return void pose(h); }
   if (h.lift) { inp.hit = false; h.shoot = h.nook = null; h.draw = h.raise = h.swing = 0; if (ride(h, dt)) { h.gy = h.y; const f = floorAt(h.x, h.z, h.y); if (f) h.zone = f[1]; } h.vx = h.vz = 0; h.gy = h.y; return void pose(h); }
   h.nook = h.zone === 'in' ? loopBy(h) || null : null; h.hp = min(100, h.hp + dt * (h.zone === 'in' ? 9 : 3)); /* 屋裡安全，恢復得快 */ if (hypot(inp.x, inp.z) > .1 || inp.act || inp.hit) G.order = null; const od = G.order, au = od ? follow(h, od) : {}; if (au.done) G.order = null;
-  const c = can(h), press = inp.act || inp.hit || au.press, hit = inp.hit || au.hit, inl = min(1, hypot(inp.x, inp.z)); let busy = null, sp = 5.6 * (1 + .12 * lv('swift')); const arm = 1 + .35 * lv('strong');
+  const c = can(h), press = inp.act || inp.hit || au.press, hit = inp.hit || au.hit, inl = min(1, hypot(inp.x, inp.z)); let busy = null, sp = 5.6 * (1 + .12 * lv('swift')) * (has('mantle') ? 1.12 : 1); const arm = (1 + .35 * lv('strong')) * (has('boots') ? 1.4 : 1);
 
   // 動作
   if (h.swing) { const w = h.swing; h.swing += dt * AR.ARMS[AR.held()].sp[(h.cut || 1) - 1] * (h.fury > 0 ? 1.4 : 1); if (h.cut === 4 && w > .16 && w < HIT + .06) { const v = dt * (AR.rank('sword') > 2 ? 15 : 11), f = floorAt(h.x + sin(h.yaw) * v, h.z + cos(h.yaw) * v, h.gy ?? h.y); if (f && abs(f[0] - (h.gy ?? h.y)) < .3) { h.x += sin(h.yaw) * v; h.z += cos(h.yaw) * v; } } if (w < HIT && h.swing >= HIT) strikeFoes(h); if (h.swing > 1) h.swing = h.heavy = 0; sp *= .45; }

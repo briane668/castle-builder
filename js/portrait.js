@@ -5,6 +5,7 @@ import { pose } from './pose.js';
 import { S, G, FOE, bornFoe } from './game.js';
 import { CLASS } from './troops.js';
 import { CHIEF } from './warlord.js';
+import { actor } from './realm.js';
 const W = 300, H = 250, base = { x: 0, z: 0, y: 0, phase: 0, mv: 0, t: 0, seed: .3, look: null, j: null, swing: 0, stag: 0, fall: 0, poise: 1 };
 const man = (k, tier) => { const c = CLASS[k], kind = c.kind; return { ...base, mine: 1, kind, cls: k, tier, act: kind === 'sword' ? 'melee' : kind === 'xbow' ? 'xbow' : 'bow', raise: kind === 'xbow' ? 1 : 0, shield: kind === 'sword' && k !== 'halberd' ? 1 : 0, spear: k === 'spear' ? 1 : 0, two: k === 'halberd' ? 1 : 0 }; };
 const foe = (k, orc, o = {}) => Object.assign(bornFoe(k, 0, 0, { orc, seed: k === 'militia' ? .9 : .3 }), { yaw: 0, spear: 0, roar: 0, phase: 0, poise: 1, look: null, j: null }, o);
@@ -21,7 +22,9 @@ const USE = { militia: '人數最多，會架雲梯、扛攻城槌，也會躲�
 export const THEIRS = [1, 0].flatMap(orc => [
   ...Object.keys(USE).map(k => ({ id: k + orc, n: FOE[k].n, s: orc ? '獸人' : '人類', d: USE[k], make: () => foe(k, !!orc) })),
   { id: 'chief' + orc, n: '敵將', s: orc ? '獸人' : '人類', d: '每三波帶頭來攻，體型大一圈，披著自己旗色的披風。', make: () => { const f = foe('knight', !!orc, { boss: CHIEF.ram }); if (orc) f.build = 1.45; return f; } }]);
-const shots = new Map(), key = q => [q.id, S.stage, S.up.karm, S.up.kmail, S.taken, G.hero.gear, JSON.stringify(S.arms)].join(); let queue = [], studio = null, idle = 0;
+/** 門口的倖存者。 */
+export const caller = c => ({ id: 'c' + c.seed, make: () => ({ ...base, ...actor(c), x: 0, yaw: 0, poise: 0, look: null, j: null }) });
+const shots = new Map(), key = q => [q.id, S.stage, S.up.karm, S.up.kmail, S.taken, G.hero.gear, JSON.stringify(S.arms), S.loot].join(); let queue = [], studio = null, idle = 0;
 /** 已經拍好的畫像，還沒拍就回傳空字串。 */
 export const shot = q => shots.get(key(q)) || '';
 function open() {
