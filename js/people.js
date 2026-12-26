@@ -6,7 +6,7 @@ import { using } from './estate.js';
 import { S as SAVE } from './game.js';
 
 const HIDE = [0x74844c, 0x687357, 0x889458, 0x52664a];
-const CAP = 640, C = (h, g, b) => g === undefined ? new T.Color(h) : new T.Color(h, g, b);
+const CAP = 700, C = (h, g, b) => g === undefined ? new T.Color(h) : new T.Color(h, g, b);
 function paint(g, fn) { g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const q = fn(p.getX(i), p.getY(i), p.getZ(i)); c.set([q.r, q.g, q.b], i * 3); } g.setAttribute('color', new T.BufferAttribute(c, 3)); return g; }
 function merge(L) { const n = { position: [], normal: [], color: [] }; for (let g of L) { if (!g.attributes.color) g = paint(g, () => C(0xffffff)); if (g.index) g = g.toNonIndexed(); for (const k in n) for (const v of g.attributes[k].array) n[k].push(v); } const o = new T.BufferGeometry(); for (const k in n) o.setAttribute(k, new T.Float32BufferAttribute(n[k], 3)); return o; }
 const lathe = (P, n = 10) => new T.LatheGeometry(P.map(([r, y]) => new T.Vector2(r, y)), n), at = (g, x, y, z, rx = 0, ry = 0, rz = 0) => { g.rotateX(rx); g.rotateY(ry); g.rotateZ(rz); return g.translate(x, y, z); }, tint = (g, h) => paint(g, () => C(h));
@@ -113,7 +113,7 @@ function geos() {
 export class Crowd {
   constructor(scene) {
     this.p = {}; const g = geos(), std = new T.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: T.DoubleSide }), env = skyEnv(), metal = new T.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .45 }), steel = new T.MeshStandardMaterial({ vertexColors: true, roughness: .27, metalness: .88, envMap: env, envMapIntensity: 1.25, side: T.DoubleSide }), rings = mailMaterial(env);
-    for (const k in g) { const xr = k === 'xr', m = new T.InstancedMesh(g[k].attributes.color || xr ? g[k] : paint(g[k], () => C(0xffffff)), xr ? new T.MeshBasicMaterial({ color: 0x2e0906, blending: T.AdditiveBlending, depthFunc: T.GreaterDepth, depthWrite: false }) : MAIL_PARTS.includes(k) ? rings : STEEL_PARTS.includes(k) || ['kettle', 'nasal', 'great', 'halberd'].includes(k) ? steel : ['sword', 'pauldron', 'chest'].includes(k) ? metal : std, k === 'arrow' || k === 'bit' ? 900 : CAP); m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3); m.frustumCulled = false; m.castShadow = !xr && k !== 'string'; m.receiveShadow = !xr; m.renderOrder = xr ? 1 : 2; m.count = 0; scene.add(m); this.p[k] = { m, a: m.instanceMatrix.array, c: m.instanceColor.array, n: 0, cap: m.instanceMatrix.count }; }
+    for (const k in g) { const xr = k === 'xr', m = new T.InstancedMesh(g[k].attributes.color || xr ? g[k] : paint(g[k], () => C(0xffffff)), xr ? new T.MeshBasicMaterial({ color: 0x2e0906, blending: T.AdditiveBlending, depthFunc: T.GreaterDepth, depthWrite: false }) : MAIL_PARTS.includes(k) ? rings : STEEL_PARTS.includes(k) || ['kettle', 'nasal', 'great', 'halberd'].includes(k) ? steel : ['sword', 'pauldron', 'chest'].includes(k) ? metal : std, k === 'bit' ? 2200 : k === 'arrow' ? 900 : CAP); m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3); m.frustumCulled = false; m.castShadow = !xr && k !== 'string'; m.receiveShadow = !xr; m.renderOrder = xr ? 1 : 2; m.count = 0; scene.add(m); this.p[k] = { m, a: m.instanceMatrix.array, c: m.instanceColor.array, n: 0, cap: m.instanceMatrix.count }; }
   }
   begin() { for (const k in this.p) this.p[k].n = 0; }
   end() { for (const k in this.p) { const q = this.p[k]; q.m.count = q.n; q.m.instanceMatrix.needsUpdate = q.m.instanceColor.needsUpdate = true; } }
@@ -124,6 +124,8 @@ export class Crowd {
     const c = q.n * 3; const g = this.glow || 0, m = 1 + g * 1.6, p = g * .55; q.c[c] = col.r * m + p; q.c[c + 1] = col.g * m + p * .9; q.c[c + 2] = col.b * m + p * .75; q.n++;
   }
   bit(x, y, z, r, col) { const s = r * .7; this.seg('bit', x, y, z, x + .01, y + s, z + .02, 1, 0, .3, col, s, s, s); }
+  /** 飛在空中的血滴，順著飛的方向拉長。 */
+  drop(b, w) { const v = Math.hypot(b.vx, b.vy, b.vz) || 1; this.seg('bit', b.x, b.y, b.z, b.x + b.vx / v, b.y + b.vy / v, b.z + b.vz / v, .3, 0, 1, b.c, b.r * w, b.r * w, b.r * w * (1.2 + Math.min(2.6, v * .4))); }
   arrow(x, y, z, dx, dy, dz, k = 1, col = WHITE) { const l = 1.05 * k; this.seg('arrow', x - dx * l * .92, y - dy * l * .92, z - dz * l * .92, x, y, z, .3, 1, .2, col, 1.3 * k, 1.3 * k, l * 1.1); } // (x,y,z) 是箭尖
   /** 掉在地上的頭盔、盾牌、武器。 */
   prop(p) {
@@ -131,32 +133,41 @@ export class Crowd {
     if (p.k !== 'arm') return void this.seg(p.k, ...at, ...up, ...p.r, L.sh, S, S, S); if (A.act === 'bow') this.seg('bow', ...at, ...up, p.u[2], 0, -p.u[0], L.wood, 1.25, .17 * L.bow, 1.32 * L.bow); else this.seg(A.act === 'xbow' ? 'xbow' : A.spear ? 'spear' : L.arm, ...at, ...up, ...p.r, WHITE, S, S, S);
   }
   xray(A, col = WHITE) { const j = A.j; for (const [a, b] of [[0, 2], [3, 7], [4, 8], [9, 13], [10, 14]]) this.seg('xr', j[a * 3], j[a * 3 + 1], j[a * 3 + 2], j[b * 3], j[b * 3 + 1], j[b * 3 + 2], 1, 0, .2, col, a ? .9 : 1.9); }
+  /** 插在屍體上的箭跟著骨頭走。斷掉的部位只畫自己身上那幾支。 */
+  stuckIn(A, fx, fy, fz, U, sx, sy, sz) { const j = A.j, lv = A.live, n = Math.hypot(sx, sy, sz) || 1; for (const q of A.arrows) { const [, a, b] = PARTS[q.b]; if (lv && !(lv[a] && lv[b])) continue; const v = [0, 1, 2].map(i => j[a * 3 + i] + (j[b * 3 + i] - j[a * 3 + i]) * q.t), d = [sx / n * q.d[0] + U[0] * q.d[1] + fx * q.d[2], sy / n * q.d[0] + U[1] * q.d[1] + fy * q.d[2], sz / n * q.d[0] + U[2] * q.d[1] + fz * q.d[2]]; this.arrow(v[0] + d[0] * .1, v[1] + d[1] * .1, v[2] + d[2] * .1, ...d); } }
   /** 剛被打中的人會亮一下。 */
   person(A, captain = false) { this.glow = A.flash || 0; this.body(A, captain); this.glow = 0; }
+  /** 斷口：一團紅肉，中間露出骨頭。 */
+  stumps(A) { const j = A.j; for (const [a, b] of A.stumps) { const i = a * 3, k = b * 3, dx = j[i] - j[k], dy = j[i + 1] - j[k + 1], dz = j[i + 2] - j[k + 2], l = Math.hypot(dx, dy, dz) || 1, r = a === 0 ? .2 : a > 8 ? .125 : .09, o = [dx / l, dy / l, dz / l], x = j[i], y = j[i + 1], z = j[i + 2]; this.seg('bit', x, y, z, x + o[0], y + o[1], z + o[2], o[2], 0, -o[0], FLESH, r * SCALE, r * SCALE * (a === 0 ? .72 : 1), r * .6); this.seg('bit', x + o[0] * .05, y + o[1] * .05, z + o[2] * .05, x + o[0], y + o[1], z + o[2], o[2], 0, -o[0], BONEC, r * .4, r * .4, r * .75); } }
+  /** 下半身自己躺著時，借髖和膝的方向補出看不見的上身，裙甲才有依據。 */
+  prop0(j) { const m = k => [(j[27 + k] + j[30 + k]) / 2, (j[33 + k] + j[36 + k]) / 2], u = [0, 1, 2].map(k => m(k)[0] - m(k)[1]), n = Math.hypot(...u) || 1, h = [0, 1, 2].map(k => j[27 + k] - j[30 + k]), q = Math.hypot(...h) || 1; for (let k = 0; k < 3; k++) { j[3 + k] = j[k] + u[k] / n * .7; j[6 + k] = j[k] + u[k] / n; j[9 + k] = j[3 + k] + h[k] / q * .25; j[12 + k] = j[3 + k] - h[k] / q * .25; } }
   body(A, captain) {
-    const j = A.j, L = A.look || (A.look = look(A)), s = Math.sin(A.yaw), c = Math.cos(A.yaw), S = SCALE, P = i => [j[i * 3], j[i * 3 + 1], j[i * 3 + 2]], sg = (k, a, b, col, w) => this.seg(k, j[a * 3], j[a * 3 + 1], j[a * 3 + 2], j[b * 3], j[b * 3 + 1], j[b * 3 + 2], s, 0, c, col, w);
+    const lv = A.live, on = i => !lv || lv[i], trunk = !A.piece, hips = trunk ? on(9) && on(10) || on(9) !== on(10) : A.piece === 'half'; if (A.stumps) { if (A.piece === 'half') this.prop0(A.j); else if (A.piece) { const q = A.j, [a, b] = { head: [1, 2], armL: [7, 3], armR: [8, 4], legL: [13, 9], legR: [14, 10] }[A.piece]; for (let i = 0; i < 3; i++) if (a === 1) q[i] = 2 * q[3 + i] - q[6 + i]; else { q[i] = q[a * 3 + i]; q[3 + i] = q[b * 3 + i]; } } this.stumps(A); } // 斷肢自己的上下方向
+    if (lv) { const q = A.j; for (const [k, h] of [[11, 9], [12, 10]]) if (!lv[k]) for (let i = 0; i < 3; i++) q[k * 3 + i] = q[h * 3 + i] - (q[3 + i] - q[i]) * .4; } // 斷腿那側的裙擺跟著身體
+    const j = A.j, L = A.look || (A.look = look(A)), s = Math.sin(A.yaw), c = Math.cos(A.yaw), S = SCALE, P = i => [j[i * 3], j[i * 3 + 1], j[i * 3 + 2]], sg = (k, a, b, col, w) => on(a) && on(b) && this.seg(k, j[a * 3], j[a * 3 + 1], j[a * 3 + 2], j[b * 3], j[b * 3 + 1], j[b * 3 + 2], s, 0, c, col, w);
     const pel = P(0), nk = P(1), hd = P(2), ux = nk[0] - pel[0], uy = nk[1] - pel[1], uz = nk[2] - pel[2], ul = Math.hypot(ux, uy, uz) || 1, U = [ux / ul, uy / ul, uz / ul];
     let fx = s, fy = 0, fz = c; const dt = fx * U[0] + fz * U[2]; fx -= U[0] * dt; fy = -U[1] * dt; fz -= U[2] * dt; if (Math.hypot(fx, fy, fz) < .3) { fx = 0; fy = A.fallDir > 0 ? -1 : 1; fz = 0; }
     if (A.rag) { const a = j[9] - j[12], b = j[10] - j[13], e = j[11] - j[14]; fx = b * U[2] - e * U[1]; fy = e * U[0] - a * U[2]; fz = a * U[1] - b * U[0]; const n = Math.hypot(fx, fy, fz) || 1; fx /= n; fy /= n; fz /= n; } // 躺著時由肩線決定正面
     const sx = j[9] - j[12], sy = j[10] - j[13], sz = j[11] - j[14], tf = [sy * U[2] - sz * U[1], sz * U[0] - sx * U[2], sx * U[1] - sy * U[0]].map(v => -v); // 胸口跟著肩線轉
     if (tf[0] * fx + tf[1] * fy + tf[2] * fz < 0) for (let i = 0; i < 3; i++) tf[i] *= -1;
-    this.seg('torso', ...pel, ...nk, ...tf, L.top, S * L.bulk); const kx = (j[33] + j[36]) / 2, ky = (j[34] + j[37]) / 2, kz = (j[35] + j[38]) / 2, m = L.robe; this.seg(A.orc ? 'tatters' : 'skirt', pel[0] + U[0] * .06, pel[1] + U[1] * .06, pel[2] + U[2] * .06, pel[0] + (kx - pel[0]) * m, pel[1] + (ky - pel[1]) * m, pel[2] + (kz - pel[2]) * m, fx, fy, fz, L.top, S * L.bulk * .95, S * (.8 + (A.mv || 0) * .3));
-    if (A.orc) this.seg('harness', ...pel, ...nk, ...tf, WHITE, S * L.bulk);
-    if (A.orc && A.armor) this.seg('plates', ...pel, ...nk, ...tf, WHITE, S * L.bulk);
+    if (trunk) this.seg('torso', ...pel, ...nk, ...tf, L.top, S * L.bulk); const kx = (j[33] + j[36]) / 2, ky = (j[34] + j[37]) / 2, kz = (j[35] + j[38]) / 2, m = L.robe; if (hips) this.seg(A.orc ? 'tatters' : 'skirt', pel[0] + U[0] * .06, pel[1] + U[1] * .06, pel[2] + U[2] * .06, pel[0] + (kx - pel[0]) * m, pel[1] + (ky - pel[1]) * m, pel[2] + (kz - pel[2]) * m, fx, fy, fz, L.top, S * L.bulk * .95, S * (.8 + (A.mv || 0) * .3));
+    if (A.orc && trunk) this.seg('harness', ...pel, ...nk, ...tf, WHITE, S * L.bulk);
+    if (A.orc && A.armor && trunk) this.seg('plates', ...pel, ...nk, ...tf, WHITE, S * L.bulk);
     const plated = L.limb === 'plate', mailed = L.limb === 'mail';
-    if (L.mt && !L.tabard) this.seg('mtorso', ...pel, ...nk, ...tf, LINK, S * L.bulk); if (L.coat) this.seg(this.lite ? 'coatFar' : 'coat', ...pel, ...nk, ...tf, L.coat, S * L.bulk); if (L.cuir) this.seg('cuirass', ...pel, ...nk, ...tf, L.steel, S * L.bulk);
-    if (L.cuir || L.ms || L.mt) { const n = L.cuir ? .56 : .66, d = [kx - pel[0], ky - pel[1], kz - pel[2]]; this.seg(L.cuir ? 'fauld' : 'mskirt', pel[0] + U[0] * .06, pel[1] + U[1] * .06, pel[2] + U[2] * .06, pel[0] + d[0] * n, pel[1] + d[1] * n, pel[2] + d[2] * n, fx, fy, fz, L.cuir ? L.steel : LINK, S * L.bulk * (L.tabard ? .9 : 1), S * (.86 + (A.mv || 0) * .3) * (L.tabard ? .9 : 1)); }
-    if (plated) { const st = L.steel, joint = (k, i, to, ref) => { const a = P(i), b = P(to); let q = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; const n = Math.hypot(...q) || 1; this.seg(k, ...a, a[0] + q[0] / n, a[1] + q[1] / n, a[2] + q[2] / n, ...ref, st, S, S, S); };
+    if (!trunk) { /* 斷下來的部位沒有軀幹 */ } else if (L.mt && !L.tabard) this.seg('mtorso', ...pel, ...nk, ...tf, LINK, S * L.bulk); if (L.coat && trunk) this.seg(this.lite ? 'coatFar' : 'coat', ...pel, ...nk, ...tf, L.coat, S * L.bulk); if (L.cuir && trunk) this.seg('cuirass', ...pel, ...nk, ...tf, L.steel, S * L.bulk);
+    if (hips && (L.cuir || L.ms || L.mt)) { const n = L.cuir ? .56 : .66, d = [kx - pel[0], ky - pel[1], kz - pel[2]]; this.seg(L.cuir ? 'fauld' : 'mskirt', pel[0] + U[0] * .06, pel[1] + U[1] * .06, pel[2] + U[2] * .06, pel[0] + d[0] * n, pel[1] + d[1] * n, pel[2] + d[2] * n, fx, fy, fz, L.cuir ? L.steel : LINK, S * L.bulk * (L.tabard ? .9 : 1), S * (.86 + (A.mv || 0) * .3) * (L.tabard ? .9 : 1)); }
+    if (plated) { const st = L.steel, joint = (k, i, to, ref) => { if (!on(to) || !on(i)) return; const a = P(i), b = P(to); let q = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; const n = Math.hypot(...q) || 1; this.seg(k, ...a, a[0] + q[0] / n, a[1] + q[1] / n, a[2] + q[2] / n, ...ref, st, S, S, S); };
       sg('rarm', 3, 5, st, S); sg('rarm', 4, 6, st, S); sg('rfore', 5, 7, st, S); sg('rfore', 6, 8, st, S); sg('rthigh', 9, 11, st); sg('rthigh', 10, 12, st); sg('rshin', 11, 13, st); sg('rshin', 12, 14, st); if (!this.lite) { joint('couter', 5, 7, [sx, sy, sz]); joint('couter', 6, 8, [-sx, -sy, -sz]); joint('poleyn', 11, 13, [fx, fy, fz]); joint('poleyn', 12, 14, [fx, fy, fz]); } }
     if (mailed) { for (const [a, b] of [[3, 5], [4, 6], [5, 7], [6, 8]]) sg('mlimb', a, b, LINK, S * 1.05); for (const [a, b] of [[9, 11], [10, 12]]) sg('mlimb', a, b, LINK, S * 1.42); }
     const armWidth = A.orc ? S * L.bulk * 1.12 : S;
     if (!plated) { sg('arm', 3, 5, L.sleeve, armWidth); sg('arm', 4, 6, L.sleeve, armWidth); sg('fore', 5, 7, L.sleeve, armWidth); sg('fore', 6, 8, L.sleeve, armWidth); sg('thigh', 9, 11, L.leg); sg('thigh', 10, 12, L.leg); sg('shin', 11, 13, L.leg); sg('shin', 12, 14, L.leg); }
-    for (const i of [13, 14]) { const [x, y, z] = P(i); this.seg(plated && !this.lite ? 'sabaton' : 'foot', x, y, z, x + U[0] * .1, y + U[1] * .1, z + U[2] * .1, fx, fy, fz, plated && !this.lite ? L.steel : WHITE, S, S, S); }
-    const top = (k, col, q = S) => this.seg(k, ...hd, hd[0] + U[0], hd[1] + U[1], hd[2] + U[2], fx, fy, fz, col, q, q, q); top(L.face || 'head', L.skin); if (L.beard) top('beard', L.hair); if (L.helm && !A.bare) top(L.helm, L.hc); else if (!A.orc) top('hair', L.hair);
+    for (const i of [13, 14]) if (on(i)) { const [x, y, z] = P(i); this.seg(plated && !this.lite ? 'sabaton' : 'foot', x, y, z, x + U[0] * .1, y + U[1] * .1, z + U[2] * .1, fx, fy, fz, plated && !this.lite ? L.steel : WHITE, S, S, S); }
+    const top = (k, col, q = S) => on(2) && this.seg(k, ...hd, hd[0] + U[0], hd[1] + U[1], hd[2] + U[2], fx, fy, fz, col, q, q, q); top(L.face || 'head', L.skin); if (L.beard) top('beard', L.hair); if (L.helm && !A.bare) top(L.helm, L.hc); else if (!A.orc) top('hair', L.hair);
     if (L.av && !A.bare) top('aventail', LINK); if (L.ostrich && !A.bare) top('ostrich', WHITE, S * (1 + (L.plume || 0) * .12));
-    if (L.cuir || L.coat && L.mail) this.seg('gpaul', ...pel, ...nk, ...tf, L.mail && L.plate || L.steel, S * L.bulk * .97);
+    if (!trunk) { /* 肩甲留在身體上 */ } else if (L.cuir || L.coat && L.mail) this.seg('gpaul', ...pel, ...nk, ...tf, L.mail && L.plate || L.steel, S * L.bulk * .97);
     else if (L.mail) { this.seg('pauldron', ...pel, ...nk, ...tf, L.plate, S * L.bulk * 1.06); if (L.mail > 1) this.seg('chest', ...pel, ...nk, ...tf, L.mail > 2 ? PLATE[2] : L.plate, S * L.bulk * 1.05); }
     if (L.plume && !L.ostrich && !A.bare) top('plume', L.feather, S * (.85 + L.plume * .2));
+    if (A.piece) { if (A.arrows) this.stuckIn(A, fx, fy, fz, U, sx, sy, sz); return; }
     if (captain) this.seg('sash', ...pel, ...nk, ...tf, GOLD, S * L.bulk * 1.14);
     if (A.band) { top('band', LINEN); this.seg('sash', ...pel, ...nk, ...tf, LINEN, S * L.bulk); }
     if (L.cape) this.seg('cape', pel[0] - fx * .05 - U[0] * .55, pel[1] - .55 * U[1], pel[2] - fz * .05 - U[2] * .55, nk[0], nk[1], nk[2], fx, fy, fz, L.cape, S * 1.05);
@@ -171,11 +182,11 @@ export class Crowd {
       this.seg('bow', ...Lh, Lh[0] + up[0], Lh[1] + up[1], Lh[2] + up[2], ...d, L.wood, 1.25, dp, hh); const T1 = [0, 1, 2].map(i => Lh[i] + up[i] * hh * .5 - d[i] * dp), T2 = [0, 1, 2].map(i => Lh[i] - up[i] * hh * .5 - d[i] * dp), nock = dr > .02 ? R : [0, 1, 2].map(i => (T1[i] + T2[i]) / 2);
       this.seg('string', ...T1, ...nock, 1, 0, 0, STR, 1.5); this.seg('string', ...T2, ...nock, 1, 0, 0, STR, 1.5); if (dr > .02 || (A.raise > .5 && !(A.reach > .1) && A.st !== 'follow')) this.arrow(Lh[0] + d[0] * .14, Lh[1] + d[1] * .14, Lh[2] + d[2] * .14, ...d);
     } else if (A.act === 'xbow' && !A.dead) { const p = (A.pitch || 0) * (A.raise || 0) - (1 - (A.raise || 0)) * (A.wind ? 1.35 : .35), cp = Math.cos(p), d = [s * cp, Math.sin(p), c * cp], o = A.wind ? [A.x + s * .4, A.y + .95, A.z + c * .4] : R; this.seg('xbow', ...o, o[0] - s * Math.sin(p), o[1] + cp, o[2] - c * Math.sin(p), ...d, L.edge || WHITE, S * (L.big || 1), S, S); if (A.loaded && !A.wind) this.arrow(o[0] + d[0] * .85, o[1] + d[1] * .85 + .05, o[2] + d[2] * .85, ...d); }
-    if (A.arrows && A.rag) { const n = Math.hypot(sx, sy, sz) || 1; for (const q of A.arrows) { const [, a, b] = PARTS[q.b], v = [0, 1, 2].map(i => j[a * 3 + i] + (j[b * 3 + i] - j[a * 3 + i]) * q.t), d = [sx / n * q.d[0] + U[0] * q.d[1] + fx * q.d[2], sy / n * q.d[0] + U[1] * q.d[1] + fy * q.d[2], sz / n * q.d[0] + U[2] * q.d[1] + fz * q.d[2]]; this.arrow(v[0] + d[0] * .1, v[1] + d[1] * .1, v[2] + d[2] * .1, ...d); } }
+    if (A.arrows && A.rag) this.stuckIn(A, fx, fy, fz, U, sx, sy, sz);
     else if (A.arrows) for (const q of A.arrows) { const [, a, b] = PARTS[q.b], x = j[a * 3] + (j[b * 3] - j[a * 3]) * q.t, y = j[a * 3 + 1] + (j[b * 3 + 1] - j[a * 3 + 1]) * q.t, z = j[a * 3 + 2] + (j[b * 3 + 2] - j[a * 3 + 2]) * q.t, dx = q.d[0] * c + q.d[2] * s, dz = -q.d[0] * s + q.d[2] * c, f = A.fall || 0, e = A.fallDir || 1; let dy = q.d[1] * (1 - f), fz2 = f * e * q.d[1]; this.arrow(x + dx * .1, y + dy * .1, z + dz * .1, dx + s * fz2, dy - f * Math.max(0, .5), dz + c * fz2); }
   }
 }
-const GOLD = C(0xffcb42), WHITE = C(0xffffff), STR = C(0xe9e0c8), LINEN = C(0xf1ead8);
+const FLESH = C(0x8e1410), BONEC = C(0xe6dcc4), GOLD = C(0xffcb42), WHITE = C(0xffffff), STR = C(0xe9e0c8), LINEN = C(0xf1ead8);
 /** 主塔的強化也看得到：兵器換新、肩甲和胸甲、頭上的羽飾。 */
 const EDGE = [null, C(0xd9e4ee), C(1.25, 1.3, 1.4), C(1.5, 1.32, .8)], BOW = [null, C(0x9a5a28), C(0x6e2a1c), C(0xe0b040)], PLATE = [null, C(0x9aa0a6), C(0xc4cad0), C(0xe2b64c)], PLUME = [null, C(0xe9e2cf), C(0xb52a22), C(0xffb52e)];
 /** 晉階兵種的裝束，遠遠就認得出來。甲冑的模型在 armour.js。 */

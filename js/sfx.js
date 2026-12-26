@@ -8,7 +8,7 @@ const tone = (v, d, f, f2 = f, type = 'sine', at = 0, a = .004) => { const t = C
 /** 人聲：聲帶的鋸齒波經過兩個共鳴腔，嘴型由「呃」張成「啊」。f 是起音、最高音、收尾的音高。 */
 const voice = (v, d, f, m1, m2, at = 0) => { const t = C.currentTime + at, o = C.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f[0], t); o.frequency.exponentialRampToValueAtTime(f[1], t + d * .25); o.frequency.exponentialRampToValueAtTime(f[2], t + d); for (const [a, b, q, g] of [[...m1, 5, 1], [...m2, 7, .6]]) { const w = C.createBiquadFilter(); w.type = 'bandpass'; w.Q.value = q; w.frequency.setValueAtTime(a, t); w.frequency.exponentialRampToValueAtTime(b, t + d * .4); o.connect(w).connect(env(v * g, .015, d, t)); } o.start(t); o.stop(t + d + .1); };
 // 三條聲道：城主自己的打擊走 hero，最厚最響；其他人的打鬥走 crowd，退在後面，城主打中人時再讓一下；警報和機械走 out。
-const BACK = .6, FIGHT = new Set(['sword', 'hit', 'metal', 'shield', 'clang', 'pierce', 'bow', 'xbow', 'die', 'groan', 'dirt', 'splinter', 'heavy', 'ouch', 'orcOuch', 'slay']);
+const BACK = .6, FIGHT = new Set(['sword', 'hit', 'metal', 'shield', 'clang', 'pierce', 'bow', 'xbow', 'die', 'groan', 'dirt', 'splinter', 'heavy', 'ouch', 'orcOuch', 'slay', 'slice', 'squelch']);
 const duck = () => { const g = crowd.gain, t = C.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(BACK * .35, t, .008); g.setTargetAtTime(BACK, t + .16, .09); };
 const last = {}; /** pan 是聲音的方位：-1 在畫面左邊，1 在右邊。 */
 export function play(k, pan = 0) { // 名稱尾巴的 1～3 是城主第幾劍，越大越重
@@ -39,6 +39,8 @@ export function play(k, pan = 0) { // 名稱尾巴的 1～3 是城主第幾劍�
     slay() { tone(.6, .2, 120 * r, 38); noise(.55, .13, 900 * r, .7, 'bandpass', 0, 220); noise(.3, .22, 2600, 1.2, 'bandpass', .03, 700); },
     heroCombo() { tone(.26, .22, 392 * 1.19 ** w, 392 * 1.19 ** w, 'triangle'); tone(.12, .3, 784 * 1.19 ** w, 784 * 1.19 ** w, 'sine', .04); },
     groan() { tone(.1, .38, 112*r, 43, 'sawtooth', 0, .03); noise(.34, .34, 540, 2, 'bandpass', 0, 130); },
+    slice() { noise(.42, .07, 3200 * r, 1.1, 'bandpass', 0, 900); noise(.5, .16, 620 * r, .8, 'lowpass', .04, 140); tone(.3, .12, 130 * r, 48, 'sine', .04); },
+    squelch() { noise(.7, .05, 1900 * r, .7, 'bandpass', 0, 300); tone(.6, .14, 210 * r, 40, 'sine'); for (const t of [.05, .1, .17]) noise(.34, .09, 520 * r, 1.6, 'bandpass', t, 170); },
     splinter() { for (const t of [0, .04, .12]) noise(.32, .14, 1500*r, .9, 'bandpass', t, 290); },
     impact() { tone(.64, .46, 103, 32, 'triangle'); noise(.65, .32, 860, .8, 'lowpass', 0, 110); noise(.28, .14, 2100, 2, 'bandpass', .08); },
     alarm() { for (const at of [0, .32]) { tone(.24, .56, 520, 510, 'triangle', at); tone(.09, .36, 1120, 1110, 'sine', at); } },

@@ -12,7 +12,7 @@
 7. 手機和電腦都要能玩。
 
 ## 程式速查
-- 規則改 `js/game.js`（波次、敵人、價格）、`js/lord.js`（城主）、`js/crew.js`（守軍分工、弩砲、投石車）、`js/scars.js`（破損與修補）、`js/react.js`（倒地物理、裝備脫落）、`js/medic.js`（傷兵與帳篷）、`js/troops.js`（兵種、晉階、名字）、`js/boon.js`（城主升級三選一）、`js/warlord.js`（敵將）、`js/ladder.js`（雲梯的重量和重架）、`js/gate.js`（城門樓的守門人和內閘）、`js/wall.js`（牆頂外挑棚丟石頭）、`js/outer.js`（城門外堡）、`js/city.js`（王城）、`js/camp.js`（敵軍營地、敵方投石車，`TREB` 可關掉）。軍情、專長、內院買賣和隊長的規則也在 `js/game.js`，房屋用途和市集客人在 `js/estate.js`，主塔的耐久、強化和房間在 `js/keep.js`。它們不能依賴畫面，要能在 Node 直接跑。
+- 規則改 `js/game.js`（波次、敵人、價格）、`js/lord.js`（城主）、`js/crew.js`（守軍分工、弩砲、投石車）、`js/scars.js`（破損與修補）、`js/react.js`（倒地物理、裝備脫落）、`js/gore.js`（斷肢、腰斬、爆頭）、`js/medic.js`（傷兵與帳篷）、`js/troops.js`（兵種、晉階、名字）、`js/boon.js`（城主升級三選一）、`js/warlord.js`（敵將）、`js/ladder.js`（雲梯的重量和重架）、`js/gate.js`（城門樓的守門人和內閘）、`js/wall.js`（牆頂外挑棚丟石頭）、`js/outer.js`（城門外堡）、`js/city.js`（王城）、`js/camp.js`（敵軍營地、敵方投石車，`TREB` 可關掉）。軍情、專長、內院買賣和隊長的規則也在 `js/game.js`，房屋用途和市集客人在 `js/estate.js`，主塔的耐久、強化和房間在 `js/keep.js`。它們不能依賴畫面，要能在 Node 直接跑。
 - 鏡頭、拖曳、擺人和介面改 `js/main.js`，戰鬥時的點擊命令和提示改 `js/war.js`，城誌視窗改 `js/ledger.js`，內院房屋和城外產區的模型改 `js/village.js`，主塔的模型改 `js/donjon.js`，城門樓內部改 `js/gatehouse.js`，木棚和外挑牆頂改 `js/hoarding.js`，外堡改 `js/barbican.js`，王城改 `js/cityview.js`，敵營改 `js/campview.js`，構造圖鑑的文字改 `js/codex.js`，盔甲模型改 `js/armour.js`、誰穿哪套改 `js/people.js` 的 `DRESS`，圖示改 `js/icons.js`（介面新東西都要有圖示，看圖就懂）。
 - 尺寸和站位、機械位置、走得到的地面和路點只在 `js/layout.js` 改；改了城堡模型的樓梯，`floors()` 和 `navOf()` 要一起改。姿勢只在 `js/pose.js` 改，繪製和命中共用同一副骨架。
 - 其他檔案和規則細節見 [docs/architecture.md](docs/architecture.md)，設計理由和構想見 [docs/design.md](docs/design.md)，只讀需要的那份。不要讀 `lib/`。

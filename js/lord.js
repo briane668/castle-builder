@@ -1,4 +1,5 @@
 // 城主：戰鬥時主角在城裡走動，一顆動作鍵依位置決定做什麼。不碰畫面，能在 Node 直接跑。
+import { slash } from './gore.js';
 import { rest, maxKeep } from './keep.js';
 import { woodMax } from './estate.js';
 import { CITY, BARB, LAY, MACH, floors, wallTop } from './layout.js';
@@ -61,18 +62,18 @@ export function alarms() {
 
 const nextCut = h => G.t - (h.lastHit ?? -9) < 1.2 ? (h.combo || 0) % 3 + 1 : 1;
 function strikeFoes(h) { // 一劍掃過面前的人，一劍比一劍重；連續第三劍會把人打飛
-  h.combo = h.cut || nextCut(h); h.lastHit = G.t; const big = h.combo === 3, w = h.combo - 1; const wh = big ? lv('whirl') : 0; let n = 0, dead = 0, off = null, offs = 0, hard = 0, wood = 0;
+  h.combo = h.cut || nextCut(h); h.lastHit = G.t; const big = h.combo === 3, w = h.combo - 1; const wh = big ? lv('whirl') : 0; let n = 0, dead = 0, off = null, offs = 0, hard = 0, wood = 0, cut = 0;
   for (const f of G.foes) {
     if (!alive(f) || f.team || dist(h, f) > 2.5 + wh * .5 || abs(f.y - h.y) > 1.8 || n > 3 + wh * 2) continue; const dx = f.x - h.x, dz = f.z - h.z, d = hypot(dx, dz) || 1; if (!wh && d > .7 && (dx * sin(h.yaw) + dz * cos(h.yaw)) / d < .1) continue; n++;
     const block = f.shield && !big; gash(f, f.x - (block ? dx / d * .4 : 0), f.y + 1.6, f.z - (block ? dz / d * .4 : 0), dx / d * (1 + w * .6), dz / d * (1 + w * .6), block); if (big && f.armor) hooks.fx('blood', f.x, f.y + 1.6, f.z, dx / d, dz / d); if (f.armor) hard = 1; else if (f.shield) wood = 1; const wall = f.zone === 'L' || f.zone === 'R' || f.zone === 'climb';
-    X.hurtFoe(f, (big ? 52 : 30) * (1 + S.up.bow * .2) * (f.armor ? .65 : f.shield && !big ? .6 : 1), h); if (f.dead) dead++; else beat(f, .2);
+    X.hurtFoe(f, (big ? 52 : 30) * (1 + S.up.bow * .2) * (f.armor ? .65 : f.shield && !big ? .6 : 1), h); if (f.dead) { dead++; const c = slash(f, big ? 2 : 1, dx / d, dz / d); if (c === 'half' || c === 'head') { cut = 1; hooks.say({ x: f.x, y: f.y + .5, z: f.z }, c === 'half' ? '腰斬！' : '斬首！', 'hot'); } } else beat(f, .2);
     if (wall && (f.dead || (big && !f.boss && (!f.armor || f.hp < 70)))) { if (!f.dead) X.killFoe(f, h); f.falling = 1; f.vy = 3.4; f.vz = 5.6; f.fallDir = -1; f.y += .3; off ||= f; offs++; h.kicks = (h.kicks || 0) + 1; }
     else if (big && f.shield && !f.dead) { splitShield(f, dx / d * 3, dz / d * 3); f.stag = .7; hooks.say(f, '盾牌劈開！', 'hot'); }
     else if (f.dead) { if (f.zone !== 'climb') { const v = [2.4, 3.4, 6][w]; f.falling = 1; f.vx = dx / d * v; f.vz = dz / d * v; f.vy = [1, 1.6, 3.4][w]; } }
     if (!f.dead && f.zone !== 'climb') { f.stag = max(f.stag, [.35, .45, .7][w]); f.stagDir = dx * sin(f.yaw) + dz * cos(f.yaw) > 0 ? -1 : 1; shove(f, dx / d, dz / d, (f.armor ? .7 : 1) * [.4, .6, 1.5][w]); }
   }
   if (off) hooks.say(off, offs > 1 ? `踢下城牆 ×${offs}` : '踢下城牆', 'hot');
-  if (n) { hooks.sfx((hard ? 'heroMetal' : wood ? 'heroShield' : 'heroFlesh') + h.combo, h); if (dead) hooks.sfx('heroKill', h); G.stop = [.06, .08, .15][w] + (dead ? .05 : 0); G.shakeHit = [.1, .14, .28][w] + (dead ? .06 : 0); }
+  if (n) { hooks.sfx((hard ? 'heroMetal' : wood ? 'heroShield' : 'heroFlesh') + h.combo, h); if (dead) hooks.sfx('heroKill', h); G.stop = [.06, .08, .15][w] + (dead ? .05 : 0) + (cut ? .04 : 0); G.shakeHit = [.1, .14, .28][w] + (dead ? .06 : 0); }
 }
 function aimAt(h, want) { // 自動挑最近、而且城牆沒有擋住的敵人；want 是玩家點的那個，射得到就先射他
   const L = [...(want && alive(want) && want.z < trebZ() + 5 ? [[-99, want]] : []), ...G.foes.filter(f => alive(f) && f.z > .6 && f.z < (LAY.city ? 60 : 48)).map(f => [hypot(f.x - h.x, f.z - h.z) - (f.team ? 5 : 0) - (f.kind === 'bow' ? 4 : 0), f])].sort((a, b) => a[0] - b[0]).slice(0, 7);

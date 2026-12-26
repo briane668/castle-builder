@@ -3,6 +3,7 @@ import { LAY, floors } from './layout.js';
 import { r2 } from './util.js';
 import { SCALE as K, HIT, shieldOf } from './pose.js';
 import { G, hooks, solid, hurtFoe } from './game.js';
+import { split, bleed } from './gore.js';
 const { hypot, min, max, abs, random, sin, cos, sqrt } = Math;
 /** 戴什麼頭盔。畫面和規則都問這裡，兩邊才會一致。 */
 export const helmOf = A => { if (A.bare) return null; if (A.mine) return A.kind === 'sword' ? 'metal' : null; return A.kind === 'knight' ? 'great' : A.kind === 'shield' ? 'nasal' : A.kind === 'militia' && ((A.seed || .37) * 7919 * 6) % 1 > .6 ? 'kettle' : null; };
@@ -21,30 +22,33 @@ function begin(A) {
   for (let i = 0; i < 15; i++) { const u = (p[i * 3 + 1] - A.y) / K - .9; set(i, bx + r2(.25), by + r2(.2), bz + spin * u + r2(.25)); }
   if (I) for (const [i, w] of { head: [[2, 1], [1, .45]], torso: [[1, .8], [3, .7], [4, .7], [0, .5]], arm: [[I.b > 0 && (I.b === 3 || I.b === 5) ? 4 : 3, 1.2], [1, .3]], leg: [[I.b > 0 && (I.b === 7 || I.b === 9) ? 12 : 11, 1.1], [13, .5], [0, .3]], all: [...Array(15)].map((_, i) => [i, 1]) }[I.part] || []) add(i, I.x * w, I.y * w, I.z * w);
   R.limp = I && I.part === 'head' ? .05 : f ? 0 : .4; A.falling = 0; // 被射頭會直接癱軟，其他人會先踉蹌
-  if (!A.unarmed) toss(A, 'arm', 8, bx * .6 + r2(1), 1 + random() * 1.5, bz * .6 + r2(1)); if (A.shield) toss(A, 'kite', 7, bx + r2(.8), 1.2, bz + r2(.8)); A.shield = 0; A.unarmed = 1; if (helmOf(A) && random() < .35) doff(A, bx, 1.5, bz);
+  if (!A.unarmed) toss(A, 'arm', 8, bx * .6 + r2(1), 1 + random() * 1.5, bz * .6 + r2(1)); if (A.shield) toss(A, 'kite', 7, bx + r2(.8), 1.2, bz + r2(.8)); A.shield = 0; A.unarmed = 1; if (helmOf(A) && random() < .35) doff(A, bx, 1.5, bz); if (A.cuts) split(A);
   function set(i, x, y, z) { q[i * 3] = p[i * 3] - x * H; q[i * 3 + 1] = p[i * 3 + 1] - y * H; q[i * 3 + 2] = p[i * 3 + 2] - z * H; } function add(i, x, y, z) { q[i * 3] -= x * H; q[i * 3 + 1] -= y * H; q[i * 3 + 2] -= z * H; }
 }
+const EVERY = [...Array(15).keys()];
+/** 斷開之後，只有還連著的關節參與物理。A.live 是還在的關節。 */
+export function tie(A) { const R = A.rag, on = ([a, b]) => A.live[a] && A.live[b]; R.on = EVERY.filter(i => A.live[i]); R.bones = BONE.map((b, i) => [...b, i]).filter(on); R.soft2 = SOFT.map((b, i) => [...b, i]).filter(on); R.apart = APART.filter(on); }
 const dist = (p, a, b) => hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2]);
 function link(p, a, b, l, k, minOnly) { a *= 3; b *= 3; const x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2], d = sqrt(x * x + y * y + z * z) || 1e-4; if (minOnly && d >= l) return; const s = (d - l) / d * .5 * k; p[a] += x * s; p[a + 1] += y * s; p[a + 2] += z * s; p[b] -= x * s; p[b + 1] -= y * s; p[b + 2] -= z * s; }
 /** R.keep：守軍倒在牆上會被矮牆和護欄擋住，不會穿出去摔到城外。 */
 function tick(A, R) {
-  const { p, q } = R; R.keep = A.mine && A.y > 1 && !R.drag; let mv = 0, land = 0; R.t += H; const drag = .995;
-  for (let i = 0; i < 45; i += 3) { const x = p[i], y = p[i + 1], z = p[i + 2], c = v => max(-.45, min(.45, v)); p[i] += c((x - q[i]) * drag); p[i + 1] += c((y - q[i + 1]) * drag - 14 * H * H); p[i + 2] += c((z - q[i + 2]) * drag); q[i] = x; q[i + 1] = y; q[i + 2] = z; }
+  const { p, q } = R; R.keep = A.mine && A.y > 1 && !R.drag; let mv = 0, land = 0; R.t += H; const drag = .995, on = R.on || EVERY, all = !R.on, o = on[0] * 3;
+  for (const k of on) { const i = k * 3, x = p[i], y = p[i + 1], z = p[i + 2], c = v => max(-.45, min(.45, v)); p[i] += c((x - q[i]) * drag); p[i + 1] += c((y - q[i + 1]) * drag - 14 * H * H); p[i + 2] += c((z - q[i + 2]) * drag); q[i] = x; q[i + 1] = y; q[i + 2] = z; }
   for (let n = 0; n < 7; n++) {
-    BONE.forEach(([a, b], i) => link(p, a, b, R.len[i], 1)); SOFT.forEach(([a, b, k], i) => link(p, a, b, R.soft[i], k)); for (const [a, b, l] of APART) link(p, a, b, l * K, .8, 1); if (R.pins) for (const [k, x, y, z, s] of R.pins) { const i = k * 3; p[i] += (x - p[i]) * s; p[i + 1] += (y - p[i + 1]) * s; p[i + 2] += (z - p[i + 2]) * s; } // 被人抓著的關節
-    if (R.t < R.limp) { link(p, 9, 13, R.leg[0], .7); link(p, 10, 14, R.leg[1], .7); }
-    for (let k = 0; k < 15; k++) { const i = k * 3, r = RAD[k] * K; if (n === 0 && !R.drag && solid(p[i], p[i + 1], p[i + 2]) && !solid(q[i], q[i + 1], q[i + 2])) { p[i] = q[i]; p[i + 2] = q[i + 2] + .01; q[i + 2] = p[i + 2] - .012; }
+    if (all) { BONE.forEach(([a, b], i) => link(p, a, b, R.len[i], 1)); SOFT.forEach(([a, b, k], i) => link(p, a, b, R.soft[i], k)); } else { for (const [a, b, i] of R.bones) link(p, a, b, R.len[i], 1); for (const [a, b, k, i] of R.soft2) link(p, a, b, R.soft[i], k); } for (const [a, b, l] of all ? APART : R.apart) link(p, a, b, l * K, .8, 1); if (R.pins) for (const [k, x, y, z, s] of R.pins) { const i = k * 3; p[i] += (x - p[i]) * s; p[i + 1] += (y - p[i + 1]) * s; p[i + 2] += (z - p[i + 2]) * s; } // 被人抓著的關節
+    if (R.t < R.limp) { if (all || A.live[13]) link(p, 9, 13, R.leg[0], .7); if (all || A.live[14]) link(p, 10, 14, R.leg[1], .7); }
+    for (const k of on) { const i = k * 3, r = RAD[k] * K; if (n === 0 && !R.drag && solid(p[i], p[i + 1], p[i + 2]) && !solid(q[i], q[i + 1], q[i + 2])) { p[i] = q[i]; p[i + 2] = q[i + 2] + .01; q[i + 2] = p[i + 2] - .012; }
       if (n === 0 || n === 6) R['g' + k] = floorY(p[i], q[i + 1], p[i + 2]); if (R.keep && (n === 0 || n === 6) && !floors(p[i], p[i + 2]).some(f => abs(f[0] - A.y) < 1.2)) { R['g' + k] = max(R['g' + k], A.y); p[i] += (p[0] - p[i]) * .06; p[i + 2] += (p[2] - p[i + 2]) * .06; if (k === 0) { p[0] = q[0]; p[2] = q[2]; } } const g = R['g' + k] + r; if (p[i + 1] < g) { const v = q[i + 1] - p[i + 1]; if (n === 0 && v > .06) land = max(land, v); p[i + 1] = g; if (n === 6) { q[i] += (p[i] - q[i]) * .38; q[i + 2] += (p[i + 2] - q[i + 2]) * .38; q[i + 1] = g + min(0, (p[i + 1] - q[i + 1]) * -.1); } } }
   }
-  for (let i = 0; i < 45; i++) mv = max(mv, abs(p[i] - q[i]));
-  if (land && !R.thud) { R.thud = 1; hooks.fx('dust', p[0], p[1] - .2, p[2]); if (land > .12) { hooks.fx('dust', p[6], p[7], p[8]); hooks.sfx('dirt', A); } }
+  for (const k of on) for (let i = k * 3; i < k * 3 + 3; i++) mv = max(mv, abs(p[i] - q[i]));
+  if (land && !R.thud) { R.thud = 1; hooks.fx('dust', p[o], p[o + 1] - .2, p[o + 2]); if (!A.mine) hooks.fx('pool', p[o], p[o + 1], p[o + 2], A.stumps ? 1.5 : .8); if (land > .12) { if (all) hooks.fx('dust', p[6], p[7], p[8]); hooks.sfx('dirt', A); } }
   R.still = mv < .006 ? R.still + 1 : 0; if (R.still > 15 || R.t > 7) R.sleep = A.wound ? 0 : 1;
 }
 /** 死掉的人每格呼叫一次。 */
 export function ragdoll(A, dt) {
-  if (!A.rag) { if (!A.j) return; begin(A); } const R = A.rag; if (!R.sleep) { R.acc = min(.1, R.acc + dt); while (R.acc >= H && !R.sleep) { R.acc -= H; tick(A, R); } A.j.set(R.p); A.x = R.p[0]; A.z = R.p[2]; A.fall = 1;
-    if (!A.mine && R.q[1] - R.p[1] > .05) for (const o of G.foes) if (!o.dead && o.zone === 'climb' && !R.hit.has(o) && hypot(o.x - R.p[0], o.y + 1.2 - R.p[1], o.z - R.p[2]) < 1) { R.hit.add(o); hurtFoe(o, 18, null); o.stag = max(o.stag, .7); hooks.sfx('hit', o); } } // 掉下來會撞到梯子上的人
-  if (A.deadT > 14 && !A.mine) { const d = dt * .25; A.y -= d; for (let i = 1; i < 45; i += 3) { A.j[i] -= d; R.p[i] -= d; } R.sleep = 1; }
+  if (!A.rag) { if (!A.j) return; begin(A); } const R = A.rag; bleed(A, dt); if (!R.sleep) { R.acc = min(.1, R.acc + dt); while (R.acc >= H && !R.sleep) { R.acc -= H; tick(A, R); } A.j.set(R.p); if (!A.piece) { A.x = R.p[0]; A.z = R.p[2]; } A.fall = 1;
+    if (!A.mine && !A.piece && R.q[1] - R.p[1] > .05) for (const o of G.foes) if (!o.dead && o.zone === 'climb' && !R.hit.has(o) && hypot(o.x - R.p[0], o.y + 1.2 - R.p[1], o.z - R.p[2]) < 1) { R.hit.add(o); hurtFoe(o, 18, null); o.stag = max(o.stag, .7); hooks.sfx('hit', o); } } // 掉下來會撞到梯子上的人
+  if (!A.mine && (A.sink || A.deadT > (G.rot || 40))) { A.sink = (A.sink || 0) + dt; const d = dt * .25; A.y -= d; for (let i = 1; i < 45; i += 3) { A.j[i] -= d; R.p[i] -= d; } R.sleep = 1; }
 }
 
 // ---- 近戰的打擊 ----

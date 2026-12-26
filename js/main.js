@@ -16,7 +16,7 @@ import { makeVillage, buildVillage, SITE } from './village.js';
 import { USES, GUESTS, choose, invite, guestFee, mercs, using, foodHp, bread } from './estate.js';
 import { doorLv, sites } from './scars.js';
 import { Crowd } from './people.js';
-import { makeGear, fx, drawBits } from './props.js';
+import { makeGear, fx, drawBits, stainMesh } from './props.js';
 import { trebs } from './camp.js';
 import { makeCamp, campTags } from './campview.js';
 import { pose } from './pose.js';
@@ -121,7 +121,7 @@ $('#pan').addEventListener('focusin', e => { const t = e.target.closest('[data-p
 
 let tour = false; const setTour = v => { tour = v; document.body.classList.toggle('cine', v); if (v) { sel = tab = null; panel(); Object.assign(to, { x: 0, y: 4, z: -9, d: 74, e: .36 }); hooks.alert('點一下畫面結束欣賞'); } else Object.assign(to, VIEW.day()); };
 
-const drawGear = makeGear(scene, mats), foeCamp = makeCamp(scene, mats); hooks.fx = fx;
+const drawGear = makeGear(scene, mats), foeCamp = makeCamp(scene, mats); hooks.fx = fx; stainMesh(scene);
 
 // ---- 飄字 ----
 const floats = []; hooks.say = (o, text, cls = '') => { const e = document.createElement('div'); e.className = 'fl ' + cls; e.textContent = text; $('#pins').append(e); floats.push({ e, x: o.x, y: (o.y || 0) + 2.9, z: o.z, t: 0 }); if (floats.length > 26) floats.shift().e.remove(); };
@@ -462,6 +462,7 @@ const HOT = new T.Color(4, 5, 5); let night = 0; function frame(dt, sim = true) 
   fade(dt); updateGate(gate, G, G.t); drawGear(); crowd.lite = C.d * fit() > 62; crowd.begin(); /* 拉遠就省掉護肘、護膝這些小件 */ if (cine) cineTick(dt); scarTick(dt); vill.draw(dt, crowd, G.day && !cine && !blue); foeCamp.draw(dt, crowd, !cine && !blue && !cut);
   for (const g of engs) aimEngine(g.head, g.e); if (!cine && !blue) { for (const m of S.men) if (!(cut === true && m.at.g === 'top')) { crowd.person(m, X.isCaptain(m)); if (m.rock) held(m); } if (cut !== true) war.hero(crowd); if (cut) for (const g of [...(cut === true ? guests : []), ...lodgers()]) { g.t += dt; pose(g); crowd.person(g); } } if (!cine && !blue && (glass > 0 || cut === true)) for (const o of G.warders) { pose(o); crowd.person(o); if (o.rock) held(o); } if (!cine && !blue && cut !== 'keep') for (const o of G.porters) if (!o.gone) { pose(o); crowd.person(o); } if (!cine && !blue && cut !== 'keep' && !cut) for (const o of [...G.towners, ...G.watch, ...G.masons, ...G.bowmen]) if (!o.gone) { pose(o); crowd.person(o); if (o.rock) held(o); if (o.load) { const j = o.j, c = Math.cos(o.yaw), q = Math.sin(o.yaw); for (let i = 0; i < 5; i++) crowd.arrow((j[21] + j[24]) / 2 + c * .7, (j[22] + j[25]) / 2 + (i % 3) * .08, (j[23] + j[26]) / 2 - q * .7 + (i >> 1) * .07, c, .04 * (i - 2), -q, 1.7); } } for (const m of G.bodies) crowd.person(m); for (const m of G.aides) crowd.person(m); if (!cine && !blue) for (const m of G.ward) crowd.person(m);
   for (const f of G.foes) if (f.y > -3) { crowd.person(f); if (!f.dead && f.z < .5 && !(glass > .5 && W.inHall(f))) crowd.xray(f, Math.abs(f.x) < 2.3 && f.z < 1 ? HOT : undefined); }
+  if (!blue) for (const f of G.gibs) if (f.y > -3) crowd.person(f);
   for (const a of G.arrows) { const l = hypot(a.vx, a.vy, a.vz); crowd.arrow(a.x, a.y, a.z, a.vx / l, a.vy / l, a.vz / l, a.big ? 2.8 : 1.9, a.by.mine && !a.pierce && using('smithy', 'arrow') ? STEEL : undefined); } streak(dt); for (const a of G.stuck) crowd.arrow(a.x + a.dx * .15, a.y + a.dy * .15, a.z + a.dz * .15, a.dx, a.dy, a.dz, a.big ? 2.1 : 1);
   for (const p of G.props) crowd.prop(p); drawBits(crowd, dt, C.d * fit()); crowd.end(); war.draw(dt); markMen();
   for (let i = floats.length - 1; i >= 0; i--) { const f = floats[i]; f.t += dt; if (f.t > 1.15) { f.e.remove(); floats.splice(i, 1); continue; } const p = proj(f.x, f.y + f.t * 1.3, f.z); if (p) f.e.style.transform = `translate(${p[0]}px,${p[1]}px) translateX(-50%)`; f.e.style.opacity = min(1, (1.15 - f.t) * 3); }
