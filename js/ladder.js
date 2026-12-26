@@ -6,9 +6,11 @@ const { max, min } = Math;
 
 /** 一個人推得動多少。空梯是 0；一個人掛在梯頂是 1，重甲兵 1.4，越靠近梯腳力矩越小。 */
 const LIFT = 1.6;
+/** 雲梯的編號：正面用 x，側牆用哪一面加 z。 */
+export const lid = l => l.fs ? (l.fs < 0 ? 'L' : 'R') + l.z : l.x;
 export const riders = l => G.foes.filter(f => !f.dead && f.zone === 'climb' && f.lad === l);
 /** 站在梯腳扶著的人，最多算四個。 */
-const brace = l => { const z = l.foot ?? LAY.ladderFoot; let n = 0; for (const f of G.foes) if (!f.dead && !f.team && f.zone === 'field' && f.goal === 'climb' && Math.hypot(f.x - l.x, f.z - z) < 4) n++; return min(4, n) * .1; };
+const brace = l => { const z = l.fs ? l.z : l.foot ?? LAY.ladderFoot; let n = 0; for (const f of G.foes) if (!f.dead && !f.team && f.zone === 'field' && f.goal === (l.fs ? 'flank' : 'climb') && Math.hypot(f.x - l.x, f.z - z) < 4) n++; return min(4, n) * .1; };
 export const load = l => brace(l) + riders(l).reduce((a, f) => a + (f.armor ? 1.4 : 1) * max(.1, f.s), 0);
 const hands = (l, not) => { let n = 0; if (l.hands) for (const [m, [t, k]] of l.hands) if (m !== not && G.t - t < .15) n += k; return n; };
 const spare = (l, n) => max(0, 1 - load(l) / (LIFT * (l.city ? slant() : 1) * n));
@@ -25,8 +27,9 @@ export const settle = (l, dt) => { if (!l.gone && !hands(l)) l.push = max(0, l.p
 
 /** 倒在地上的梯子變回一支沒有人的隊伍，附近的敵人會過來扛。 */
 export function drop(l) {
+  if (l.fs) return void G.teams.push({ kind: 'ladder', st: 'march', down: 1, fs: l.fs, wz: l.z, yaw: -l.fs * Math.PI / 2, len: l.len, x: l.x + l.fs * l.len / 2, z: l.z, hp: 260, tm: 0, crew: [], swing: 0, need: 5 });
   const foot = l.foot ?? LAY.ladderFoot, wx = l.wx ?? l.x; G.teams.push({ kind: 'ladder', st: 'march', down: 1, side: wx < 0 ? 'L' : 'R', wx, cx: l.city ? l.x : 0, wp: l.city ? 0 : 1, len: l.len, x: l.x, z: foot + l.len / 2, hp: 260, tm: 0, crew: [], swing: 0, need: 5 });
 }
 /** 地上的梯子還有沒有人會來扛。等太久沒人來，排隊的人就改攻城門。 */
-export const usable = t => t.kind === 'ladder' && (t.crew.length > 0 || !((t.idle || 0) > 15));
-export const carriers = t => f => !f.dead && !f.team && !f.boss && f.zone === 'field' && f.goal !== 'flee' && (f.kind === 'militia' || t.kind === 'ladder' && f.kind !== 'bow');
+export const usable = t => t.kind === 'ladder' && !t.fs && (t.crew.length > 0 || !((t.idle || 0) > 15));
+export const carriers = t => f => !f.dead && !f.team && !f.boss && f.zone === 'field' && f.goal !== 'flee' && (f.fs || 0) === (t.fs || 0) && !f.ret && (f.kind === 'militia' || t.kind === 'ladder' && f.kind !== 'bow');

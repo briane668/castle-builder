@@ -22,6 +22,7 @@ export function pitch() {
   for (let i = 0; i < trebs(n); i++) put('treb', i ? -25 : 25, -2, PI);
   for (let i = 0; i < (w.r || 0); i++) put('ram', [6, -6, 11, -11, 16][i % 5], 5);
   for (let i = 0; i < w.ladders; i++) put('ladder', (i % 2 ? -1 : 1) * (8 + (i >> 1) * 1.15), -6);
+  for (const [k, s] of [['L', -1], ['R', 1]]) for (let i = 0; i < (w.flank ? w.flank[k] : 0); i++) { put('ladder', s * (28.5 + i * 1.15), -6); gear[gear.length - 1].fs = s; } // 要繞去側牆的梯子放在兩邊
   const add = (kind, x, z, yaw, o = {}) => men.push(bornFoe(kind, x, z, { roar: 0, yaw, camp: 1, idle: 'idle', ...o }));
   const count = { shield: w.shields, militia: w.militia, bow: w.bows, knight: w.knights };
   for (const kind in SQUAD) { const [cx, cz, gap] = SQUAD[kind], k = min(SHOW[kind], ceil((count[kind] || 0) * .35)), row = kind === 'militia' ? 4 : 5; for (let i = 0; i < k; i++) add(kind, cx + (i % row - (row - 1) / 2) * gap + random() * .4, Z + cz + (i / row | 0) * gap + random() * .4, PI + (random() - .5) * .5, { idle: kind === 'bow' ? 'aim' : 'idle' }); }
@@ -33,7 +34,7 @@ export function pitch() {
 /** 開戰：把出兵名單的前幾個人換成營地裡的人，器具也從原地出發。 */
 export function depart(q) {
   const c = G.camp; if (!c) return; for (const m of c.men) { const s = q.find(s => s.kind === m.kind && !s.who && !s.boss === !m.boss); if (s) { s.who = m; s.x = m.x; s.z = m.z; m.s = s; } }
-  for (const g of c.gear) { const s = q.find(s => s.team === g.kind && !s.gear); if (s) { s.gear = g; s.x = g.x; s.z = g.z; g.s = s; if (g.kind === 'ladder') s.t += 2.7; } }
+  for (const g of c.gear) { const s = q.find(s => s.team === g.kind && !s.gear && (s.fs || 0) === (g.fs || 0)); if (s) { s.gear = g; s.x = g.x; s.z = g.z; g.s = s; if (g.kind === 'ladder') s.t += 2.7; } }
   q.sort((a, b) => a.t - b.t); // 雲梯擺在營地前緣，少走一段，所以晚一點出發
 }
 /** 還在營地裡，沒有出發。 */

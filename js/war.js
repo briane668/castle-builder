@@ -5,6 +5,7 @@ import { S, G, hooks, ENG } from './game.js';
 import { prey, ready } from './wall.js';
 import { icon } from './icons.js';
 import { IN, where } from './inside.js';
+import { rungTop } from './crew.js';
 import { inp, can, alarms, order, answer } from './lord.js';
 const $ = q => document.querySelector(q), { sin, cos, min, max, hypot, PI, abs } = Math;
 
@@ -55,7 +56,7 @@ $('#pins').addEventListener('click', e => { const t = e.target.closest('[data-id
 /** 游標底下是什麼：敵人、雲梯、機械，都不是就是地面。回傳一張命令。 */
 function under(x, y) {
   let r = touchy ? 34 : 24, b = null; for (const f of G.foes) { if (f.dead) continue; const p = at(f.x, f.y + 1.3, f.z), d = hypot(p[0] - x, p[1] - y); if (d < r) { r = d; b = { k: 'foe', f }; } } if (b && b.f.zone !== 'climb') return b;
-  for (const l of G.ladders) { if (l.gone || l.up < .3) continue; for (let i = 0; i < 9; i++) { const k = i / 8, p = at(l.x, (l.h - 1.1) * k, (l.foot ?? LAY.ladderFoot) - k * 2.4); if (hypot(p[0] - x, p[1] - y) < (touchy ? 26 : 17)) return { k: 'ladder', l }; } } if (b) return b;
+  for (const l of G.ladders) { if (l.gone || l.up < .3) continue; for (let i = 0; i < 9; i++) { const k = i / 8, p = l.fs ? at(l.x + (l.tx - l.x) * k, (l.h - 1.1) * k, l.z) : at(l.x, (l.h - 1.1) * k, (l.foot ?? LAY.ladderFoot) - k * 2.4); if (hypot(p[0] - x, p[1] - y) < (touchy ? 26 : 17)) return { k: 'ladder', l }; } } if (b) return b;
   r = touchy ? 30 : 24; for (const k in spots) { const m = MACH[k]; if (!m || (k === 'stone' && !S.up.murder) || (k === 'inner' && !S.up.inner) || (k[0] === 'E' && !S.eng[k])) continue; const p = at(m.x, m.y + .4, m.z), d = hypot(p[0] - x, p[1] - y); if (d < r) { r = d; b = { k: 'mach', id: k }; } } if (b) return b;
   for (const [, p, , , to] of places(G.hero, where(G.hero))) { const q = at(p.x, p.y + 1, p.z), d = hypot(q[0] - x, q[1] - y); if (d < r) { r = d; b = { k: 'go', p: { x: to.x, y: to.y, z: to.z } }; } } return b;
 }
@@ -73,7 +74,7 @@ return {
   click, hover: (x, y) => under(x, y) ? 'pointer' : '',
   hero(crowd) { const h = G.hero, sw = h.swing; if (!G.day) h.swing = h.drawSwing || 0; if (!eye.hide) crowd.person(h); h.swing = sw; if (!G.day && !eye.on) { crowd.xray(h, BLUE); for (const m of S.men) if (m.away || m.zone === 'in' || m.zone === 'yard') crowd.xray(m, BLUE); for (const b of G.bodies) if (b.wound) crowd.xray(b, BLUE); for (const m of G.aides) crowd.xray(m, BLUE); } },
   draw(dt) {
-    if (G.day) return; const h = G.hero, c = can(), on = c.k === 'eng' ? c.e.id : c.k; me.visible = !eye.on; me.position.set(h.x, h.y + .07, h.z); me.scale.setScalar(max(1, to.d / 70)); const o = G.order, g = o && (o.k === 'go' ? o.p : o.k === 'foe' ? !o.f.dead && o.f : o.k === 'ladder' ? { x: o.l.x, y: wallTop(), z: -4.55 } : MACH[o.id]); goal.visible = !!g;
+    if (G.day) return; const h = G.hero, c = can(), on = c.k === 'eng' ? c.e.id : c.k; me.visible = !eye.on; me.position.set(h.x, h.y + .07, h.z); me.scale.setScalar(max(1, to.d / 70)); const o = G.order, g = o && (o.k === 'go' ? o.p : o.k === 'foe' ? !o.f.dead && o.f : o.k === 'ladder' ? rungTop(o.l) : MACH[o.id]); goal.visible = !!g;
     if (g) { goal.position.set(g.x, g.y + .09, g.z); goal.scale.setScalar(1 + sin(G.t * 9) * .12); goal.material.color.set(o.k === 'go' ? 0xffffff : 0xff5a3c); }
     for (const k in spots) { const o = spots[k], m = MACH[k]; o.visible = !!m && (k !== 'stone' || !!S.up.murder) && (k !== 'inner' || !!S.up.inner) && (k[0] !== 'E' || !!S.eng[k]); if (!o.visible) continue; o.position.set(m.x, m.y + .06, m.z); o.material.opacity = k === on ? .95 : .4; o.material.color.set(k === on ? 0xffb347 : 0xffffff); o.scale.setScalar(k === on ? 1.1 + sin(G.t * 7) * .06 : 1); }
     drawTags(); drawTalk(dt); const [a, b] = c.t.split('・'), q = icon({ none: 'down', sword: 'dmg', shoot: 'archer', door: 'fix', keep: 'fix', winch: 'port', use: 'kee' }[c.k] || (c.k === 'eng' ? c.e.kind : c.k)) + a + (b ? `<small>${b}</small>` : !touchy && c.k !== 'none' ? `<small>${eye.on ? '左鍵' : '空白鍵'}</small>` : ''); if (q !== ak) { ab.innerHTML = ak = q; ab.classList.toggle('m', ['stone', 'drop', 'winch', 'inner', 'lift', 'use', 'door', 'keep', 'eng'].includes(c.k)); ab.classList.toggle('r', c.k === 'push'); }

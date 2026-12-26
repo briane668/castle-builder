@@ -1,7 +1,7 @@
 // 城堡裡面走得進去的地方：房間、牆裡的走廊、爬梯、箭孔和門。純規則，不碰畫面，模型照這裡的位置挖洞和鋪地板。
 // 分區 n 或 h 開頭是室內：n0／n1 城門樓上下層、n2／n3 正面角塔、n4／n5 後方角塔、nf／ns／nb 正面／側面／後面城牆裡的走廊、nV／nW 外堡的牆和小塔、nT／nG 王城外牆的塔和走廊、h0～h3 主塔各層。
 // 室外的新分區：sL／sR 側牆頂、zz 後牆頂、qL／qR 後方塔頂、cSL／cSR／cBB 王城側牆和後牆頂、hT 主塔頂走道。
-import { LAY, KEEPF, KEEPH, TOWERH, CORNERH, WATCHH, BARB, CITY, wallTop } from './layout.js';
+import { LAY, KEEPF, KEEPH, TOWERH, CORNERH, WATCHH, BARB, CITY, SIDE, wallTop } from './layout.js';
 const { abs, hypot, sin, cos, atan2, sqrt, sign, floor, PI } = Math;
 
 /** 城門樓和角塔樓上的地板高度；圓塔底層的地板高度；後方角塔的塔頂；王城外牆走廊的地板。 */
@@ -44,7 +44,7 @@ export function furnish(st = LAY.stage) {
       lane('_s' + k, 's' + k, W, [s * 23.2, -4.65], [s * 23.2, -31.7], .6, { zone: 'top' }); link('i' + k, `_s${k}0`); link(`_s${k}1`, k === 'L' ? '_z0' : '_z1');
       if (LAY.watch && LAY.watch[k]) { disc('k' + k, WATCHH, s * 23.5, -4, 1.4, { zone: 'top' }); link(lift('_w' + k, 's' + k, [s * 22.65, W, -6.5], 'k' + k, [s * 22.65, WATCHH, -4.95], '上瞭望台', '下瞭望台', { yaw: 0, open: 1 }) + 'a', node('_v' + k, s * 23.2, W, -6.7, 's' + k)); link(`_s${k}0`, '_v' + k, `_s${k}1`); }
       if (st) { disc('q' + k, W + 2.3, s * 23.5, -32, 1.15, { zone: 'top' }); link(lift('_q' + k, 's' + k, [s * 23.2, W, -29.7], 'q' + k, [s * 23.2, W + 2.3, -31.1], '上瞭望台', '下瞭望台', { open: 1 }) + 'a', `_s${k}1`); link(`_q${k}a`, `_s${k}0`); }
-    } else lane('_s' + k, 's' + k, W, [s * 23.25, -7.9], [s * 23.25, -28.6], .62, { zone: 'top' });
+    } else { lane('_s' + k, 's' + k, W, [s * 23.25, -7.9], [s * 23.25, -28.6], .62, { zone: LAY.city ? 'top' : 's' + k }); link(lift('_i' + k, 'yard', [s * SIDE.foot, 0, SIDE.z], 's' + k, [s * SIDE.top, W, SIDE.z], '上側牆', '下內院', { yaw: s * PI / 2, open: 1, wall: s }) + 'a', 'cy' + k); link(`_s${k}0`, `_i${k}b`, `_s${k}1`); }
   }
   if (st < 3) lane('_z', 'zz', W, [-22.9, -31.65], [22.9, -31.65], .6, { zone: 'top' }); else lane('_z', 'zz', W, [-20.1, -31.8], [20.1, -31.8], .62, { zone: 'top' });
 
@@ -94,7 +94,7 @@ export function furnish(st = LAY.stage) {
       n('ry', 21.35, 0, -28.4, 'yard'); node('_r' + k, bx, BASE, bz, 'n4' + k); node('_R' + k, bx, LEVEL, bz, 'n5' + k); flat({ g: 'nD' + k, y: BASE, x: bx + sin(B) * 3.8, z: bz + cos(B) * 3.8, u: bx + sin(B) * 1.7, v: bz + cos(B) * 1.7, r: .42 }); node('_d' + k, bx + sin(B) * 2.6, BASE, bz + cos(B) * 2.6, 'nD' + k);
       door('進後角塔', bx + sin(B) * REAR, bz + cos(B) * REAR, B, 1.2, 0, BASE, { x: s * 22.9, y: BASE, z: -31.2 }); link('cy' + k, 'ry' + k, '_d' + k, '_r' + k);
       lift('_p' + k, 'n4' + k, [s * 24.3, BASE, -32.9], 'n5' + k, [s * 24.3, LEVEL, -32.9], '上樓', '下樓'); lift('_q' + k, 'n5' + k, [s * 22.4, LEVEL, -30.9], 'q' + k, [s * 22.4, REARH, -30.9], '上塔頂', '下樓', { yaw: 0 }); link('_r' + k, `_p${k}a`); link(`_p${k}b`, '_R' + k, `_q${k}a`);
-      for (const [g, y, t] of [['n4' + k, BASE, '底層'], ['n5' + k, LEVEL, '樓上']]) for (const [a, q] of [[PI / 2, '外側'], [PI, '後面']]) if (!LAY.city || y > 1 || a > 2) round(g, `${side}後角塔${t}${q}箭孔`, bx, bz, REAR, s * a, y, 1.75, 1.1, { idle: 1 });
+      for (const [g, y, t] of [['n4' + k, BASE, '底層'], ['n5' + k, LEVEL, '樓上']]) for (const [a, q] of [[PI / 2, '外側'], [PI, '後面']]) if (!LAY.city || y > 1 || a > 2) round(g, `${side}後角塔${t}${q}箭孔`, bx, bz, REAR, s * a, y, 1.75, 1.1, LAY.city || a > 2 ? { idle: 1 } : {});
       // 牆頂進塔的門：幾級石階往下走到樓上房間
       n('_A', 23.25, W, -8, 's' + k); n('_B', 23.25, LEVEL, -5.8, 'n3' + k); ramp('_B' + k, '_A' + k, [s * 23.25, LEVEL, -6.1], [s * 23.25, W, -7.72], .5); link('_A' + k, `_s${k}0`); link('_B' + k, 'cu' + k); cut([s * 23.25, W, -7.76], [s * 23.25, LEVEL + .35, -6.45], .6, 2.15, 'stone', { f: 0 });
       n('_C', 23.25, W, -28.5, 's' + k); n('_D', 23.4, LEVEL, -30.5, 'n5' + k); ramp('_D' + k, '_C' + k, [s * 23.3, LEVEL, -30.2], [s * 23.3, W, -28.8], .5); link('_C' + k, `_s${k}1`); link('_D' + k, '_R' + k); cut([s * 23.3, W, -28.76], [s * 23.3, LEVEL + .3, -30], .6, 2.15, 'stone', { f: 0 });
@@ -102,7 +102,7 @@ export function furnish(st = LAY.stage) {
       // 城牆裡的走廊：正面、側面、後面
       const f = lane('_f' + k, 'nf' + k, BASE, [s * 10, -4.45], [s * 21.35, -4.45], .38); link('gi' + k, f + '0'); link(f + '1', 'cg' + k); cut([s * 10.25, BASE, -4.45], [s * 20.96, BASE, -4.45], .55, 2.2);
       [12.2, 15.05, 17.95].forEach((a, i) => loop('nf' + k, `${side}牆走廊箭孔 ${i + 1}`, s * a, BASE, -4.2, 0, s * a, -3, s * a, -2.8, 1.12));
-      const e = lane('_n' + k, 'ns' + k, BASE, [s * 23.5, -6.2], [s * 23.5, -30.3], .42); link('cg' + k, e + '0'); link(e + '1', '_r' + k); cut([s * 23.5, BASE, -6.5], [s * 23.5, BASE, -30], .55, 2.2); [-10, -15, -20, -25].forEach((z, i) => LAY.city ? flatLoop('ns' + k, `${side}側牆走廊內院箭孔 ${i + 1}`, s * 23.4, BASE, z, hall, 1.1, .66) : flatLoop('ns' + k, `${side}側牆走廊箭孔 ${i + 1}`, s * 23.6, BASE, z, s * PI / 2, 1.1, .66, { idle: 1 }));
+      const e = lane('_n' + k, 'ns' + k, BASE, [s * 23.5, -6.2], [s * 23.5, -30.3], .42); link('cg' + k, e + '0'); link(e + '1', '_r' + k); cut([s * 23.5, BASE, -6.5], [s * 23.5, BASE, -30], .55, 2.2); [-10, -15, -20, -25].forEach((z, i) => LAY.city ? flatLoop('ns' + k, `${side}側牆走廊內院箭孔 ${i + 1}`, s * 23.4, BASE, z, hall, 1.1, .66) : flatLoop('ns' + k, `${side}側牆走廊箭孔 ${i + 1}`, s * 23.6, BASE, z, s * PI / 2, 1.1, .66));
     }
   }
   if (st > 2) { const b = lane('_b', 'nb', BASE, [-21.8, -32], [21.8, -32], .42); link('_rL', b + '0'); link(b + '1', '_rR'); cut([-21.5, BASE, -32], [21.5, BASE, -32], .55, 2.2); [-17, -10, -3.5, 3.5, 10, 17].forEach((x, i) => flatLoop('nb', `後牆走廊箭孔 ${i + 1}`, x, BASE, -32.1, PI, 1.1, .66, { idle: 1 })); }

@@ -41,6 +41,7 @@ export function hollow(P, up) {
   if (barb && LAY.barb > 2 && up.barb > 2) for (const s of [-1, 1]) { const r = BARB.tr - SHELL, y = st > 1 ? BASE : 0; cuts.push(round(s * BARB.tx, BARB.tz, r, y - .1, BARB.h - .35)); well(W, s * BARB.tx, BARB.tz, r, y - .1, BARB.h - .35, 1); }
   if (big) for (const [, x, z, r, roof] of ctowers()) { const q = r - SHELL, h = CITY.h; cuts.push(round(x, z, q, CLOW - .1, h - .3)); well(W, x, z, q, CLOW - .1, h - .3, 1); if (roof) { cuts.push(round(x, z, q, h + .01, h + 3.2)); well(W, x, z, q, h, h + 3); } }
   for (const l of IN.lifts) { if (!big && (abs(l.a[0]) > 30 || l.a[2] > 15) || !barb && l.a[2] > 5 && l.a[2] < 12) continue; // 爬梯、樓板上的洞和掀開的木蓋
+    if (l.wall) { const s = l.wall, x = s * 22.24, H = l.b[1] + .9; ladder(In, V(x - s * .1, 0, l.a[2]), V(x, H, l.a[2]), .3); cuts.push(vol([s * 22.2, l.b[1] + .02, l.b[2]], [l.b[0], l.b[1] + .02, l.b[2]], .42, 1.5)); continue; } // 靠在側牆內側的木梯
     const { a, b } = l, y = b[1], d = l.yaw === 0 ? 1 : -1, x = a[0], z = a[2]; ladder(In, V(x, a[1], z + d * .3), V(x, y + .85, z + d * .4), .3);
     if (l.open) { cuts.push(vol([x, y + .02, z], [b[0], y + .02, b[2]], .42, 1.5)); continue; }
     cuts.push(vol([x, y - .66, z - d * .32], [x, y - .66, z + d * .5], .4, .76)); for (const q of [-1, 1]) In.box('wood', x + q * .45, y - .02, z + d * .09, .1, .1, .98); In.box('wood', x, y - .02, z + d * .57, 1, .1, .1); In.box('wood', x, y - .02, z - d * .39, 1, .1, .1);

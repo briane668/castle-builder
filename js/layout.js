@@ -3,6 +3,8 @@ import { clamp } from './util.js';
 import { IN, LEVEL, furnish, rooms, indoor, loopAt } from './inside.js';
 // 城堡後院。最後一格只安置舊檔的第七種建築，前院通道從 z > -19 開始。
 export const PLOTS = [[-11,-22],[10,-22],[-17.5,-22],[17,-22],[-11,-28],[10,-28],[-17.5,-28]];
+/** 側牆：lad 敵人架梯的 z；牆內木梯在 z，foot／top 是梯腳和牆頂的 x；way 是從梯腳繞到主塔前的路（西、東）。 */
+export const SIDE = { lad: [-13, -17.5, -22.5], z: -10.2, foot: 21.85, top: 22.9, way: [[[-21.2, -10.2], [-21.2, -14.45], [-12.4, -14.45], [-11.4, -16.4], [-6, -17.4]], [[20.5, -10.2], [13.85, -10.2], [13.8, -13], [6, -17.4]]] };
 export const PLOT_LIMIT = [2,4,5,6,6];
 export const LAY = {
   gate: { tx: 6.9, tz: -3.6, r: 4.6, back: -8.6, roof: 9.4 }, wallZ: -4, wallIn: 11, wallOut: 23.5, cr: 3.7, back: -32,
@@ -46,6 +48,7 @@ for (const [s, k] of [[-1, 'L'], [1, 'R']]) {
   add('S' + k + '1', 'sword', w(4), 0, LAY.wallZ - .45, 0, { side: k }); add('S' + k + '2', 'sword', w(0) + s * .6, 0, LAY.wallZ - .45, 0, { side: k });
   [-.8, .8].forEach((q, n) => add('T' + k + (n + 1), 'bow', s * LAY.wallOut + q, WATCHH, LAY.wallZ + .55, 0, { need: 'watch' + k }));
 }
+for (const [s, k] of [[-1, 'L'], [1, 'R']]) for (const [i, z] of [-12.4, -15.3, -20, -25].entries()) add('V' + k + (i + 1), i === 1 ? 'sword' : 'bow', s * 23.55, 6.2, z, s * Math.PI / 2, { st: 3, only: 3 }); // 側牆頂
 [[-1.5, -11.6], [1.5, -11.6], [0, -12.8], [-3, -13], [3.2, -12.6], [0, -14.8]].forEach(([x, z], i) => add('Y' + (i + 1), 'sword', x, 0, z, 0, { yard: 1, need: i > 2 ? 'barracks' : null }));
 [-2, 0, 2].forEach((x, i) => add('K' + (i + 1), 'bow', x, KEEPH, -20.2, 0, { st: 3 })); // 主塔頂，全城最高
 [-3, 3, -7.2, 7.2, -15, 15, -18.7, 18.7].forEach((x, i) => add('O' + (i + 1), 'bow', x, CITY.h, CITY.z + .25, 0, { st: 4 })); [-10.4, 10.4, -21.6, 21.6].forEach((x, i) => add('O' + (i + 9), 'sword', x, CITY.h, CITY.z - .1, 0, { st: 4 })); // 外城牆
@@ -69,7 +72,7 @@ export function applyStage(n) {
   furnish(n); if (n > 2) for (const k in SLOTS) { const [x, y, z] = SLOTS[k].at; MACH[k] = { x, y, z: z - (k === 'EY' ? 2.6 : 2), r: 1.5 }; }
 }
 /** 站位屬於哪一片：donjon 主塔頂、top 城門和塔頂、wL／wR 城牆、kL／kR 瞭望台或角塔、yard 內院。 */
-export const groupOf = p => p.id[0] === 'O' ? 'cF' : p.id[0] === 'B' ? p.z > 8.7 ? 'bF' : p.x < 0 ? 'bL' : 'bR' : p.id[0] === 'K' ? 'donjon' : p.yard ? 'yard' : p.side ? 'w' + p.side : p.id[0] === 'T' ? 'k' + p.id[1] : 'top';
+export const groupOf = p => p.id[0] === 'V' ? 's' + p.id[1] : p.id[0] === 'O' ? 'cF' : p.id[0] === 'B' ? p.z > 8.7 ? 'bF' : p.x < 0 ? 'bL' : 'bR' : p.id[0] === 'K' ? 'donjon' : p.yard ? 'yard' : p.side ? 'w' + p.side : p.id[0] === 'T' ? 'k' + p.id[1] : 'top';
 
 // ---- 走得到的地方 ----
 // 每塊地面是 [高度, 區域 zone, 分區 reg]。zone 給戰鬥判定用，reg 相同代表可以直線走過去；reg 是「低>高」時代表斜坡，兩端是路點名稱。
