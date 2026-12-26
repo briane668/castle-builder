@@ -23,8 +23,8 @@ export function armourParts({ merge, lathe, at, tint, box, paint }) {
     g.scale(1, 1, squash); g.computeVertexNormals(); g.setAttribute('rg', new T.BufferAttribute(rg, 2)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(p.count * 3).fill(1), 3)); return g.toNonIndexed();
   };
 
-  // ---- 頭盔 ----
-  const skull = (peak, back) => form([[.128, -.1], [.13, .0], [.127, .06], [.108, .12], [.07, .17], [.03, .2], [.001, peak]], 16, (x, y, z) => [x, y - (z > .03 && y < .02 ? -.1 * min(1, (z - .03) / .04) : 0), z * (z < 0 ? 1.08 : .97) - (y > .1 ? (y - .1) * back : 0)]);
+  // ---- 頭盔：盔頂一律是圓的，作者不喜歡尖頂 ----
+  const skull = (peak, back) => form([[.128, -.1], [.13, .0], [.127, .06], [.115, .105], [.09, .143], [.05, .17], [.001, peak]], 16, (x, y, z) => [x, y - (z > .03 && y < .02 ? -.1 * min(1, (z - .03) / .04) : 0), z * (z < 0 ? 1.08 : .97) - (y > .1 ? (y - .1) * back : 0)]);
   const rim = (r, y, h, sq = 1) => tint(at(new T.CylinderGeometry(r, r, h, 16, 1, true), 0, y, 0).scale(1, 1, sq), 0xc79a45);
   const faceAt = (a, y, snout) => { const r = .14 + snout * bump(y, -.035, .06) * max(0, cos(a)) ** 6; return [sin(a) * .137, y, cos(a) * r]; };
   /** 面甲：中線往前凸，一條細縫看路，下半面打滿透氣孔。 */
@@ -34,8 +34,8 @@ export function armourParts({ merge, lathe, at, tint, box, paint }) {
     for (let i = 0; i < holes; i++) { const s = i % 2 ? 1 : -1, k = i >> 1, a = s * (.16 + (k % 3) * .17), y = -.005 - (k / 3 | 0) * .03, q = faceAt(a, y, snout); L.push(tint(at(new T.CircleGeometry(.0068, 5), 0, 0, 0, 0, a * .8, 0).translate(q[0] * 1.02, y, q[2] + .005), 0x100e0c)); }
     return merge(L);
   };
-  const bascinet = merge([skull(.225, .35), rim(.1315, .066, .014, 1.02)]);
-  const visored = merge([skull(.225, .35), visor(.075, 24)]);
+  const bascinet = merge([skull(.18, .12), rim(.1315, .066, .014, 1.02)]);
+  const visored = merge([skull(.18, .12), visor(.075, 24)]);
   // 薩萊盔：後緣拖出長尾，前面一條窄縫，下巴另有一片護喉
   const sallet = merge([
     form([[.146, -.085], [.139, -.05], [.137, .0], [.137, .035], [.13, .08], [.105, .13], [.06, .165], [.001, .178]], 20, (x, y, z) => { const low = max(0, min(1, (.02 - y) / .1)), b = max(0, -z / .14); return [x * (1 - .1 * low * b), y - low * b * b * .06 + bump(x, 0, .012) * (y > .04 ? .008 : 0), z - low * b * b * .14 + (z > 0 ? low * .03 * (z / .14) ** 2 : 0)]; }, (x, y, z) => z > .06 && y > .02 && y < .04 ? shade(.8) : W),

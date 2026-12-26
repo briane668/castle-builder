@@ -3,6 +3,7 @@ import * as W from './gate.js';
 import { court, maxBarb } from './outer.js';
 import { maxCity } from './city.js';
 import { CODEX } from './codex.js';
+import { OURS, THEIRS, shot, develop } from './portrait.js';
 import { keepFolk, buildKeepScar } from './donjon.js';
 import * as U from './troops.js';
 import { icon, badge } from './icons.js';
@@ -277,13 +278,19 @@ function keepMenu() {
   return h + `<p class="nt">${S.stage > 2 ? '塔頂走道有三個射擊位置，把弓箭手或弩手拖上去。敵弓手射不到他們，適合支援兩翼；正前方有城門塔擋著，他們也不會下來幫忙。' : '蓋成完整城堡後，塔頂能站三名弓弩手。'}</p>`;
 }
 // ---- 構造圖鑑 ----
-let page = null; const GATEVIEW = () => ({ x: 0, y: 3, z: -3.5, d: 44, a: .72, e: .5 }), book = () => CODEX.filter(c => c.has());
+let page = null, chapter = 'build'; const CHAPTERS = { build: ['構造', 'wall'], ours: ['守軍', 'sword'], foes: ['敵人', 'orc'] }; const GATEVIEW = () => ({ x: 0, y: 3, z: -3.5, d: 44, a: .72, e: .5 }), book = () => CODEX.filter(c => c.has());
 function turnTo(k) {
   page = k && book().find(c => c.k === k) || null; panel(); if (page) { const [x, y, z] = page.at(); Object.assign(to, page.inside ? GATEVIEW() : { x, y: y - 2, z, d: k === 'keep' ? 70 : 46, a: .6, e: .55 }); } else Object.assign(to, VIEW.day()); if (page) pan(-$('#pan').offsetWidth / 2, 0); hud();
 }
-function openCodex() { const on = tab === 'codex'; wipe(); if (cut) { cut = false; rebuild(); } sel = null; tab = on ? null : 'codex'; turnTo(null); }
+function openCodex() { const on = tab === 'codex'; chapter = 'build'; wipe(); if (cut) { cut = false; rebuild(); } sel = null; tab = on ? null : 'codex'; turnTo(null); }
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 function codexMenu() {
-  return `<h2>構造圖鑑</h2><p class="nt">你的城現在有這些構造。點名稱或畫面上的標籤，看它的真實用途。</p>` + book().map(c => `<div class="it codex${page === c ? ' on' : ''}"><button data-page="${c.k}" aria-expanded="${page === c}">${icon({ city: 'cgate', talus: 'cwall', crenel: 'wall', gallery: 'hoard', machic: 'hoard', tower: 'cgate', corner: 'kloop', camp: 'barracks' }[c.k] || c.k)}${c.n}</button>${page === c ? `<p>${c.use}</p>${c.myth ? `<p class="nt">${c.myth}</p>` : ''}<p class="perk">現在：${escapeText(c.now())}</p>` : ''}</div>`).join('');
+  const tabs = `<h2>圖鑑</h2><div class="chaps">${Object.entries(CHAPTERS).map(([k, [n, i]]) => `<button data-chap="${k}" aria-pressed="${k === chapter}">${icon(i)}${n}</button>`).join('')}</div>`;
+  if (chapter !== 'build') { // 每個人的正面和背面，一張張拍好就補上
+    const L = chapter === 'ours' ? OURS : THEIRS; develop(L, (id, url) => { const e = $(`[data-shot="${id}"]`); if (e) e.src = url; });
+    return tabs + `<p class="nt">${chapter === 'ours' ? '左邊正面，右邊背面。裝備會照你現在的強化顯示。' : '獸人和人類的能力一樣，只有外觀不同。'}</p><div class="folk">` + L.map(q => `<figure><img data-shot="${q.id}" alt="${q.n}${q.s ? '，' + q.s : ''}" src="${shot(q) || BLANK}"><figcaption><b>${q.n}</b>${q.s ? `<small>${q.s}</small>` : ''}<p>${q.d}</p></figcaption></figure>`).join('') + '</div>';
+  }
+  return tabs + `<p class="nt">你的城現在有這些構造。點名稱或畫面上的標籤，看它的真實用途。</p>` + book().map(c => `<div class="it codex${page === c ? ' on' : ''}"><button data-page="${c.k}" aria-expanded="${page === c}">${icon({ city: 'cgate', talus: 'cwall', crenel: 'wall', gallery: 'hoard', machic: 'hoard', tower: 'cgate', corner: 'kloop', camp: 'barracks' }[c.k] || c.k)}${c.n}</button>${page === c ? `<p>${c.use}</p>${c.myth ? `<p class="nt">${c.myth}</p>` : ''}<p class="perk">現在：${escapeText(c.now())}</p>` : ''}</div>`).join('');
 }
 /** 打開軍情，鏡頭從城牆上望向敵營。面板擋住的那一側讓開。 */
 const lookCamp = () => { Object.assign(to, { x: 0, y: 2, z: LAY.spawnZ + 7, d: 104, a: PI + .25, e: .5 }); const w = $('#pan').offsetWidth; if (w < innerWidth * .6) pan(-w / 2, 0); else if (innerHeight > innerWidth) { to.d = 74; to.e = .9; to.a = PI; pan(0, innerHeight * .2); } }; // 直式手機：營地擺在面板下方
@@ -294,7 +301,7 @@ function campPins() {
   for (const [i, [t, x, y, z]] of campTags().entries()) { const e = document.createElement('div'); e.className = 'mk'; e.textContent = t; e.p = { x, y, z }; $('#pins').append(e); pins.set('camp' + i, e); }
 }
 function codexPins() {
-  for (const c of CODEX) { const id = 'cx' + c.k, on = tab === 'codex' && free() && c.has(); let e = pins.get(id); if (!on) { if (e) e.style.display = 'none'; continue; } if (!e) { e = document.createElement('button'); e.textContent = c.n; e.onclick = () => turnTo(c.k); $('#pins').append(e); pins.set(id, e); } const [x, y, z] = c.at(); e.p = { x, y: y - 1.1, z }; e.style.display = !page || page === c || page.inside && c.inside ? '' : 'none'; e.className = 'pin tagged' + (page === c ? ' sel' : ''); }
+  for (const c of CODEX) { const id = 'cx' + c.k, on = tab === 'codex' && chapter === 'build' && free() && c.has(); let e = pins.get(id); if (!on) { if (e) e.style.display = 'none'; continue; } if (!e) { e = document.createElement('button'); e.textContent = c.n; e.onclick = () => turnTo(c.k); $('#pins').append(e); pins.set(id, e); } const [x, y, z] = c.at(); e.p = { x, y: y - 1.1, z }; e.style.display = !page || page === c || page.inside && c.inside ? '' : 'none'; e.className = 'pin tagged' + (page === c ? ' sel' : ''); }
 }
 // ---- 兵種：能力用圖示加格子表示，不用讀說明也比得出高下 ----
 const gold = n => `<span class="g">${icon('coin')}${n}</span>`, pips = (n, max) => `<span class="pips" aria-label="${n}/${max}">${Array.from({ length: max }, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('')}</span>`;
@@ -353,6 +360,7 @@ $('#pan').addEventListener('click', e => { const b = e.target.closest('button');
     wipe(); if (removing && X.demolish(plot)) selectPlot(plot < X.plotLimit() ? plot : 0);
     hud(); return;
   }
+  if (d.chap) { chapter = d.chap; turnTo(null); $('#pan').scrollTop = 0; return; }
   if (d.page) return turnTo(page && page.k === d.page ? null : d.page);
   if (d.inside !== undefined) return openKeep(d.inside === '1');
   if (d.room) {

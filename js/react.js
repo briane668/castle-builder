@@ -7,7 +7,7 @@ import { nextMove, MOVES } from './moves.js';
 import { split, bleed } from './gore.js';
 const { hypot, min, max, abs, random, sin, cos, sqrt } = Math;
 /** 戴什麼頭盔。畫面和規則都問這裡，兩邊才會一致。 */
-export const helmOf = A => { if (A.bare) return null; if (A.mine) return A.kind === 'sword' ? 'metal' : null; return A.kind === 'knight' ? 'great' : A.kind === 'shield' ? 'nasal' : A.kind === 'militia' && ((A.seed || .37) * 7919 * 6) % 1 > .6 ? 'kettle' : null; };
+export const helmOf = A => { if (A.bare) return null; if (A.mine) return A.kind === 'sword' ? 'metal' : null; return A.kind === 'knight' ? 'great' : A.kind === 'shield' ? 'bascinet' : A.kind === 'militia' && ((A.seed || .37) * 7919 * 6) % 1 > .6 ? 'kettle' : null; };
 /** 腳下的高度：城牆、塔頂或地面。 */
 export function floorY(x, y, z) {
   let g = 0; if (z < (LAY.city ? 22.5 : LAY.barb ? 11 : .6)) for (const f of floors(x, z)) if (f[0] <= y + .5 && f[0] > g) g = f[0]; return g;

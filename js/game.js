@@ -31,7 +31,7 @@ export const ENG = {
   bal: { n: '弩砲', cost: 240, d: '射得快又直，一箭穿過一排人，連重甲都擋不住。' },
   cat: { n: '投石車', cost: 320, d: '上弦慢，拋出大石越過城牆，砸倒一整群人和攻城槌。' },
 };
-const FOE = {
+export const FOE = {
   militia: { n: '民兵', hp: 46, sp: 2.2, dmg: 11, gold: 4 }, shield: { n: '盾兵', hp: 72, sp: 1.9, dmg: 13, gold: 5, shield: 1 },
   knight: { n: '重甲兵', hp: 135, sp: 1.6, dmg: 24, gold: 7, armor: 1 }, bow: { n: '敵弓手', hp: 36, sp: 2, dmg: 8, gold: 5 },
 };
@@ -66,7 +66,7 @@ Object.assign(UP, {
   kloop: { n: '塔身箭孔', max: 3, cost: [70, 170, 340], st: 1, keep: 1, d: '每級多兩個射擊孔，塔裡的僕役自動射進了城的敵人。' },
   karm: { n: '精兵武備', max: 3, cost: [90, 200, 400], st: 1, keep: 1, d: '所有守軍的攻擊每級多 10%。塔旁蓋起武備棚，兵器也換新。' },
   kmail: { n: '親衛盔甲', max: 3, cost: [90, 200, 400], st: 1, keep: 1, d: '所有守軍的體力每級多 10%。塔身掛滿盾牌，守軍穿上肩甲和胸甲。' },
-  kbell: { n: '號令鐘樓', max: 3, cost: [80, 180, 360], st: 1, keep: 1, d: '所有守軍射箭和揮劍每級快 8%。塔頂立起鐘樓，守軍插上羽飾。' },
+  kbell: { n: '號令鐘樓', max: 3, cost: [80, 180, 360], st: 1, keep: 1, d: '所有守軍射箭和揮劍每級快 8%。塔頂立起鐘樓，越升越高大。' },
 });
 /** 王城的強化，三條線各三級。規則在 city.js，模型在 cityview.js。 */
 Object.assign(UP, {
