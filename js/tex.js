@@ -59,7 +59,7 @@ export function materials() {
     const i = Math.floor(u * n), f = u * n % 1, g = noise(u * n * 9, v * 5 + i * 7, 0) * .5 + noise(u * n * 22, v * 9 + i * 3, 0) * .5, k = .72 + hash(i, 5) * .3 + (g - .5) * .4, e = Math.min(1, Math.min(f, 1 - f) / .06);
     return [...base.map(c => c * k * (.35 + .65 * e)), e * .7 + g * .3];
   };
-  return {
+  const M = {
     stone: wear(std(make(512, 4, masonry(9, [214, 189, 146], .24, [150, 130, 100], 7)), { side: T.DoubleSide })),
     rubble: wear(std(make(256, 2.6, masonry(7, [186, 174, 150], .34, [130, 119, 100], 11)), { side: T.DoubleSide })),
     flag: wear(std(make(512, 5, masonry(6, [164, 158, 142], .26, [118, 111, 97], 3)), { side: T.DoubleSide })),
@@ -91,4 +91,6 @@ export function materials() {
     straw: new T.MeshStandardMaterial({ color: 0xb99b52, roughness: 1 }),
     glow: new T.MeshBasicMaterial({ color: 0xffb347 }),
   };
+  for (const k of ['stone', 'plaster', 'wood', 'dark']) { const m = M['r' + k] = M[k].clone(); m.onBeforeCompile = M[k].onBeforeCompile; m.userData.room = 1; } // 房間的內牆：剖開城堡時留著不剖
+  return M;
 }

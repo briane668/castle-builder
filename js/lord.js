@@ -33,12 +33,12 @@ const inGate = f => alive(f) && f.zone === 'field' && abs(f.x) < 2.2 && f.z < .4
 const might = () => 1.3 * (1 + .35 * lv('strong'));
 /** 在房間裡：離哪樣東西最近，就用哪樣。 */
 function within(h) {
-  const L = [], add = (m, r, o) => { const d = abs(h.y - m.y) < 1 ? hypot(h.x - m.x, h.z - m.z) : 9; if (d < r) L.push([d / r, o]); }, l = loopBy(h); if (l) add(l, .75, { k: 'shoot', t: l.face === PI ? '從後窗射箭' : '從箭孔射箭', loop: l });
+  const L = [], add = (m, r, o) => { const d = abs(h.y - m.y) < 1 ? hypot(h.x - m.x, h.z - m.z) : 9; if (d < r) L.push([d / r, o]); }, l = loopBy(h); if (l) add(l, .75, l.idle && !G.foes.some(f => alive(f) && X.through(h, l, f, 50)) ? { k: 'none', t: '外面沒有敵人' } : { k: 'shoot', t: l.face === PI ? '從後窗射箭' : '從箭孔射箭', loop: l });
   const v = liftBy(h); if (v) { const p = v[1] ? v[0].a : v[0].b; add({ x: p[0], y: p[1], z: p[2] }, .5, { k: 'lift', t: v[1] ? v[0].up : v[0].down, l: v }); }
   if (G.portHp > 0) add(MACH.winch, MACH.winch.r, { k: 'winch', t: G.portWant ? '升起閘門' : '放下閘門' }); if (S.up.inner && G.innerHp > 0) add(MACH.inner, MACH.inner.r, { k: 'inner', t: G.innerWant ? '升起內閘' : '放下內閘' });
   if (S.up.murder) add(MACH.stone, MACH.stone.r, G.murderCd > 0 ? { k: 'none', t: `石頭搬運中・${Math.ceil(G.murderCd)} 秒` } : { k: 'stone', t: '丟石頭' });
   const u = useBy(h); if (u) { const s = useLeft(u); add({ x: 1, y: h.y, z: -23.5 }, .85, s > 0 ? { k: 'none', t: `${USES[u].t}・${Math.ceil(s)} 秒` } : USES[u].need(h) ? { k: 'use', t: USES[u].t, u } : { k: 'none', t: '現在用不上' }); }
-  return L.length ? L.sort((a, b) => a[0] - b[0])[0][1] : { k: 'none', t: '走到箭孔或爬梯旁' };
+  return L.length ? L.sort((a, b) => a[0] - b[0])[0][1] : { k: 'none', t: h.hp < 99 ? '休息中' : '室內' };
 }
 /** 現在按下動作鍵會做什麼。介面的按鈕文字直接用這個，所以寫的一定和做的一樣。 */
 export function can(h = G.hero) {

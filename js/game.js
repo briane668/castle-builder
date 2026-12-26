@@ -166,7 +166,7 @@ function arrange(moved) { LAY.bays = bayList(S.up.hoard, S.stage); LAY.barb = S.
 export function put(m, at) { if (!G.day || m.kind === 'sword' && indoor(at.g)) return false; m.at = fit(at, S.men.filter(o => o !== m).map(o => o.at)); m.raw = 0; place(m); pose(m); return true; }
 /** 把弓弩手派到下一個沒人的箭孔，回傳那個箭孔。 */
 export function station(m) {
-  const L = IN.loops, i = L.indexOf(loopAt(m.at)); if (!G.day || m.kind === 'sword') return null;
+  const L = IN.loops.filter(l => !l.idle), i = L.indexOf(loopAt(m.at)); if (!G.day || m.kind === 'sword') return null;
   for (let k = 1; k <= L.length; k++) { const l = L[(i + k) % L.length]; if (!S.men.some(o => o !== m && loopAt(o.at) === l)) { put(m, { x: l.x, z: l.z, g: l.g }); return l; } } return null;
 }
 /** 還在內院集合的新兵，照預設陣形排好。 */

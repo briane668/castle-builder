@@ -5,7 +5,7 @@ import { maxCity } from './city.js';
 import { CODEX } from './codex.js';
 import { OURS, THEIRS, shot, develop } from './portrait.js';
 import { keepFolk, buildKeepScar } from './donjon.js';
-import { IN, where, loopAt, indoor } from './inside.js';
+import { IN, where, covered, loopAt, indoor } from './inside.js';
 import * as U from './troops.js';
 import { icon, badge } from './icons.js';
 import * as BN from './boon.js';
@@ -13,7 +13,7 @@ import { setupLedger } from './ledger.js';
 // 畫面、鏡頭、輸入與介面。規則都在 game.js。
 import * as T from '../lib/three.module.min.js';
 import { materials } from './tex.js';
-import { buildCastle, buildKeepInside, buildGate, updateGate, buildTerrain, buildScaffold, buildEngine, aimEngine, buildCrest, buildTrestle } from './castle.js';
+import { buildCastle, buildGate, updateGate, buildTerrain, buildScaffold, buildEngine, aimEngine, buildCrest, buildTrestle } from './castle.js';
 import { makeVillage, buildVillage, SITE } from './village.js';
 import { USES, GUESTS, choose, invite, guestFee, mercs, using, foodHp, bread } from './estate.js';
 import { doorLv, sites } from './scars.js';
@@ -26,6 +26,7 @@ import { pose } from './pose.js';
 import { PLOTS, PLOT_LIMIT, LAY, MACH, SLOTS, wallTop, applyStage, floors, stands, tiles } from './layout.js';
 import * as X from './game.js';
 import { start, inp } from './lord.js';
+import { peel, warm } from './peel.js';
 import { makeWar } from './war.js';
 import { play, unlock, toggle, snd } from './sfx.js';
 const { S, G, hooks } = X, $ = q => document.querySelector(q), { sin, cos, min, max, hypot, PI } = Math, V = (x, y, z) => new T.Vector3(x, y, z);
@@ -60,14 +61,14 @@ let glass = -1, peek = false; const veil = (list, thinner) => { const clear = ne
     seen = busy ? 3 : max(0, seen - dt); const want = !cut && !blue && !cine && (G.day ? day : seen > 0) ? 1 : 0, was = v > 0, old = v; v = v < 0 ? want : want > v ? min(1, v + dt * 2.5) : max(0, v - dt * 2.5);
     const thin = (.92 - .34 * min(1, max(0, (C.d - 50) / 50))) * thinner, on = v > 0; if (v !== old) for (const m of list()) { const base = m.material.userData.base || m.material; m.material = on ? of(base) : base; if (was !== on) m.castShadow = !on; } if (on) for (const m of clear.values()) m.opacity = 1 - thin * v; return v; } }; };
 const shellVeil = veil(() => castle.shell, 1), frontVeil = veil(() => castle.front, .9), cornerVeil = veil(() => castle.corner, 1);
-/** 城主走進主塔就換成剖開的主塔；在底層時把樓上的地板收起來，才看得到人。 */
-let keepOpen = false; function enter(dt) {
-  const at = G.day || cine || blue ? null : where(G.hero), low = at && at !== 'keep' && G.hero.y < 2.6, open = at === 'keep';
-  if (open && !castle.inner) castle.add(castle.inner = buildKeepInside(mats, ups())); if (castle.inner) castle.inner.visible = open; if (open !== keepOpen || castle.fresh) { keepOpen = open; castle.fresh = 0; for (const m of castle.keep) m.visible = !open; if (keepScar) keepScar.visible = !open; }
-  for (const m of castle.high) m.visible = !low; cornerVeil.set(dt, at === 'corner', S.stage > 2 && peek); return at;
+/** 誰在室內要看得到：開戰時是城主，白天是點選的守軍。回傳城主所在的那一座。 */
+const lamp = new T.PointLight(0xffb878, 0, 11, 1.4); scene.add(lamp); let inner = 0;
+function enter(dt) {
+  const who = cine || blue || cut ? null : G.day ? sel && sel.zone === 'in' && !sel.dead && !peek ? sel : null : covered(G.hero) ? G.hero : null, k = inner = peel(who, cam, [castle, gate && gate.g], dt);
+  if (who) lamp.position.set(who.x, who.y + 2.3, who.z); lamp.intensity = 9 * k; if (keepScar && gate && gate.keep) keepScar.visible = G.day || gate.shut > .5; cornerVeil.set(dt, false, S.stage > 2 && peek); return G.day ? null : where(G.hero);
 }
-function fade(dt) { const inn = enter(dt) === 'gate', hall = inn || !G.day && W.hall().length > 0, look = tab === 'codex' && page && page.inside; glass = shellVeil.set(dt, hall, S.stage && (peek || look)); frontVeil.set(dt, hall || !G.day && court().length > 0, S.stage && (peek || look)); }
-function rebuild() { layLand(); paintFlag(); drop(castle); if (gate) drop(gate.g); engs.forEach(drop); engs = G.eng.map(e => { const g = buildEngine(mats, e); g.e = e; scene.add(g); return g; }); castle = buildCastle(mats, ups(), cut); gate = buildGate(mats, ups()); shellVeil.reset(); frontVeil.reset(); cornerVeil.reset(); castle.fresh = 1; scarKey.length = 0; scene.add(castle, gate.g); G.hero.gear = S.up.bow; G.hero.look = null; vill.rebuild(ups()); }
+function fade(dt) { enter(dt); const hall = !G.day && W.hall().length > 0, look = tab === 'codex' && page && page.inside; glass = shellVeil.set(dt, hall, S.stage && (peek || look)); frontVeil.set(dt, hall || !G.day && court().length > 0, S.stage && (peek || look)); }
+function rebuild() { layLand(); paintFlag(); drop(castle); if (gate) drop(gate.g); engs.forEach(drop); engs = G.eng.map(e => { const g = buildEngine(mats, e); g.e = e; scene.add(g); return g; }); castle = buildCastle(mats, ups(), cut); gate = buildGate(mats, ups()); shellVeil.reset(); frontVeil.reset(); cornerVeil.reset(); scarKey.length = 0; scene.add(castle, gate.g); G.hero.gear = S.up.bow; G.hero.look = null; vill.rebuild(ups()); }
 
 // ---- 戰鬥痕跡：有變化才重建那一塊；白天有工人在修 ----
 const crew = new Map(); let keepScar = null, keepHurt = 0;
@@ -479,7 +480,7 @@ const HOT = new T.Color(4, 5, 5), INNER = new T.Color(.6, 14, 34); let night = 0
   if (tour) to.a += dt * .16; keyCam(dt); camera(dt); if (G.heroHurt) { G.heroHurt = 0; shakeT = .5; const h = $('#hurt'); h.style.opacity = 1; setTimeout(() => h.style.opacity = 0, 120); }
   night += ((G.day ? 0 : 1) - night) * min(1, dt * .8); const sx = G.day ? min(48, max(0, Math.round(C.x / 12) * 12)) : 0, sz = G.day && sx ? 9 - Math.round(sx / 12) * 8 : 9; sun.target.position.set(sx, 0, sz); sun.position.set(sx - 46 - night * 12, 74 - night * 16, sz + 46); sun.color.setRGB(1, .9 - night * .08, .74 - night * .16); sky.intensity = 2.1;
   fade(dt); updateGate(gate, G, G.t); drawGear(); crowd.lite = C.d * fit() > 62; crowd.begin(); /* 拉遠就省掉護肘、護膝這些小件 */ if (cine) cineTick(dt); scarTick(dt); vill.draw(dt, crowd, G.day && !cine && !blue); foeCamp.draw(dt, crowd, !cine && !blue && !cut);
-  for (const g of engs) aimEngine(g.head, g.e); if (!cine && !blue) { for (const m of S.men) if (!(cut === true && m.at.g === 'top')) { crowd.person(m, X.isCaptain(m)); if (m.zone === 'in' && G.day && !peek && !cut) crowd.xray(m, INNER); if (m.rock) held(m); } if (cut !== true) war.hero(crowd); if (cut || keepOpen) for (const g of [...(cut === true ? guests : []), ...lodgers()]) { g.t += dt; pose(g); crowd.person(g); } } if (!cine && !blue && (glass > 0 || cut === true)) for (const o of G.warders) { pose(o); crowd.person(o); if (o.rock) held(o); } if (!cine && !blue && cut !== 'keep') for (const o of G.porters) if (!o.gone) { pose(o); crowd.person(o); } if (!cine && !blue && cut !== 'keep' && !cut) for (const o of [...G.towners, ...G.watch, ...G.masons, ...G.bowmen]) if (!o.gone) { pose(o); crowd.person(o); if (o.rock) held(o); if (o.load) { const j = o.j, c = Math.cos(o.yaw), q = Math.sin(o.yaw); for (let i = 0; i < 5; i++) crowd.arrow((j[21] + j[24]) / 2 + c * .7, (j[22] + j[25]) / 2 + (i % 3) * .08, (j[23] + j[26]) / 2 - q * .7 + (i >> 1) * .07, c, .04 * (i - 2), -q, 1.7); } } for (const m of G.bodies) crowd.person(m); for (const m of G.aides) crowd.person(m); if (!cine && !blue) for (const m of G.ward) crowd.person(m);
+  for (const g of engs) aimEngine(g.head, g.e); if (!cine && !blue) { for (const m of S.men) if (!(cut === true && m.at.g === 'top')) { crowd.person(m, X.isCaptain(m)); if (m.zone === 'in' && G.day && !peek && !cut) crowd.xray(m, INNER); if (m.rock) held(m); } if (cut !== true) war.hero(crowd); if (cut || !cine) for (const g of [...(cut === true ? guests : []), ...lodgers()]) { g.t += dt; pose(g); crowd.person(g); } } if (!cine && !blue && (glass > 0 || cut === true)) for (const o of G.warders) { pose(o); crowd.person(o); if (o.rock) held(o); } if (!cine && !blue && cut !== 'keep') for (const o of G.porters) if (!o.gone) { pose(o); crowd.person(o); } if (!cine && !blue && cut !== 'keep' && !cut) for (const o of [...G.towners, ...G.watch, ...G.masons, ...G.bowmen]) if (!o.gone) { pose(o); crowd.person(o); if (o.rock) held(o); if (o.load) { const j = o.j, c = Math.cos(o.yaw), q = Math.sin(o.yaw); for (let i = 0; i < 5; i++) crowd.arrow((j[21] + j[24]) / 2 + c * .7, (j[22] + j[25]) / 2 + (i % 3) * .08, (j[23] + j[26]) / 2 - q * .7 + (i >> 1) * .07, c, .04 * (i - 2), -q, 1.7); } } for (const m of G.bodies) crowd.person(m); for (const m of G.aides) crowd.person(m); if (!cine && !blue) for (const m of G.ward) crowd.person(m);
   for (const f of G.foes) if (f.y > -3) { crowd.person(f); if (!f.dead && f.z < .5 && !(glass > .5 && W.inHall(f))) crowd.xray(f, Math.abs(f.x) < 2.3 && f.z < 1 ? HOT : undefined); }
   if (!blue) for (const f of G.gibs) if (f.y > -3) crowd.person(f);
   for (const a of G.arrows) { const l = hypot(a.vx, a.vy, a.vz); crowd.arrow(a.x, a.y, a.z, a.vx / l, a.vy / l, a.vz / l, a.big ? 2.8 : 1.9, a.by.mine && !a.pierce && using('smithy', 'arrow') ? STEEL : undefined); } streak(dt); for (const a of G.stuck) crowd.arrow(a.x + a.dx * .15, a.y + a.dy * .15, a.z + a.dz * .15, a.dx, a.dy, a.dz, a.big ? 2.1 : 1);
@@ -491,5 +492,5 @@ const HOT = new T.Color(4, 5, 5), INNER = new T.Color(.6, 14, 34); let night = 0
 }
 const war = makeWar({ scene, to, keys, touchy, proj, unlock, pick: (x, y) => { const h = G.hero, at = where(h); return scan(x, y, floors, f => at ? f[0] < h.y + 1 && (f[1] === 'in' ? true : f[1] === 'yard') : f[1] !== 'in' && f[2] !== 'hT' && (f[2][0] !== 'k' || S.stage > 2)); } }); start(); X.load(); rebuild(); Object.assign(to, VIEW.day()); Object.assign(C, to); panel(); hud(); setInterval(hud, 200); let last = performance.now(); const loop = n => { const dt = min(.1, (n - last) / 1000); last = n; if (!window.FORT.hold) frame(dt); requestAnimationFrame(loop); };
 // 給 tools/check.js 用
-window.FORT = { proj, X, S, G, to, frame, vill, inp, get pv() { return pv; }, get front() { return castle.front; }, get glass() { return glass; }, get cine() { return cine; }, view: o => { Object.assign(to, o); Object.assign(C, o); } }; requestAnimationFrame(loop);
+window.FORT = { proj, X, S, G, to, frame, vill, inp, get pv() { return pv; }, get front() { return castle.front; }, get glass() { return glass; }, get inner() { return inner; }, get castle() { return castle; }, get cine() { return cine; }, view: o => { Object.assign(to, o); Object.assign(C, o); } }; requestAnimationFrame(loop); setTimeout(() => warm(mats, scene, cam, R), 400);
 let first = true; try { first = !localStorage.getItem('castle2Seen'); localStorage.setItem('castle2Seen', '1'); } catch (_) { } if (first) dialog(helpT + '<button class="pri">守住木寨</button>');

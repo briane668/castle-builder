@@ -9,7 +9,7 @@ export const INNER = -6.35, maxInner = () => S.up.inner ? 320 : 0, UPSTAIRS = 4.
 /** 絞盤旁站的地方：外閘、內閘。 */
 const WINCH = { port: -2, inner: -5.1 }, PILE = -4.3, SLIT = { x: 3.9, z: [-3.2, -4.9] };
 /** 弩手的床：床尾的 x、z。 */
-export const bedAt = s => S.stage > 1 ? [s * 9.25, -4.3] : [s * 4.6, -5.75];
+export const bedAt = s => S.stage > 1 ? [s * 9.25, -3.9] : [s * 4.6, -5.75];
 /** 通道裡的敵人。 */
 export const inHall = f => !f.dead && f.zone === 'field' && abs(f.x) < 2.3 && f.z < -1.2 && f.z > LAY.gate.back;
 export const hall = () => G.foes.filter(inHall);

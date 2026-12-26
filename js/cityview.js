@@ -1,7 +1,8 @@
 // 王城外圈的模型：外城牆、外城門、階梯牆、圓頂塔，和牆內的民房、市集、教堂。位置讀 layout.js 的 CITY。
 import * as T from '../lib/three.module.min.js';
 import { CITY, CORNERH, spurY } from './layout.js';
-import { house, barrel, ladder, slit } from './castle.js';
+import { house, barrel, ladder } from './castle.js';
+import { ctowers } from './inside.js';
 const V = (x, y, z) => new T.Vector3(x, y, z), { h, x: X, z: Z, back: ZB } = CITY, GW = 1.75, PIN = Math.PI, ROADZ = 0, SPURZ = 8.2;
 
 /** 一段牆頂的矮牆和垛口，中心線在 (x, z)，沿著角度 a 排 l 長。 */
@@ -13,14 +14,14 @@ function run(B, x0, z0, x1, z1, out) { // out 是牆外的方向，1 或 -1
 /** 圓塔。r 半徑、y 平台高、roof 有沒有尖頂。 */
 function tower(B, x, z, r, y, roof, skip = () => false) {
   B.cyl('stone', x, -2.6, z, r + .22, r, y + 2.5, 26); B.cyl('flag', x, y - .1, z, r, r, .1, 26); B.cyl('flag', x, y - .45, z, r + .04, r + .2, .28, 26);
-  if (roof) { B.cyl('stone', x, y, z, r - .12, r - .12, 1.7, 22); for (let i = 0; i < 6; i++) { const a = i * PIN / 3 + .5; B.box('black', x + Math.sin(a) * (r - .1), y + .45, z + Math.cos(a) * (r - .1), .6, .8, .12, a); } B.geo('roof', new T.ConeGeometry(r + .5, r * 1.75, 24, 1, true), new T.Matrix4().setPosition(x, y + 1.6 + r * .875, z)); B.beam('log', V(x, y + 1.5 + r * 1.7, z), V(x, y + 3.6 + r * 1.75, z), .06, 5); }
+  if (roof) { B.cyl('stone', x, y, z, r - .06, r - .06, 3, 26); for (let i = 0; i < 6; i++) { const a = i * PIN / 3 + .5; const o = (q, d) => [x + Math.sin(a) * q, y + 1.3, z + Math.cos(a) * q]; B.holes.push([o(r + .1), o(r - .8), .28, .85, { k: 'stone' }]); } B.geo('roof', new T.ConeGeometry(r + .5, r * 1.75, 24, 1, true), new T.Matrix4().setPosition(x, y + 2.95 + r * .875, z)); B.beam('log', V(x, y + 2.85 + r * 1.7, z), V(x, y + 4.9 + r * 1.75, z), .06, 5); }
   else for (let i = 0; i < 10; i++) { const a = (i + .5) * PIN / 5; if (skip(a)) continue; B.box('stone', x + Math.sin(a) * (r - .25), y, z + Math.cos(a) * (r - .25), r * .66, i % 2 ? 1 : 1.9, .46, a); }
 }
 function gatehouse(B, lv) {
   const s = new T.Shape(); s.moveTo(-3.2, -2.6); s.lineTo(-3.2, h - .1); s.lineTo(3.2, h - .1); s.lineTo(3.2, -2.6); s.lineTo(GW, -2.6); s.lineTo(GW, 1.55); s.absarc(0, 1.55, GW, 0, PIN, false); s.lineTo(-GW, -2.6); s.closePath();
   B.geo('stone', new T.ExtrudeGeometry(s, { depth: 1.9, bevelEnabled: false, curveSegments: 10 }), new T.Matrix4().setPosition(0, 0, Z - .95)); B.box('flag', 0, h - .1, Z, 6.4, .1, 1.9); crown(B, 0, Z + .75, 5.6, 0);
   for (let i = 0; i < 9; i++) { const a = PIN * (i + .5) / 9; B.box('flag', Math.cos(a) * 1.98, 1.55 + Math.sin(a) * 1.98 - .25, Z + .99, .7, .5, .14, 0, 0, a - PIN / 2); }
-  for (const q of [-1, 1]) { tower(B, q * 4.5, Z + .7, 2.1, h, false, a => Math.cos(a) < -.2); slit(B, q * 4.5, 1.5, Z + 2.85, 0); B.box('cloth', q * 4.5, 2.9, Z + 2.86, 1, 1.7, .05); B.box('straw', q * 4.5, 3.6, Z + 2.9, .36, .36, .04); const H = lv > 2 ? h + 3.4 : h, D = lv > 2 ? Z + .7 : Z + 1.9; B.beam('log', V(q * 4.5, H, D), V(q * 4.5, H + 5.4, D), .07, 5); B.quad('cloth', V(q * 4.5, H + 5.3, D), V(q * 4.5 + 2.2, H + 4.9, D + .1), V(q * 4.5 + 2.2, H + 4.3, D + .1), V(q * 4.5, H + 3.9, D), V(0, 0, 1), [[0, 1], [1, 1], [1, 0], [0, 0]]); }
+  for (const q of [-1, 1]) { tower(B, q * 4.5, Z + .7, 2.1, h, false, a => Math.cos(a) < -.2); B.box('cloth', q * 4.5, 2.9, Z + 2.86, 1, 1.7, .05); B.box('straw', q * 4.5, 3.6, Z + 2.9, .36, .36, .04); const H = lv > 2 ? h + 3.4 : h, D = lv > 2 ? Z + .7 : Z + 1.9; B.beam('log', V(q * 4.5, H, D), V(q * 4.5, H + 5.4, D), .07, 5); B.quad('cloth', V(q * 4.5, H + 5.3, D), V(q * 4.5 + 2.2, H + 4.9, D + .1), V(q * 4.5 + 2.2, H + 4.3, D + .1), V(q * 4.5, H + 3.9, D), V(0, 0, 1), [[0, 1], [1, 1], [1, 0], [0, 0]]); }
   if (lv) for (const q of [-1, 1]) { B.beam('iron', V(q * 2.35, 2.5, Z + 1), V(q * 2.35, 2.9, Z + 1.7), .05, 5); B.cyl('iron', q * 2.35, 2.85, Z + 1.7, .26, .16, .32, 8); B.cyl('glow', q * 2.35, 3.1, Z + 1.7, .2, .06, .4, 7); for (const y of [.35, 1.35]) B.box('iron', q * 1.86, y, Z + 1, .3, .22, .12); }
   if (lv > 1) { // 門上的外挑石棚：地板留兩個丟石頭的孔，不加屋頂才看得到石工
     const k = lv > 2 ? 'stone' : 'wood', c = lv > 2 ? 'flag' : 'dark', z0 = Z + .95, z1 = Z + 2.1; for (const [x, w] of [[-2.1, .7], [0, .9], [2.1, .7]]) B.box(c, x, h - .16, (z0 + z1) / 2, w, .16, z1 - z0); for (const [z, d] of [[z0 + .1, .3], [z1 - .1, .25]]) B.box(c, 0, h - .16, z, 4.9, .16, d);
@@ -33,7 +34,7 @@ function gatehouse(B, lv) {
 /** 外城牆的強化：垛口擋板和盾牌、石砌斜腳、牆內箭塔。 */
 function ramparts(B, lv) {
   if (lv) for (const s of [-1, 1]) { const x0 = 3.1, l = X + .95 - 3.1, n = Math.round(l / 2), g = l / n; for (let i = 0; i < n; i++) { const x = s * (x0 + i * g), m = s * (x0 + (i + .5) * g), hid = Math.abs(Math.abs(x) - CITY.spur) < 2.6 || Math.abs(x) < 7 || Math.abs(x) > X - 2.4; if (!hid) { B.box('wood', x, h + 1.1, Z + 1.12, .92, .85, .07, 0, -.42); B.box('iron', x, h + 1.4, Z + 1.2, .94, .08, .07, 0, -.42); } if (i % 2 && Math.abs(Math.abs(m) - CITY.spur) > 2.6 && Math.abs(m) > 7 && Math.abs(m) < X - 2.8) { B.geo(i % 4 === 1 ? 'cloth' : 'canvas', new T.CylinderGeometry(.44, .44, .08, 14).rotateX(PIN / 2), new T.Matrix4().setPosition(m, h + .55, Z + 1.05)); B.geo('iron', new T.SphereGeometry(.13, 8, 6), new T.Matrix4().setPosition(m, h + .55, Z + 1.1)); } } }
-  if (lv > 1) for (const s of [-1, 1]) for (const [a, b] of [[6.4, CITY.spur - 2.1], [CITY.spur + 2.1, X - 2.4]]) { const y = 2.6, z0 = Z + 1.2, z1 = Z + 2.65, l = b - a, P = (x, y, z) => V(s * x, y, z); B.quad('stone', P(a, -.1, z1), P(b, -.1, z1), P(b, y, z0), P(a, y, z0), V(0, .5, 1), [[0, 0], [l, 0], [l, 3], [0, 3]]); B.box('flag', s * (a + b) / 2, y - .06, z0 + .04, l, .16, .3); for (const x of [a, b]) B.quad('stone', P(x, -.1, z1), P(x, -.1, z0), P(x, y, z0), P(x, y, z0), V(x === a ? -s : s, 0, 0), [[0, 0], [1.4, 0], [1.4, 2.7], [1.4, 2.7]]); }
+  if (lv > 1) for (const s of [-1, 1]) for (const [a, b] of [[6.4, CITY.spur - 2.1], [CITY.spur + 2.1, X - 2.4]]) { const y = 2.6, z0 = Z + 1.2, z1 = Z + 2.65, l = b - a, P = (x, y, z) => V(s * x, y, z); B.quad('stone', P(a, -.1, z1), P(b, -.1, z1), P(b, y, z0), P(a, y, z0), V(0, .5, 1), [[0, 0], [l, 0], [l, 3], [0, 3]]); B.box('flag', s * (a + b) / 2, y - .06, z0 + .04, l, .16, .3); for (let i = 1; i < l / 3; i++) B.beam('flag', P(a + i * 3, -.1, z1), P(a + i * 3, y, z0), .16, 6); /* 石肋 */ for (const x of [a, b]) B.quad('stone', P(x, -.1, z1), P(x, -.1, z0), P(x, y, z0), P(x, y, z0), V(x === a ? -s : s, 0, 0), [[0, 0], [1.4, 0], [1.4, 2.7], [1.4, 2.7]]); }
   if (lv > 2) for (const s of [-1, 1]) { const { x: nx, y, z } = CITY.nest, x = s * nx, w = 1.25; for (const a of [-w, w]) for (const b of [-w, w]) B.beam('log', V(x + a * 1.15, 0, z + b * 1.05), V(x + a, y + 1.1, z + b), .13, 6); for (const b of [-w, w]) { B.beam('dark', V(x - w * 1.1, 1, z + b), V(x + w, y - .8, z + b), .07, 5); B.beam('dark', V(x + w * 1.1, 1, z + b), V(x - w, y - .8, z + b), .07, 5); }
     B.box('wood', x, y - .18, z, 2.9, .18, 2.9); for (const q of [-1, 1]) { B.box('wood', x, y + .1, z + q * 1.38, 2.9, .8, .1); B.box('wood', x + q * 1.38, y + .1, z, .1, .8, 2.7); } B.box('cloth', x, y - .35, z + 1.46, 1.1, 1.1, .05); ladder(B, V(x + s * .5, 0, z - 2.2), V(x + s * .5, y + .5, z - 1.45), .32); B.beam('log', V(x - 1.3, y + 1, z - 1.3), V(x - 1.3, y + 3.6, z - 1.3), .06, 5); B.quad('cloth', V(x - 1.3, y + 3.5, z - 1.3), V(x + .3, y + 3.2, z - 1.2), V(x + .3, y + 2.7, z - 1.2), V(x - 1.3, y + 2.5, z - 1.3), V(0, 0, 1), [[0, 1], [1, 1], [1, 0], [0, 0]]); }
 }
@@ -65,8 +66,8 @@ function town(B, lv) {
 export function buildCity(B, up) {
   run(B, -X - .95, Z, -3.1, Z, 1); run(B, 3.1, Z, X + .95, Z, 1); gatehouse(B, up.cgate); ramparts(B, up.cwall); for (const s of [-1, 1]) { spur(B, s); ladder(B, V(s * CITY.x0, 0, Z - 2.3), V(s * CITY.x0, h + .7, Z - .85), .34); }
   run(B, -X, Z, -X, ZB, -1); run(B, X, Z, X, ROADZ + 2, 1); run(B, X, ROADZ - 2, X, ZB, 1); B.box('stone', X, 3.3, ROADZ, 1.9, h - 3.4, 4); B.box('flag', X, h - .1, ROADZ, 1.9, .1, 4); crown(B, X + .75, ROADZ, 4, PIN / 2); run(B, -X - .95, ZB, X + .95, ZB, -1);
-  for (const [x, z, r, y] of [[-X, Z, 2.7, 6.4], [X, Z, 2.7, 6.4], [-X, ZB, 2.7, 6.4], [X, ZB, 2.7, 6.4], [-X, -4, 2, 6], [X + .2, ROADZ - 4.4, 1.9, 6], [X + .2, ROADZ + 4.4, 1.9, 6], [-X, -21, 2, 6], [X, -21, 2, 6], [-11, ZB, 2, 6], [11, ZB, 2, 6]]) { tower(B, x, z, r, y, true); }
-  for (const x of [-32, -28, -14, -10, 10, 14, 28, 32]) slit(B, x, up.cwall > 1 ? 2.75 : 1.6, Z + 1.27, 0); town(B, up.ctown);
+  for (const [, x, z, r, roof] of ctowers()) if (roof) tower(B, x, z, r, h, true);
+  town(B, up.ctown);
 }
 /** 側門和階梯牆拱門的鐵柵，白天升起，開戰放下。 */
 export function sideGrille(B, w) { for (let i = 0; i <= 8; i++) B.box('dark', 0, 0, -w + i * w / 4, .12, 3.2, .12); for (const y of [.4, 1.2, 2, 2.8]) B.box('iron', 0, y, 0, .14, .12, w * 2); }

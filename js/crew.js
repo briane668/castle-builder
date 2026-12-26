@@ -17,7 +17,7 @@ const { G, S, hooks } = X, { hypot, atan2, min, max, abs, sin, cos, random, ceil
 
 // ---- 路線：路點連成網，守軍和測試機器人共用。換階段就重建 ----
 export const N = {}; let LINK = {}, memo = {}, built = '';
-export function nav() { const key = LAY.stage + ':' + LAY.barb + ':' + LAY.city; if (built === key) return; built = key; for (const k in N) delete N[k]; LINK = {}; memo = {}; const m = navOf(); Object.assign(N, m.N); for (const [a, b] of m.E) { (LINK[a] ||= []).push(b); (LINK[b] ||= []).push(a); } }
+export function nav() { const key = LAY.stage + ':' + LAY.barb + ':' + LAY.city + ':' + (LAY.watch ? [LAY.watch.L, LAY.watch.R] : ''); if (built === key) return; built = key; for (const k in N) delete N[k]; LINK = {}; memo = {}; const m = navOf(); Object.assign(N, m.N); for (const [a, b] of m.E) { (LINK[a] ||= []).push(b); (LINK[b] ||= []).push(a); } }
 export { liftOn as ladderTo } from './inside.js';
 const len = (a, b) => hypot(N[a][0] - N[b][0], N[a][1] - N[b][1], N[a][2] - N[b][2]);
 /** 站在哪個分區。斜坡回傳「低>高」。 */
@@ -43,7 +43,7 @@ const open = (r, y, i, j) => { const k = r + i + ',' + j; let v = seen.get(k); i
 const direct = (r, y, ax, az, bx, bz) => { // 中段左右各留出肩膀的寬度
   const d = hypot(bx - ax, bz - az), n = ceil(d / .1), sx = (bz - az) / d * .15, sz = (ax - bx) / d * .15; for (let i = 1; i < n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n, e = min(i, n - i) * d / n; if (!on(r, y, x, z) || e > .4 && !(on(r, y, x + sx, z + sz) && on(r, y, x - sx, z - sz))) return false; } return true;
 };
-function gridWay(m, p) {
+export function gridWay(m, p) {
   if (m.y > 7.5 && LAY.stage) return null; // 塔頂有樓梯口，由 viaHole 繞
   const r = regOf(m), y = m.y, key = [built, LAY.barr, LAY.bays.length, LAY.inner, LAY.murder].join(); if (key !== seenKey) { seen.clear(); seenKey = key; } if (direct(r, y, m.x, m.z, p.x, p.z)) return null;
   const cell = q => { const a = round(q.x / CELL), b = round(q.z / CELL); let o = null, d = 1e9; for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) if (open(r, y, a + i, b + j)) { const e = hypot((a + i) * CELL - q.x, (b + j) * CELL - q.z); if (e < d) { d = e; o = [a + i, b + j]; } } return o; };

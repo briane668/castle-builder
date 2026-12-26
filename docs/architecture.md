@@ -21,7 +21,10 @@
 | `js/pose.js` | 人物骨架與命中判定，繪製和命中共用 |
 | `js/people.js` | 用 InstancedMesh 畫人和武器 |
 | `js/gate.js` | 城門樓守門人的規則：落閘、丟石頭、射箭、白天作息，和內閘 |
-| `js/inside.js` | 城堡內部的規則：樓層、箭孔、爬梯、門和室內路點 |
+| `js/inside.js` | 城堡內部的規則：樓層、走廊、牆頂、箭孔、爬梯、門、要挖的洞和室內路點 |
+| `js/carve.js` | 在模型上挖洞的工具：`vol()` 一段通道、`round()` 圓房間、`carve()` 切掉、`line()` 砌內壁 |
+| `js/hollow.js` | 依 `IN` 把城堡挖空，放上石框、門扇、樓梯、爬梯和地板 |
+| `js/peel.js` | 人在室內時剖開擋住視線的牆 |
 | `js/gatehouse.js` | 城門樓內部的家具，內閘門和通道箭孔的外觀 |
 | `js/portrait.js` | 圖鑑的人物畫像：另開一張小畫布，用同一套 `Crowd` 模型拍照，拍完四秒後釋放。新兵種加進 `CLASS` 就會自動出現 |
 | `js/codex.js` | 構造圖鑑的文字、標記位置和「現在誰在用」 |
@@ -88,11 +91,15 @@
   - 要整個拿掉王城：刪 `STAGES` 第五項和 `WAVES` 最後三波，並把 `lastWave()` 改回 `WAVES.length`，其餘程式就不會執行。
 - **城門外堡**：尺寸在 `layout.js` 的 `BARB`，目前等級放在 `LAY.barb`（買了、換階段都要更新），走道分成 `bL`、`bF`、`bR` 三個分區，`zone` 都是 `B`，換邊用 `outer.js` 的 `corner()` 先走到轉角。通往城門塔的樓梯藏在塔裡（`well`），塔頂的地板在那裡有洞；守軍在塔頂走直線前由 `viaHole()` 繞開樓梯口（城牆那邊的樓梯口也是）。`barrier()` 依序是外門、閘門、內閘、城門。敵人互相推擠後都要過 `keepOut()`，否則會被擠穿牆或門。`G.barbSide` 是敵人正在爬的那一邊，`G.shun` 讓守軍的路線避開那邊的梯口。模型的正面放在 `castle.front`，有敵人在院子裡就半透明。
 - **守門人**：`G.warders` 由 `warders()` 依升級排出，每個人有 `job`（keeper、stone、loop），不在 `S.men` 裡。`G.trap` 記守門人正要放哪道閘，`hush()` 讓其他人等門關上。石工丟的石頭帶 `hit`（同一人只砸一次）和 `by`；`dropStones()` 的石堆沒有。內閘是 `G.inner`、`G.innerWant`、`G.innerHp`，位置 `INNER`，`barrier()` 依外閘、內閘、城門的順序擋人。
-- **城堡內部** `inside.js`：`furnish(st)` 依階段排出 `IN.loops`（箭孔）、`IN.lifts`（爬梯）、`IN.doors`（門）和路點 `IN.N`／`IN.E`，`floors()` 用 `rooms()` 取得室內地面，`zone` 都是 `in`。分區：`n0` 城門樓底層、`n1` 樓上（雙塔之後的塔內是 `n1L`／`n1R`）、`n2`／`n3` 角塔兩層、`h0`～`h2` 主塔、`hT` 主塔頂走道。
+- **城堡內部** `inside.js`：`furnish(st)` 是唯一的資料來源，規則和模型都讀它。它依階段、外堡和瞭望台排出 `IN.loops`（箭孔）、`IN.lifts`（爬梯）、`IN.doors`（門）、`IN.steps`（樓梯）、`IN.flats`（地板）、`IN.cuts`（牆上的洞）和路點 `IN.N`／`IN.E`。`floors()` 用 `rooms()` 取得地面，室內 `zone` 是 `in`，側牆和後牆頂是 `top`。分區代號列在檔頭。箭孔的 `idle` 代表那個方向平常沒有敵人，自動派駐時跳過。
+  - **要加房間或走廊**：在 `furnish()` 用 `lane()`／`disc()` 鋪地、`cut()` 挖牆、`link()` 接路，再跑 `node tools/open.js`。同一分區要能直線走通，門口窄道另給分區（例如 `nD`）。
+- **真的開口** `hollow.js`：`buildCastle()` 收完三角形後才挖洞，所以門、箭孔、窗都是洞，不貼黑板。窗用 `B.holes.push()`。洞壁用 `r` 開頭的材質（`rstone`、`rplaster`），剖開時留著不剖。`In` 那批（門扇、爬梯）不挖也不剖。
+- **不換場景** `peel.js`：`main.js` 的 `enter()` 每格告訴它誰在室內，它把城堡材質換成會丟掉「鏡頭和人之間、腳上半公尺以上」像素的版本，離開就換回來。`shellVeil` 只留給敵人進通道和白天剖面。
   - 路點之間若 `liftOn()` 為真就要爬梯：守軍在 `travel()` 裡自己爬，城主按動作鍵，下命令時自動爬。爬到一半時人不在任何地面上，檢查要略過 `lift`。
   - 站在箭孔後面的人有 `nook`，箭從孔口 `nx, nz` 射出，角度限制在 `ARC` 內，由 `through()` 判斷。敵弓手不選 `zone` 是 `in` 的人。
   - 城主的室內動作在 `lord.js` 的 `within()`，主塔房間的用途在 `keep.js` 的 `USES`。
   - 畫面：`castle.high` 是樓上（城主在底層時藏起來），`castle.corner` 是角塔外殼，`castle.keep` 是主塔，城主進主塔時換成 `buildKeepInside()`。都由 `main.js` 的 `enter()` 切換。
+- **打通檢查** `tools/open.js`：沿著每條室內和牆頂的路、每個門和箭孔打光線，模型上有東西擋著就回報。
 - **重疊面** `tools/zfight.js`：找出城堡模型裡看得到、朝向相同又在同一平面的兩種材質，這種面會閃爍。
 - **看穿城門樓**：`buildCastle` 把城門樓外殼收進另一個 Batch，放在 `g.shell`。`main.js` 的 `fade()` 換成半透明材質，內部（`buildInside`）一直在，只是平常被擋住。
 - **勝負**：`G.keepHp` 歸零才設 `G.over`，上限是 `keep.js` 的 `maxKeep()`。敵人進內院先找附近的守軍打，沒有就走 `game.js` 的 `siege()`：最多 `FRONT` 人佔塔門前的格子砸門，其他人在後面圍著。`G.fell` 記這一波外牆是否失守。`MACH.keep` 是修塔門的位置，城主和守軍共用 `G.wood`。
