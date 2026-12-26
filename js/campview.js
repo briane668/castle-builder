@@ -44,5 +44,5 @@ export function makeCamp(scene, mats) {
 export function campTags() {
   const c = G.camp; if (!c || !c.on) return []; const o = [], Z = LAY.spawnZ, N = { ladder: '雲梯', ram: '攻城槌', treb: '投石車' };
   for (const k in N) { const L = c.gear.filter(q => q.kind === k); if (L.length) o.push([`${N[k]} ${L.length}`, L[0].x, 3.4, L[0].z]); }
-  for (const [n, t, x, z] of [[c.w.shields, S.orcs ? '盾衛' : '盾兵', -15, 0], [c.w.bows, S.orcs ? '獵手' : '弓手', 21, 0], [c.w.knights, S.orcs ? '勇士' : '重甲兵', -6, 12]]) if (n) o.push([`${t} ${n}`, x, 3.2, Z + z]); return o;
+  for (const [n, t, x, z] of [[c.w.shields, S.orcs ? '盾衛' : '盾兵', -15, 0], [c.w.bows, S.orcs ? '獵手' : '弓手', 21, 0], [c.w.knights, S.orcs ? '勇士' : '重甲兵', -6, 12]]) if (n) o.push([`${t} ${n}`, x, 3.2, Z + z]); if (c.w.chief) o.push(['敵將 ' + c.w.chief.name, 0, 4.2, Z - 4]); return o;
 }

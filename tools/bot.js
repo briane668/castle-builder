@@ -1,5 +1,5 @@
 // 測試用的城主機器人：會走路、救火、買東西。check.js 用它玩整局。
-module.exports = (X, Q, K, LAY, E, D) => {
+module.exports = (X, Q, K, LAY, E, D, BN) => {
   const { S, G } = X, I = Q.inp, dt = 1 / 30, press = v => { if (v && !I.act) I.hit = true; I.act = v; }, rel = () => { I.x = I.z = 0; I.act = I.hit = false; };
   const mk = () => ({ plan: [], goal: null, stuck: 0 });
   /** 用真正的搖桿輸入走到一點，到了回傳 true。 */
@@ -33,7 +33,7 @@ module.exports = (X, Q, K, LAY, E, D) => {
   function campaign(smart, crew = true, onStep, home = true, pick) { list = pick && pick.list;
     X.load(true); Q.start(crew); const notes = []; let time = 0, stuck = false;
     while (S.wave < X.lastWave()) {
-      const g0 = S.gold; shop(true, home); habits(pick); const n = S.men.length, w = S.wave, B = mk(); let t = 0, low = 1e9; X.startWave();
+      if (S.offer.length) BN.take(S.offer[Math.random() * S.offer.length | 0]); const g0 = S.gold; shop(true, home); habits(pick); const n = S.men.length, w = S.wave, B = mk(); let t = 0, low = 1e9; X.startWave();
       for (; !G.day && !G.over; t++) { if (t > 30 * 420) { stuck = true; break; } if (smart) fight(B); X.step(dt); low = Math.min(low, G.keepHp); if (onStep) onStep(); }
       rel(); time += t / 30; notes.push(`  波${w + 1} 階${S.stage} 金${g0}>${S.gold} 人${n}>${S.men.length} ${t / 30 | 0}秒 門${G.doorHp | 0} 塔${G.keepHp | 0}/${low | 0}${G.over ? ' 輸' : ''}`); if (G.over || stuck) break;
     } return { win: S.wave >= X.lastWave(), wave: S.wave, stage: S.stage, time, stuck, notes };

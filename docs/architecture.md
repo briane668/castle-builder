@@ -6,6 +6,8 @@
 |---|---|
 | `js/layout.js` | 尺寸、站位 `POSTS`、機械 `MACH`、槽位 `SLOTS`、地面 `floors()`、路點 `navOf()` |
 | `js/game.js` | 規則，不依賴畫面，可在 Node 直接跑。`S` 存檔、`G` 戰場、`WAVES`、`FOE`、`KIND`、`UP`、`ENG` |
+| `js/boon.js` | 城主升級的卡片：`BOON`、抽卡 `deal()`、選卡 `take()`、等級 `lv()` |
+| `js/warlord.js` | 敵將：`CHIEF`、出場順序、變成敵將 `crown()`、打倒的獎勵 |
 | `js/lord.js` | 城主：移動、`can()` 動作、`alarms()` 危急地點 |
 | `js/crew.js` | 守軍分工、走路、弩砲和投石車 |
 | `js/react.js` | 命中反應：關節物理、頭盔盾牌武器脫落 |
@@ -43,6 +45,8 @@
 - **升階演出**在 `main.js` 的 `ascend`／`cineTick`：新舊城堡用裁切平面交接。藍圖是 `openBlue`，借用下一階段的模型換成藍色材質。
 - **射箭瞄準**：`heroAim` 算彈道與提前量，`foresee` 把整箭先飛一次，`lord.js` 用它挑真的打得到的目標和部位。
 - **弓箭手與弩手** `shooter`：觀察 → 搭箭 → 轉身 → 拉弓 → 屏息 → 放箭 → 看落點，中箭或箭落在附近會躲。誤差是手抖加提前量，連射同一人會修正，擊倒 5、15 人升級。
+- **城主升級** `boon.js`：守住一波時 `deal()` 把抽到的卡放進 `S.offer` 並存檔，重新整理也不會重抽。`main.js` 的 `offer()` 在戰報關掉後顯示，選完才會關。持續效果記在 `S.boons`，各規則用 `lv(k)` 讀；當場兌現的卡寫 `now`。新卡在 `BOON` 加一筆，用不到時靠 `ok` 擋掉。`S.taken` 是拿過的張數，城主外觀看它。
+- **敵將** `warlord.js`：`S.chiefs` 開局洗牌，`chiefOf(n)` 給出第 n 波的敵將，`waveOf` 用 `more` 調整數量。敵將是帶 `boss` 的普通敵人，仍走原本的攻城規則，只有四個例外：武器打不掉、中箭不會鬆手墜落、第三劍不能直接踢下城牆、他在場時敵軍不會因人少潰逃（四十秒沒進展仍會退兵）。
 - **兵種** `troops.js`：`kind`（archer、xbow、sword）決定身手和所有分工判斷，`cls` 是晉階後的兵種，只提供倍率。讀倍率一律用 `U.of(m, 'dmg')`，沒晉階就回傳預設值。新兵種在 `CLASS` 加一筆、在 `people.js` 的 `DRESS` 加裝束、在 `icons.js` 加圖示即可，不要新增 `kind`。`promote()`、`canPromote()`、`cleave()`（近戰一擊，含多目標和打退）在 `game.js`；箭的 `thru` 是還能穿過幾人。名字也在這裡，`rename()` 把舊存檔的中文名換掉。整局機器人不會晉階，所以勝率檢查沒有涵蓋高階兵種。
 - **甲冑** `armour.js`：只放模型和材質，誰穿什麼在 `people.js` 的 `DRESS`。`mt`／`av`／`limb: 'mail'` 是鎖子甲，`coat` 是布面鐵甲，`cuir` 加 `limb: 'plate'` 是全身板甲，`steel` 是鋼的顏色。鎖環由 `mailMaterial()` 的著色器依頂點屬性 `rg` 畫，拉遠會收成平均灰。鋼的反光來自 `skyEnv()` 算出來的天空，沒有圖檔。鏡頭拉遠時 `crowd.lite` 省掉護肘、護膝、尖頭鐵靴和鉚釘。主塔「親衛盔甲」會改變板甲兵種的護肩顏色。
 - **圖示** `icons.js`：`icon(k)` 回傳 SVG，`badge(k, 級數)` 回傳徽章，底色分城防藍、經濟綠、主塔紫、兵種紅、敵軍黑。鍵名和規則裡的代號相同，新增建築或房間時一起加，`rules` 檢查會抓漏掉的。按鈕裡有子元素，點擊判斷要用 `closest('button')`。

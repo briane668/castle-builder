@@ -2,6 +2,7 @@
 import { LAY, CITY, GAPS, wallTop } from './layout.js';
 import { S, G, hooks, waveOf, lastWave, hurtMan, bornFoe, GRAV } from './game.js';
 import { breach } from './scars.js';
+import { crown } from './warlord.js';
 const { abs, min, max, hypot, sin, cos, ceil, round, random, PI, atan2 } = Math;
 
 const TREB = true; // 敵方投石車的總開關
@@ -24,13 +25,14 @@ export function pitch() {
   const add = (kind, x, z, yaw, o = {}) => men.push(bornFoe(kind, x, z, { roar: 0, yaw, camp: 1, idle: 'idle', ...o }));
   const count = { shield: w.shields, militia: w.militia, bow: w.bows, knight: w.knights };
   for (const kind in SQUAD) { const [cx, cz, gap] = SQUAD[kind], k = min(SHOW[kind], ceil((count[kind] || 0) * .35)), row = kind === 'militia' ? 4 : 5; for (let i = 0; i < k; i++) add(kind, cx + (i % row - (row - 1) / 2) * gap + random() * .4, Z + cz + (i / row | 0) * gap + random() * .4, PI + (random() - .5) * .5, { idle: kind === 'bow' ? 'aim' : 'idle' }); }
+  if (w.chief) { add(w.chief.kind, 0, Z - 4, PI); crown(men[men.length - 1], w.chief); } // 敵將站在營地最前面
   const M = men.filter(m => m.kind === 'militia'); // 幾個步卒去敲攻城器具，幾個坐在火堆邊
   gear.filter(g => g.kind !== 'ladder').forEach((g, i) => { const m = M[i]; if (m) { const s = i % 2 ? -1 : 1; Object.assign(m, { x: g.x + s * 1.9, z: g.z + .6, yaw: -s * PI / 2, idle: 'work', spear: 0 }); } });
   M.slice(-min(4, max(0, M.length - gear.length))).forEach((m, i) => { const [x, z] = G.camp.fires[i % G.camp.fires.length], a = i * 2.3; Object.assign(m, { x: x + sin(a) * 1.5, z: z + cos(a) * 1.5, yaw: a + PI, idle: 'sit' }); });
 }
 /** 開戰：把出兵名單的前幾個人換成營地裡的人，器具也從原地出發。 */
 export function depart(q) {
-  const c = G.camp; if (!c) return; for (const m of c.men) { const s = q.find(s => s.kind === m.kind && !s.who); if (s) { s.who = m; s.x = m.x; s.z = m.z; m.s = s; } }
+  const c = G.camp; if (!c) return; for (const m of c.men) { const s = q.find(s => s.kind === m.kind && !s.who && !s.boss === !m.boss); if (s) { s.who = m; s.x = m.x; s.z = m.z; m.s = s; } }
   for (const g of c.gear) { const s = q.find(s => s.team === g.kind && !s.gear); if (s) { s.gear = g; s.x = g.x; s.z = g.z; g.s = s; if (g.kind === 'ladder') s.t += 2.7; } }
   q.sort((a, b) => a.t - b.t); // 雲梯擺在營地前緣，少走一段，所以晚一點出發
 }
