@@ -165,11 +165,13 @@ export const maxPort = () => S.stage < 1 ? 0 : 200 + 200 * S.up.port, maxDoor = 
 export const postOpen = p => (p.st || 0) <= S.stage && (!p.need || S.up[p.need] > 0 || (p.id[0] === 'T' && S.stage > 2));
 
 export function save() { try { localStorage.setItem(KEY, JSON.stringify({ ...S, men: S.men.map(m => ({ at: m.at, raw: m.raw, vet: m.vet, kind: m.kind, cls: m.cls, name: m.name, served: m.served, kills: m.kills, shots: m.shots, hits: m.hits, seed: m.seed })) })); } catch (_) { } }
+/** 開局的六個人：城門兩名、東西牆各一名弓箭手，內院兩名步兵。 */
+const START = ['C1', 'Y1', 'WL2', 'WR2', 'C2', 'Y2'];
 export function load(reset) {
   let d = null; if (!reset) try { d = JSON.parse(localStorage.getItem(KEY)); } catch (_) { }
   const f = fresh(); for (const k in S) delete S[k]; Object.assign(S, f, d && d.v === 2 ? d : {}); S.up = { ...f.up, ...S.up }; S.use = { ...f.use, ...S.use }; S.rooms = { ...f.rooms, ...S.rooms }; equipTowers(); restorePlots(); S.eng = { ...S.eng }; S.scars = { ...newScars(), ...S.scars }; while (S.campaign.length < WAVES.length) S.campaign.push(['rush', 'bows', 'flank'][random() * 3 | 0]); recall(); applyStage(S.stage); LAY.barr = S.up.barracks; LAY.watch = { L: S.up.watchL, R: S.up.watchR };
   const old = m => { const p = !m.at && POSTS.find(p => p.id === m.post); if (p) m.at = presetAt(p); delete m.post; return m.at && KIND[m.kind]; }; // 舊存檔記的是站位編號
-  S.hurt = S.hurt.filter(old); S.men = S.men.filter(old).map(m => mkMan(m.kind, m.at, U.rename(m))); [...S.hurt, ...S.memorial].forEach(U.rename); if (!d) S.men.push(mkMan('archer', presetAt(POSTS[0]))), S.men.push(mkMan('sword', presetAt(POSTS.find(p => p.id === 'Y1')))); arrange();
+  S.hurt = S.hurt.filter(old); S.men = S.men.filter(old).map(m => mkMan(m.kind, m.at, U.rename(m))); [...S.hurt, ...S.memorial].forEach(U.rename); if (!d) for (const id of START) S.men.push(mkMan(id[0] === 'Y' ? 'sword' : 'archer', presetAt(POSTS.find(p => p.id === id)))); arrange();
   day();
 }
 /** 買了會影響守軍的東西，馬上換裝、補滿體力。 */
