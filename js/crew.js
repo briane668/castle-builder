@@ -2,6 +2,7 @@
 import * as D from './keep.js';
 import { viaHole, CITY, BARB, LAY, MACH, WATCHH, KEEPH, floors, navOf, wallTop, bayOf, viaBay } from './layout.js';
 import { fallBack } from './city.js';
+import { load, riders, beat, heave, topMan } from './ladder.js';
 import { retreat } from './outer.js';
 import { spotIn, prey, bombard } from './wall.js';
 import * as X from './game.js';
@@ -71,13 +72,13 @@ const meet = f => ({ x: f.x, y: f.zone === 'yard' || f.zone === 'stairs' ? 0 : f
 export const rungTop = (l, dx = 0) => ({ x: l.x + dx, y: l.city ? CITY.h : wallTop(), z: l.city ? CITY.z - .5 : -4.55 });
 function jobs() {
   const W = wallTop(), o = [], add = (id, k, p, u, n = 1, x = {}) => o.push({ id, k, x: p.x, y: p.y, z: p.z, u, n, ...x });
-  for (const l of G.ladders) if (!l.gone && l.up > .35) { const p = rungTop(l); if (!mine(p)) add('push' + l.x, 'push', p, 100, X.heft(l) < .5 ? 2 : 1, { l }); }
+  for (const l of G.ladders) if (!l.gone && l.up > .35) { const p = rungTop(l); if (!mine(p)) add('push' + l.x, 'push', p, 100, load(l) > .9 ? 2 : 1, { l }); }
   for (const z of ['L', 'R', 'B', 'C', 'yard']) { const F = G.foes.filter(f => alive(f) && f.zone === z || z === 'yard' && alive(f) && f.zone === 'stairs'); if (F.length) add('fight' + z, 'fight', meet(F[0]), 95, z === 'B' ? 2 : z === 'C' ? min(5, F.length + 1) : min(8, F.length + 2), { zone: z, f: F[0] }); }
   // 還沒打起來就先過去等：雲梯要架的牆段、快被撞開的城門
-  for (const t of G.teams) if (t.kind === 'ladder' && LAY.city && t.z > CITY.z) { if (t.cx && t.z < 46 && G.cityHp > 0) add('wait' + t.cx, 'wait', rungTop({ x: t.cx, city: 1 }, -.9 * Math.sign(t.cx)), 42, 1, { shout: '他們要爬這裡，過去支援！' }); } else if (t.kind === 'ladder' && t.z < 20) add('wait' + t.wx, 'wait', { x: t.wx - .9 * Math.sign(t.wx), y: W, z: -4.55 }, 42, 2, { shout: '他們要爬這裡，過去支援！' });
-  for (const l of G.ladders) if (!l.gone && X.heft(l) < .8) add('wait' + l.x, 'wait', rungTop(l, -1.2 * Math.sign(l.x)), 60, l.city ? 2 : 3, { shout: '我去支援！' });
+  for (const t of G.teams) if (t.kind === 'ladder' && LAY.city && t.z > CITY.z) { if (t.cx && t.crew.length && t.z < 46 && G.cityHp > 0) add('wait' + t.cx, 'wait', rungTop({ x: t.cx, city: 1 }, -.9 * Math.sign(t.cx)), 42, 1, { shout: '他們要爬這裡，過去支援！' }); } else if (t.kind === 'ladder' && t.crew.length && t.z < 20) add('wait' + t.wx, 'wait', { x: t.wx - .9 * Math.sign(t.wx), y: W, z: -4.55 }, 42, 2, { shout: '他們要爬這裡，過去支援！' });
+  for (const l of G.ladders) if (!l.gone && riders(l).length) add('wait' + l.x, 'wait', rungTop(l, -1.2 * Math.sign(l.x)), 60, l.city ? 2 : 3, { shout: '我去支援！' });
   if (G.doorHp / X.maxDoor() < .5 && G.foes.some(inGate)) add('waitG', 'wait', { x: 0, y: 0, z: LAY.doorZ - 3.6 }, 55, 4, { shout: '城門快破了，過來擋！' });
-  for (const b of LAY.bays) { const n = prey(b).length, p = spotIn(b); if (n && !mine(p)) add('drop' + b, 'drop', p, 56 + min(12, n * 3), 1, { b }); }
+  for (const b of LAY.bays) { const n = prey(b).length, p = spotIn(b); if (n && !mine(p)) add('drop' + b, 'drop', p, G.ladders.some(l => !l.gone && abs(l.x - b) < 2 && riders(l).length > 1) ? 101 : 56 + min(12, n * 3), 1, { b }); }
   const n = G.foes.filter(inGate).length, d = G.doorHp / X.maxDoor(); if (S.up.murder && MACH.stone && (n > 1 || ramIn()) && G.murderCd < 3 && !mine(MACH.stone)) add('stone', 'stone', MACH.stone, 80);
   if (G.doorHp > 0 && d < .8 && G.wood > 0 && !mine(MACH.door)) add('door', 'door', { ...MACH.door, x: .9 }, d < .4 ? 85 : 65);
   if (G.keepHp < D.maxKeep() * .8 && G.wood > 0 && !G.foes.some(f => alive(f) && f.zone === 'yard') && !mine(MACH.keep)) add('keep', 'keep', { ...MACH.keep, x: .9 }, 70);
@@ -141,7 +142,8 @@ export function work(m, dt) {
   if (j.k === 'fight') { let b = null, d = 1e9; for (const q of G.foes) if (alive(q) && (q.zone === j.zone || j.zone === 'yard' && q.zone === 'stairs')) { const s = hypot(q.x - m.x, q.z - m.z) + (S.men.some(o => o !== m && o.hunt === q) ? 4 : 0); if (s < d) { d = s; b = q; } } m.hunt = b; if (b) Object.assign(j, meet(b)); } // 各找各的對手，不全擠在同一個人身上
   if (!travel(m, j, dt, j.k === 'fight' ? 1.2 : j.k === 'push' ? .5 : .15)) return true;
   if (j.k !== 'fight') m.yaw = turn(m.yaw, 0, dt * 9);
-  if (j.k === 'push') { if (j.l.up < 1) return true; m.act = 'push'; j.l.push += dt * .3 * X.heft(j.l); if (j.l.push >= 1 && !j.l.gone) { j.l.gone = 1; j.l.pusher = m; hooks.sfx('wood', m); hooks.say(m, '推倒雲梯！', 'hot'); G.crewDid.push = (G.crewDid.push || 0) + 1; done(m); } }
+  if (j.k === 'push') { if (j.l.up < 1) return true; const go = heave(j.l, m), f = go ? null : topMan(j.l); if (f) { m.act = 'melee'; if (m.cd < 0) { m.cd = 1.1; blow(m, 2, () => { if (!alive(f) || f.zone !== 'climb') return; hooks.sfx('sword', m); gash(f, f.x, f.y + 1.6, f.z, 0, 1); X.hurtFoe(f, (sword ? 21 : 9) * (f.armor ? .6 : 1), m); beat(f); }); } return true; } // 推不動就先砍最上面的人
+    m.act = 'push'; j.l.push += dt * .27 * go; if (j.l.push >= 1 && !j.l.gone) { j.l.gone = 1; j.l.pusher = m; hooks.sfx('wood', m); hooks.say(m, '推倒雲梯！', 'hot'); G.crewDid.push = (G.crewDid.push || 0) + 1; done(m); } }
   else if (j.k === 'stone') { m.act = 'push'; m.wait += dt; const n = G.foes.filter(inGate).length; if (!(G.murderCd > 0) && (n > 2 || ramIn() || (n > 1 && m.wait > 1.5))) { X.dropStones(); G.murderCd = 10; G.crewDid.stone = (G.crewDid.stone || 0) + 1; done(m); } }
   else if (j.k === 'drop') bombard(m, j.b, dt);
   else if (j.k === 'keep') { const q = min(dt * 12, G.wood, D.maxKeep() - G.keepHp); G.keepHp += q; G.wood -= q; m.act = 'melee'; if (!m.swing) { m.swing = .01; hooks.sfx('build'); } }

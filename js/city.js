@@ -4,6 +4,7 @@ import { S, G, hooks, openPosts, postOf, aimFrom, shoot } from './game.js';
 import { stoneK } from './estate.js';
 import { LAY, CITY } from './layout.js';
 import { rungs } from './outer.js';
+import { usable } from './ladder.js';
 import { r2, turn } from './util.js';
 const { abs, hypot, atan2, min, max, sign, sin, PI, random } = Math;
 
@@ -26,7 +27,7 @@ export function approach(f, sp, dt, h) {
       if (abs(f.x - l.x) > .5 || f.z > F + 3) { go(f, l.x + f.lane * .2, max(F + 2, f.z - 6), sp, dt); if (abs(f.x - l.x) > .5) return true; }
       if (l.up < 1) { if (f.z > F + 1.9) go(f, l.x, F + 1.9, sp, dt); else { f.mv = 0; f.vx = f.vz = 0; } return true; }
       if (go(f, l.x, F, sp, dt) && !G.foes.some(o => o !== f && live(o) && o.zone === 'climb' && o.lad === l && o.s < .2)) { f.zone = 'climb'; f.s = 0; } return true; }
-    const T = G.teams.filter(t => t.kind === 'ladder' && t.z > CITY.z); if (T.length && G.cityHp > 0) { const t = T[f.seed * T.length | 0], x = t.x + f.lane * 5, z = t.z + 3 + f.seed * 97 % 1 * 7; f.guard = f.shield ? .9 : 0; if (hypot(f.x - x, f.z - z) > 1) go(f, x, z, sp, dt); else { f.mv = 0; f.vx = f.vz = 0; } return true; }
+    const T = G.teams.filter(t => usable(t) && t.z > CITY.z); if (T.length && G.cityHp > 0) { const t = T[f.seed * T.length | 0], x = t.x + f.lane * 5, z = t.z + 3 + f.seed * 97 % 1 * 7; f.guard = f.shield ? .9 : 0; if (hypot(f.x - x, f.z - z) > 1) go(f, x, z, sp, dt); else { f.mv = 0; f.vx = f.vz = 0; } return true; }
     if (G.cityHp > 0) f.goal = 'gate';
   }
   const b = cityGate(f.z); f.guard = f.shield ? .95 : 0; if (b && f.rank > 13 && f.z > F - 1 && f.z < F + 9) { loiter(f, 0, F, f.rank - 13, .42, sp, dt); return true; } if (blocked(f)) return true;
@@ -51,7 +52,7 @@ export function onWall(f, sp, dt, h) {
 /** 扛雲梯的隊伍要先去哪。還在外面就架外城牆，外城門破了就扛進去架內牆。回傳 null 代表照原本的走。 */
 export function carry(t, move) {
   if (!LAY.city) return null; if (t.z > CITY.z && G.cityHp > 0) {
-    t.cx ||= CITY.lad.map(a => sign(t.wx) * a).concat(CITY.lad.map(a => -sign(t.wx) * a)).find(x => !G.teams.some(o => o.cx === x) && !G.ladders.some(l => l.city && !l.gone && l.x === x)); if (!t.cx) { move(sign(t.wx) * 14, CITY.z + 13); return 'wait'; } return move(t.cx, CITY.z + 6.4) ? 'raise' : 'wait'; }
+    t.cx ||= CITY.lad.map(a => sign(t.wx) * a).concat(CITY.lad.map(a => -sign(t.wx) * a)).find(x => !G.teams.some(o => o.cx === x) && !G.ladders.some(l => l.city && !l.gone && l.x === x)); if (!t.cx) return move(sign(t.wx) * 14, CITY.z + 13) ? 'full' : 'wait'; return move(t.cx, CITY.z + 6.4) ? 'raise' : 'wait'; }
   if (t.z > CITY.z - 4.5) { if (abs(t.x) > .3 && t.z > CITY.z + 3) move(0, max(CITY.z + 5, t.z - 5)) && move(0, CITY.z); else move(0, CITY.z - 5); return 'wait'; }
   if (!t.wp) { if (move(t.wx, 12.8)) t.wp = 1; return 'wait'; } return null;
 }

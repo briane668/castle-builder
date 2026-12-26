@@ -14,6 +14,7 @@ import * as A from './camp.js';
 import * as U from './troops.js';
 import * as BN from './boon.js';
 import * as WL from './warlord.js';
+import * as LD from './ladder.js';
 import { newScars, breach, gapAt, crest, lodge, stick, settle, recall, mend, finish, watchDoor } from './scars.js';
 
 export const GRAV = 11;
@@ -168,7 +169,7 @@ export function load(reset) {
   let d = null; if (!reset) try { d = JSON.parse(localStorage.getItem(KEY)); } catch (_) { }
   const f = fresh(); for (const k in S) delete S[k]; Object.assign(S, f, d && d.v === 2 ? d : {}); S.up = { ...f.up, ...S.up }; S.use = { ...f.use, ...S.use }; S.rooms = { ...f.rooms, ...S.rooms }; equipTowers(); restorePlots(); S.eng = { ...S.eng }; S.scars = { ...newScars(), ...S.scars }; while (S.campaign.length < WAVES.length) S.campaign.push(['rush', 'bows', 'flank'][random() * 3 | 0]); recall(); applyStage(S.stage); LAY.barr = S.up.barracks; LAY.watch = { L: S.up.watchL, R: S.up.watchR };
   const old = m => { const p = !m.at && POSTS.find(p => p.id === m.post); if (p) m.at = presetAt(p); delete m.post; return m.at && KIND[m.kind]; }; // 舊存檔記的是站位編號
-  S.hurt = S.hurt.filter(old); S.men = S.men.filter(old).map(m => mkMan(m.kind, m.at, U.rename(m))); [...S.hurt, ...S.memorial].forEach(U.rename); if (!d) S.men.push(mkMan('archer', presetAt(POSTS[0])), mkMan('sword', presetAt(POSTS.find(p => p.id === 'Y1')))); arrange();
+  S.hurt = S.hurt.filter(old); S.men = S.men.filter(old).map(m => mkMan(m.kind, m.at, U.rename(m))); [...S.hurt, ...S.memorial].forEach(U.rename); if (!d) S.men.push(mkMan('archer', presetAt(POSTS[0]))), S.men.push(mkMan('sword', presetAt(POSTS.find(p => p.id === 'Y1')))); arrange();
   day();
 }
 /** 買了會影響守軍的東西，馬上換裝、補滿體力。 */
@@ -537,7 +538,7 @@ function foe(f, dt) {
     if (LAY.city && C.approach(f, sp, dt, ACTS)) return;
     if (f.goal === 'shoot') { if (f.z > f.stand) { go(f, f.x, f.stand - .1, sp, dt); f.guard = 0; return; } f.mv = 0; f.vx = f.vz = 0; return enemyBow(f, dt); }
     if (f.goal === 'climb') {
-      const l = f.lad && !f.lad.gone ? f.lad : f.lad = pickLad(f); if (!l) { if (!G.teams.some(t => t.kind === 'ladder')) f.goal = 'gate'; const Q = G.teams.filter(t => t.kind === 'ladder'), t = Q[f.seed * Q.length | 0], tx = t && t.x + f.lane * 5, tz = t && t.z + 3 + f.seed * 97 % 1 * 7; if (t && hypot(f.x - tx, f.z - tz) > 1) go(f, tx, tz, sp, dt); else { f.mv = 0; f.vx = f.vz = 0; } return; }
+      const l = f.lad && !f.lad.gone ? f.lad : f.lad = pickLad(f); if (!l) { const Q = G.teams.filter(LD.usable); if (!Q.length) f.goal = 'gate'; const t = Q[f.seed * Q.length | 0], tx = t && t.x + f.lane * 5, tz = t && t.z + 3 + f.seed * 97 % 1 * 7; if (t && hypot(f.x - tx, f.z - tz) > 1) go(f, tx, tz, sp, dt); else { f.mv = 0; f.vx = f.vz = 0; } return; }
       { const q = O.skirt(f, l.x); if (q) return void go(f, q.x, q.z, sp, dt); }
       if (f.rank > 2 && f.z > 1.5) return loiter(f, l.x, 1.5, f.rank - 3, 0, sp, dt); const dx = abs(f.x - l.x); if (f.z < .6 && abs(f.x) < 2.3) { f.goal = 'gate'; return; } if (blocked(f)) return;
       if (dx > .8) { go(f, f.z < 2.4 ? f.x : l.x + f.lane * .3, f.z < 2.4 ? 2.9 : 2.8, sp, dt); return; } // 先沿著牆外走到梯子前，再貼上去
@@ -556,7 +557,8 @@ function foe(f, dt) {
   } else if (f.zone === 'bup') { if (O.rungs(f, !f.dn, dt)) { if (f.dn) { f.zone = 'field'; f.y = 0; f.dn = 0; f.x *= .95; } else { f.zone = 'B'; ring('barb', f, 9); } }
   } else if (f.zone === 'B') { f.y = BARB.h; f.guard = f.shield ? .8 : 0; if (fightMan(f, guards('B'), 18, dt)) return; const p = { x: (f.x < 0 ? -1 : 1) * 4.4, z: BARB.stair }, v = O.corner(f, p) || p; if (go(f, v.x, v.z, sp, dt) && v === p) { f.zone = 'bup'; f.s = 1; f.dn = 1; }
   } else if (f.zone === 'climb') {
-    const l = f.lad; f.act = 'climb'; f.yaw = PI; f.mv = 0; if (l.gone) { f.falling = 1; f.vy = 0; f.vz = 2; f.fallDir = -1; const by = l.pusher; killFoe(f, by); return; }
+    // 梯子倒下時，還在梯腳的人摔得不重，爬起來再上
+    const l = f.lad; f.act = 'climb'; f.yaw = PI; f.mv = 0; if (l.gone) { f.falling = 1; f.vy = 0; f.vz = 2; f.fallDir = -1; if (f.s < .4) { Object.assign(f, { falling: 0, vz: 0, zone: 'field', y: 0, z: f.z + 1.5, lad: null, goal: 'climb', kd: 2.2 }); return void hurtFoe(f, 15, null); } killFoe(f, l.pusher); return; }
     const up = !G.foes.some(o => o !== f && o.lad === l && o.zone === 'climb' && !o.dead && o.s > f.s && o.s - f.s < .3); if (up) { f.s += dt * 1.5 / l.len; f.phase += dt * 5; f.vy = 1.1; }
     f.x = l.x; f.y = f.s * (l.h - .1); { const z0 = l.foot ?? LAY.ladderFoot; f.z = z0 + .35 + (l.tz - z0) * f.s; } if (f.s >= 1) { if (l.city) { f.zone = 'C'; f.y = CITY.h; f.z = CITY.z + .2; if (f.orc) { f.roar = .6; hooks.sfx('snarl'); } if (G.t - (G.cityCry ?? -99) > 9) { G.cityCry = G.t; hooks.alert('敵人登上外城牆！'); } ring('bell', f, 12, 'C'); return; } if ((l.over = (l.over || 0) + 1) % 4 === 0) breach(l.x); f.zone = l.side; f.y = wallTop(S.up, l.side); f.z = LAY.wallZ + .2; if (f.orc) { f.roar = .6; hooks.sfx('snarl'); } hooks.alert('敵人登上' + sideName(l.side) + '牆！'); ring('bell', f, 12, l.side); }
   } else if (f.zone === 'L' || f.zone === 'R') {
@@ -594,24 +596,25 @@ function team(t, dt) {
       for (const f of t.crew) { f.kd = 1.6; f.stag = 0; f.fallDir = -1; f.yaw = atan2(t.x - f.x, t.z - f.z); }
     }
     release(t); return true; }
-  t.need = (t.need || 0) - dt; if (t.kind === 'treb' && !n && !t.mute) { t.mute = 1; if (!G.rout) G.crewDid.treb = (G.crewDid.treb || 0) + 1; hooks.say({ x: t.x, y: 3, z: t.z }, '投石車沒人操作了', 'hot'); } if (n < 4 && t.need < 0 && t.kind !== 'treb') { t.need = 2.5; let b = null, d = 14; for (const f of G.foes) if (!f.dead && !f.team && f.zone === 'field' && f.kind === 'militia') { const q = hypot(f.x - t.x, f.z - t.z); if (q < d && (t.z > 3 || f.z > 3 || abs(f.x - t.x) < 2.3)) { d = q; b = f; } } if (b) { b.team = t; b.slot = [0, 1, 2, 3].find(i => !t.crew.some(c => c.slot === i)); t.crew.push(b); } else if (!n) { t.idle = (t.idle || 0) + 2.5; if (t.idle > 9 || !G.foes.some(f => !f.dead && f.kind === 'militia')) return true; } }
-  const v = n ? (t.kind === 'ram' ? 1.35 : t.kind === 'treb' ? 1.9 : 2.2) * (.5 + .125 * n) * slowAt(t.z) : 0; let vx = 0, vz = 0;
+  t.need = (t.need || 0) - dt; if (t.kind === 'treb' && !n && !t.mute) { t.mute = 1; if (!G.rout) G.crewDid.treb = (G.crewDid.treb || 0) + 1; hooks.say({ x: t.x, y: 3, z: t.z }, '投石車沒人操作了', 'hot'); } if (n < 4 && t.need < 0 && t.kind !== 'treb') { t.need = t.down ? 1.2 : 2.5; let b = null, d = t.down ? 20 : 14; for (const f of G.foes.filter(LD.carriers(t))) { const q = hypot(f.x - t.x, f.z - t.z) - (t.down && f.goal === 'climb' ? 5 : 0); if (q < d && (t.z > 3 || f.z > 3 || abs(f.x - t.x) < 2.3)) { d = q; b = f; } } if (b) { b.team = t; b.slot = [0, 1, 2, 3].find(i => !t.crew.some(c => c.slot === i)); t.crew.push(b); t.idle = 0; } else if (!n) { t.idle = (t.idle || 0) + t.need; if (t.kind === 'ladder') { if (t.lad) return true; t.down = 1; } else if (t.idle > 9 || !G.foes.some(f => !f.dead && f.kind === 'militia')) return true; } }
+  if (t.kind === 'ladder') { // 一個人搬不動長梯，等不到幫手就放下，改攻城門
+    if (n > 1) t.down = t.solo = 0; else if (n && (t.solo = (t.solo || 0) + dt) > 12) { t.crew[0].goal = 'gate'; release(t); t.solo = 0; t.down = 1; t.need = 8; return !!t.lad; }
+  }
+  const v = n > (t.kind === 'ladder') ? (t.kind === 'ram' ? 1.35 : t.kind === 'treb' ? 1.9 : 2.2) * (.5 + .125 * n) * slowAt(t.z) : 0; let vx = 0, vz = 0;
   const mvTo = (x, z) => { const dx = x - t.x, dz = z - t.z, d = hypot(dx, dz); if (d < .1) return true; const k = min(1, v * dt / d); t.x += dx * k; t.z += dz * k; if (d) { vx = dx / d * v; vz = dz / d * v; } return false; };
   if (t.kind === 'treb') A.trebStep(t, n, dt, mvTo);
   else if (t.kind === 'ram') {
     const b = barrier(t.z - 3), stop = b ? b.z + 2.6 : LAY.gate.back - 4; if (n && t.z > stop + .12) mvTo(0, t.z > 16 ? max(15, t.z - 5) : stop); else if (n && b) { t.swing += dt / 2.5; if (t.swing >= 1) { t.swing = 0; smash(b.k, 34); G.shakeHit = max(G.shakeHit || 0, .26); hooks.sfx('impact'); hooks.fx('dust', 0, .5, b.z); hooks.fx('chip', 0, 1.6, b.z - .8); } }
     if (!b && t.z <= stop + .15) { release(t); return true; }
   } else {
-    const c = t.st === 'march' && n ? C.carry(t, mvTo) : null;
-    if (c === 'raise') { t.st = 'raise'; t.lad = { city: 1, x: t.cx, side: 'C', up: 0, push: 0, h: CITY.h + 1.1, foot: CITY.z + 3.3, tz: CITY.z + 1.05, len: CITY.h + 1.7 }; G.ladders.push(t.lad); }
-    else if (!c && t.st === 'march') { if (n && mvTo(t.wx, 2.4)) { t.st = 'raise'; const h = wallTop(S.up, t.side) + 1.1; t.lad = { x: t.wx, side: t.side, up: 0, push: 0, h, tz: LAY.wallZ + 1.05, len: h + .6 }; G.ladders.push(t.lad); } }
-    else if (t.st === 'raise') { t.lad.up = min(1, t.lad.up + dt * n / 16); if (t.lad.up >= 1) { if (!t.lad.city) breach(t.lad.x); for (const f of t.crew) { f.goal = 'climb'; f.lad = t.lad; } release(t); hooks.alert('雲梯架上' + (t.lad.city ? '外城' : sideName(t.side)) + '牆！'); ring('ladder', t.lad, 2); return true; } }
+    const c = t.st === 'march' && n ? C.carry(t, mvTo) : null; if (c === 'full') { for (const f of t.crew) f.goal = 'climb'; release(t); t.idle = 99; t.need = 9; t.down = 1; return false; }
+    if (c === 'raise') { t.st = 'raise'; t.lad = { city: 1, wx: t.wx, x: t.cx, side: 'C', up: 0, push: 0, h: CITY.h + 1.1, foot: CITY.z + 3.3, tz: CITY.z + 1.05, len: CITY.h + 1.7 }; G.ladders.push(t.lad); }
+    else if (!c && t.st === 'march') { if (n && mvTo(t.wx, 2.4)) { t.st = 'raise'; const h = wallTop(S.up, t.side) + 1.1; t.lad = { wx: t.wx, x: t.wx, side: t.side, up: 0, push: 0, h, tz: LAY.wallZ + 1.05, len: h + .6 }; G.ladders.push(t.lad); } }
+    else if (t.st === 'raise') { t.lad.up = min(1, t.lad.up + (n > 1 ? dt * n / 16 : 0)); if (t.lad.up >= 1) { if (!t.lad.city) breach(t.lad.x); for (const f of t.crew) { f.goal = 'climb'; f.lad = t.lad; } release(t); hooks.alert('雲梯架上' + (t.lad.city ? '外城' : sideName(t.side)) + '牆！'); ring('ladder', t.lad, 2); return true; } }
   }
   for (const f of t.crew) { const o = SLOT[t.kind][f.slot], x = t.x + o[0], z = t.z + o[1], far = hypot(x - f.x, z - f.z) > .5; if (far) go(f, x, t.kind === 'ram' && z < 2.4 && f.z > 1 && abs(f.x - x) > .6 ? 2.6 : z, 3.2, dt); else { f.x = x; f.z = z; f.vx = vx; f.vz = vz; const m = hypot(vx, vz); f.mv = m > .1 ? 1 : 0; f.phase += dt * m * 2.5; f.yaw = turn(f.yaw, m > .1 ? atan2(vx, vz) : PI, dt * 5); } f.act = t.kind !== 'ladder' ? 'push' : t.st === 'raise' ? 'push' : 'carry'; }
   return false;
 }
-/** 推梯的速度倍率：梯子上每多一個人就更重。 */
-export const heft = l => (l.city ? C.slant() : 1) / (1 + .35 * min(3, G.foes.filter(f => !f.dead && f.zone === 'climb' && f.lad === l).length));
 function release(t) { for (const f of t.crew) { f.team = null; if (t.kind !== 'ladder') f.goal = 'gate'; } t.crew = []; }
 
 // ---- 城門機關 ----
@@ -623,7 +626,7 @@ function gate(dt) {
   G.murderCd = max(0, G.murderCd - dt * (1 + .3 * BN.lv('stone'))); G.shake = max(0, G.shake - dt);
   G.stones = G.stones.filter(s => { s.vy -= 16 * dt; s.y += s.vy * dt; if (s.vx !== undefined && !s.done) { s.x += s.vx * dt; s.z += s.vz * dt; } if (s.done) { s.done += dt; return s.done < 6; } for (const f of G.foes) if (!f.dead && H.strikes(s, f, .75 * E.stoneK())) { if (s.hit) { if (s.hit.has(f)) continue; s.hit.add(f); } gash(f, f.x, f.y + 1.6, f.z); hurtFoe(f, (s.dmg || 65) * E.stoneK(), s.by || null); H.struck(s, f); if (f.dead) E.tally('stone'); } for (const t of G.teams) if (t.kind === 'ram' && abs(s.z - t.z) < 2.6 && s.y < 2.8 && !s.r2) { s.r2 = 1; t.hp -= 30; hooks.sfx('wood', s); } if (s.y < s.r) { s.y = s.r; s.vy = 0; s.done = .01; hooks.sfx('stone', s); hooks.fx('chip', s.x, .1, s.z); } return true; });
   for (const s of G.stones) if (s.done) { s.y = s.r; s.vy = 0; }
-  G.ladders = G.ladders.filter(l => { if (l.gone) { l.up -= dt * 1.1; if (l.up < 0) { hooks.fx('dust', l.x, 0, l.city ? 27 : 3); return false; } } else if (l.up < 1 && !G.teams.some(t => t.lad === l)) { l.gone = 1; } // 架梯的人死光了，梯子自己倒下，排隊的人才會改找別的路
+  G.ladders = G.ladders.filter(l => { if (l.gone) { l.up -= dt * 1.1; if (l.up < 0) { hooks.fx('dust', l.x, 0, l.city ? 27 : 3); LD.drop(l); return false; } } else if (l.up < 1 && !G.teams.some(t => t.lad === l)) { l.gone = 1; } LD.settle(l, dt); // 架梯的人死光了，梯子自己倒下
     return true; });
 }
 
@@ -655,7 +658,8 @@ export function step(dt) {
   if (!G.day) D.loops(dt); W.wardersStep(dt); H.wallStep(dt); O.portersStep(dt); C.townStep(dt);
   for (const m of G.aides) skirt(m, 1); for (const m of G.bodies) { m.deadT += dt; if (!M.patient(m, dt)) ragdoll(m, dt); } M.restWard(dt); stepProps(dt);
   if (G.day) return mend(dt); watchDoor(); const wt = G.t - G.t0;
-  while (G.spawn.length && G.spawn[0].t <= wt) { const s = G.spawn.shift(); if (s.team === 'ladder' && !s.wx) { const r = rung(s.side); if (!r) { s.t = wt + 4; G.spawn.push(s); G.spawn.sort((a, b) => a.t - b.t); break; } Object.assign(s, r); } if (s.team) mkTeam(s); else { const f = mkFoe(s.kind, s.x, s.z || LAY.spawnZ, s.who ? { seed: s.who.seed, spear: s.who.spear } : {}); if (f.goal === 'gate' && random() < .4 && (G.teams.some(t => t.kind === 'ladder') || G.ladders.some(l => !l.gone))) f.goal = 'climb'; if (s.boss) { WL.crown(f, s.boss); hooks.alert(`敵將「${s.boss.name}」親自上陣！`); hooks.sfx('horn'); } } }
+  // 架位都有梯子了，後來的雲梯隊就空手去爬現成的
+  while (G.spawn.length && G.spawn[0].t <= wt) { const s = G.spawn.shift(); if (s.team === 'ladder' && !s.wx) { const r = rung(s.side); if (!r) { for (let i = 0; i < 4; i++) mkFoe('militia', (s.x ?? 0) + i, s.z || LAY.spawnZ).goal = 'climb'; continue; } Object.assign(s, r); } if (s.team) mkTeam(s); else { const f = mkFoe(s.kind, s.x, s.z || LAY.spawnZ, s.who ? { seed: s.who.seed, spear: s.who.spear } : {}); if (f.goal === 'gate' && random() < .4 && (G.teams.some(LD.usable) || G.ladders.some(l => !l.gone))) f.goal = 'climb'; if (s.boss) { WL.crown(f, s.boss); hooks.alert(`敵將「${s.boss.name}」親自上陣！`); hooks.sfx('horn'); } } }
   queue(dt); G.teams = G.teams.filter(t => !team(t, dt)); for (const f of G.foes) { foe(f, dt); if (f.zone === 'yard') skirt(f); if (f.y > -4) pose(f); } G.foes = G.foes.filter(f => !(f.dead && f.deadT > 18));
   G.arrows = G.arrows.filter(a => !stepArrow(a, dt)); A.shotsStep(dt);
   if (!G.spawn.length) { const L = G.foes.filter(f => !f.dead); const sig = L.length + '/' + S.men.length + '/' + (G.doorHp + G.portHp + G.keepHp + G.innerHp + G.barbHp + G.cityHp | 0); G.lull = sig === G.sig ? (G.lull || 0) + dt : 0; G.sig = sig; // 四十秒沒有進展就退兵

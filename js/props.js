@@ -15,7 +15,7 @@ function drawGear() {
   seen = new Set();
   for (const t of G.teams) if (t.kind === 'ram') { const o = thing(t, () => ramModel(mats)); o.position.set(t.x, .05, t.z); o.log.position.z = t.swing < .75 ? t.swing * 1.1 : .82 - (t.swing - .75) * 6.2; }
     else if (t.kind === 'treb') { const o = thing(t, () => { const g = buildCatapult(mats); g.scale.setScalar(1.45); return g; }); o.position.set(t.x, .05, t.z); aimEngine(o, { kind: 'cat', yaw: PI, swing: t.swing || 0, load: t.load || 0 }); }
-    else if (!t.lad) { const o = thing(t, () => ladMesh(7)); o.rotation.x = -PI / 2; o.position.set(t.x, 2.05, t.z + 3.5); }
+    else if (!t.lad) { const o = thing(t, () => ladMesh(t.len || 7)); o.rotation.x = -PI / 2; o.lift = (o.lift ?? (t.down ? 0 : 1)) + ((t.crew.length > 1 ? 1 : 0) - (o.lift ?? (t.down ? 0 : 1))) * .08; o.position.set(t.x, .15 + 1.9 * o.lift, t.z + (t.len || 7) / 2); }
   for (const l of G.ladders) { const z0 = l.foot ?? LAY.ladderFoot, o = thing(l, () => ladMesh(l.len)), th = Math.atan2(l.tz - z0, l.h), k = max(0, min(1, l.up)), e = l.gone ? k * k : k; o.position.set(l.x, .05, z0); o.rotation.x = 1.5 + (th - 1.5) * e; }
   for (const s of G.stones) { const o = thing(s, () => { const m = new T.Mesh(rockG, rockM); m.castShadow = true; m.scale.setScalar(s.r); return m; }); o.position.set(s.x, s.y, s.z); if (!s.done) o.rotation.x += .1; }
   for (const b of G.boulders) { const o = thing(b, () => { const m = new T.Mesh(rockG, rockM); m.castShadow = true; m.scale.setScalar(b.r); return m; }); o.position.set(b.x, b.y, b.z); if (b.done === undefined) o.rotation.x += .12; }
