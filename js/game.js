@@ -660,6 +660,8 @@ function gate(dt) {
 export function heroAim({ f, part }) {
   const h = G.hero, v = 50, from = yaw => lead(...muzzle(h, yaw), f, part, v); if (h.nook) { let a = from(atan2(f.x - h.nook.nx, f.z - h.nook.nz)); for (let i = 0; i < 4; i++) a = from(a.yaw); return { ...a, v }; } return { ...from(from(h.yaw).yaw), v }; // 轉身後手的位置會變，所以算兩次
 }
+/** 肩後視角：射向準星指的那一點。 */
+export function heroArc(p) { const h = G.hero, v = 50, o = h.nook ? { x: h.nook.nx, z: h.nook.nz } : h; let a = { yaw: atan2(p.x - o.x, p.z - o.z) }; for (let i = 0; i < 3; i++) a = solve(...muzzle(h, a.yaw), p.x, p.y, p.z, v); return { ...a, v }; }
 export function foresee(a) { // 先把這一箭飛完，回傳會射中敵人的哪個部位，射不到就是 null
   const h = G.hero, c = cos(a.pitch); let [x, y, z] = muzzle(h, a.yaw), vx = sin(a.yaw) * c * a.v, vy = sin(a.pitch) * a.v, vz = cos(a.yaw) * c * a.v, t = 0; const dt = .02;
   while (t < 4) { const X = x, Y = y, Z = z; vy -= GRAV * dt; x += vx * dt; y += vy * dt; z += vz * dt; let b = null; for (const f of G.foes) if (!f.dead) { const ox = f.vx * t, oy = f.vy * t, oz = f.vz * t, r = hitActor(f, X - ox, Y - oy, Z - oz, x - ox, y - oy, z - oz); if (r && (!b || r.s < b.s)) b = r; } if (ramHit(X, Y, Z, x, y, z)) return null; if (b) return b.part; if (y < 0 || (t > .1 && solid(x, y, z))) return null; t += dt; }

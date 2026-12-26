@@ -8,7 +8,7 @@ import { IN, where } from './inside.js';
 import { inp, can, alarms, order, answer } from './lord.js';
 const $ = q => document.querySelector(q), { sin, cos, min, max, hypot, PI, abs } = Math;
 
-export function makeWar({ scene, to, keys, touchy, proj, unlock, pick }) {
+export function makeWar({ scene, to, keys, touchy, proj, unlock, pick, eye }) {
 const ring = (r, c, o) => { const m = new T.Mesh(new T.RingGeometry(r * .82, r, 36).rotateX(-PI / 2), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false })); m.renderOrder = 3; m.visible = false; scene.add(m); return m; };
 const me = ring(1.05, 0xffd23d, .95), goal = ring(.8, 0xffffff, .9), spots = {}; for (const k of ['stone', 'winch', 'inner', 'door', 'keep', 'EL', 'ER', 'EY']) spots[k] = ring(1.05, 0xffffff, .5);
 const at = (x, y, z) => proj(x, y, z) || [-999, -999], ab = $('#act'), open = () => $('#dlg').style.display === 'flex', ACT = ['Space', 'KeyJ', 'Enter'];
@@ -18,7 +18,7 @@ const tags = new Map(); function tag(id, cls, html) { let e = tags.get(id); if (
 function drawTags() {
   for (const e of tags.values()) e.live = 0; const W = innerWidth, H = innerHeight, used = [];
   if (!G.over) for (const a of alarms().sort((p, q) => q.lv - p.lv)) { // 畫面外的警示貼在邊緣，箭頭指方向
-    const p = at(a.x, a.y + 5, a.z), off = p[0] < 60 || p[0] > W - 60 || p[1] < 70 || p[1] > H - 30; let ar = '▼'; if (off) { const dx = p[0] - W / 2, dy = p[1] - H / 2; ar = abs(dx) / W > abs(dy) / H ? (dx > 0 ? '▶' : '◀') : dy > 0 ? '▼' : '▲'; }
+    const p = proj(a.x, a.y + (eye.on ? 2.6 : 5), a.z) || (eye.on ? [W / 2 + eye.side(a.x, a.z) * W, H / 2] : [-999, -999]), off = p[0] < 60 || p[0] > W - 60 || p[1] < 70 || p[1] > H - 30; let ar = '▼'; if (off) { const dx = p[0] - W / 2, dy = p[1] - H / 2; ar = abs(dx) / W > abs(dy) / H ? (dx > 0 ? '▶' : '◀') : dy > 0 ? '▼' : '▲'; }
     const e = tag('a' + a.id, 'al' + (a.lv > 1 ? ' h' : ''), `<b>${ar}</b>${icon({ w: 'foe', l: 'ladder', c: 'cgate', b: 'barb', t: 'treb', y: 'foe', s: 'stone', d: 'fix', k: 'kee' }[a.id[0]])}${a.t}${a.who ? `<i>${a.who}去了</i>` : ''}`), w = e.w / 2 + 8, x = min(W - w, max(w, p[0])); let y = min(H - (off ? 170 : 40), max(76, p[1])); for (const u of used) if (abs(u[0] - x) < u[2] + w && abs(u[1] - y) < 28) y = u[1] + 28; used.push([x, y, w]); e.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
   }
   const h = G.hero, L = []; if (MACH.stone && S.up.murder) L.push(['stone', G.murderCd > 0 ? `石頭 ${Math.ceil(G.murderCd)} 秒` : '投石口']); if (MACH.inner && S.up.inner && G.innerHp > 0) L.push(['inner', G.innerWant ? '內閘已放下' : '內閘絞盤']); if (MACH.winch) L.push(['winch', G.portHp <= 0 ? '閘門已毀' : G.portWant ? '閘門已放下' : '閘門絞盤']); for (const e of G.eng) L.push([e.id, ENG[e.kind].n + (e.load < 1 ? '・上弦中' : '')]); L.push(['door', G.doorHp > 0 ? '城門' : '城門破了']); L.push(['keep', '主塔']);
@@ -28,9 +28,9 @@ function drawTags() {
   for (const b of LAY.bays) { const n = prey(b).length, p = at(b, wallTop() + .2, -3.9); if (!n || hypot(h.x - b, h.z + 4) > 14 || p[0] < 50 || p[0] > W - 50 || used.some(u => abs(u[0] - p[0]) < 70 && abs(u[1] - p[1]) < 26)) continue; tag('b' + b, 'mk', ready(b) ? `牆腳 ${n} 人` : '搬石頭中').style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,0)`; }
   { const f = G.foes.find(f => f.boss && !f.dead); if (f) { const p = at(f.x, f.y + 4.6, f.z); if (p[0] > 40 && p[0] < W - 40 && p[1] > 60 && p[1] < H - 20) tag('boss', 'mk boss', `${icon('chief')}${f.boss.name}<i><u style="width:${Math.ceil(max(0, f.hp) / f.max * 100)}%"></u></i>`).style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-100%)`; } }
   for (const b of G.bodies) { const w = b.wound; if (!w || w.done) continue; const p = at(b.j[0], b.j[1] + 1.5, b.j[2]); if (p[0] < 40 || p[0] > W - 40 || p[1] < 60 || p[1] > H - 20) continue; tag('w' + b.name, 'mk hurt', w.lay ? w.tend ? `${b.name}・包紮中` : `${b.name}・等人包紮` : `${b.name}・${w.by ? '拖回帳篷' : '重傷'} ${Math.ceil(w.t)} 秒`).style.transform = `translate(${p[0]}px,${p[1]}px) translate(-50%,-100%)`; }
-  { const p = at(h.x, h.y + 3.3, h.z), off = p[0] < 14 || p[0] > W - 14 || p[1] < 60 || p[1] > H - 14, dx = p[0] - W / 2, dy = p[1] - H / 2, ar = !off ? '▼' : abs(dx) / W > abs(dy) / H ? (dx > 0 ? '▶' : '◀') : dy > 0 ? '▼' : '▲'; tag('me', off ? 'me off' : 'me', off ? `${ar} 你` : ar).style.transform = `translate(${min(W - 40, max(40, p[0]))}px,${min(H - 40, max(80, p[1]))}px) translate(-50%,-${off ? 50 : 100}%)`; }
+  if (!eye.on) { const p = at(h.x, h.y + 3.3, h.z), off = p[0] < 14 || p[0] > W - 14 || p[1] < 60 || p[1] > H - 14, dx = p[0] - W / 2, dy = p[1] - H / 2, ar = !off ? '▼' : abs(dx) / W > abs(dy) / H ? (dx > 0 ? '▶' : '◀') : dy > 0 ? '▼' : '▲'; tag('me', off ? 'me off' : 'me', off ? `${ar} 你` : ar).style.transform = `translate(${min(W - 40, max(40, p[0]))}px,${min(H - 40, max(80, p[1]))}px) translate(-50%,-${off ? 50 : 100}%)`; }
   for (const [k, e] of tags) if (!e.live) { e.remove(); tags.delete(k); }
-  const s = h.shoot, q = $('#aim'); if (s) { const j = s.f.j, i = { head: 6, torso: 3, leg: 33 }[s.part], p = at(j[i], j[i + 1], j[i + 2]); q.style.display = 'block'; q.style.transform = `translate(${p[0]}px,${p[1]}px) scale(${1.5 - .7 * h.draw})`; } else q.style.display = 'none';
+  const s = h.shoot, q = $('#aim'), lk = eye.on && G.aim && G.aim.f; $('#cross').className = lk ? 'hot' : ''; $('#cross').style.setProperty('--s', s ? 1.5 - .7 * h.draw : 1.5); if (s && s.f) { const j = s.f.j, i = { head: 6, torso: 3, leg: 33 }[s.part], p = at(j[i], j[i + 1], j[i + 2]); q.style.display = 'block'; q.style.transform = `translate(${p[0]}px,${p[1]}px) scale(${1.5 - .7 * h.draw})`; } else q.style.display = 'none';
 }
 
 
@@ -60,22 +60,23 @@ function under(x, y) {
   for (const [, p, , , to] of places(G.hero, where(G.hero))) { const q = at(p.x, p.y + 1, p.z), d = hypot(q[0] - x, q[1] - y); if (d < r) { r = d; b = { k: 'go', p: { x: to.x, y: to.y, z: to.z } }; } } return b;
 }
 function click(x, y) { if (open() || G.over) return; let o = under(x, y); if (!o) { const p = pick(x, y); if (!p) return hooks.alert('走不到那裡'); o = { k: 'go', p: { x: p.x, y: p.y, z: p.z } }; } order(o); }
-function input() { let x = (keys.KeyD || keys.ArrowRight || 0) - (keys.KeyA || keys.ArrowLeft || 0), y = (keys.KeyS || keys.ArrowDown || 0) - (keys.KeyW || keys.ArrowUp || 0); const l = hypot(x, y); if (l > 1) { x /= l; y /= l; } inp.x = cos(to.a) * x + sin(to.a) * y; inp.z = -sin(to.a) * x + cos(to.a) * y; }
+function input() { const A = eye.on ? eye.a : to.a; let x = eye.stick.x + (keys.KeyD || keys.ArrowRight || 0) - (keys.KeyA || keys.ArrowLeft || 0), y = eye.stick.y + (keys.KeyS || keys.ArrowDown || 0) - (keys.KeyW || keys.ArrowUp || 0); const l = hypot(x, y); if (l > 1) { x /= l; y /= l; } inp.x = cos(A) * x + sin(A) * y; inp.z = -sin(A) * x + cos(A) * y; }
 
 
+eye.press = press; eye.release = release; addEventListener('keydown', e => { if (e.code === 'KeyV' && !e.repeat && !G.day && !open()) { eye.set(!eye.on); if (!eye.on) find(); } }); const flip = e => { unlock(); e.currentTarget.blur(); eye.set(!eye.on); if (!eye.on) find(); }; $('#eye').onpointerup = flip; $('#eye').onclick = e => { if (!e.detail) flip(e); }; // 另一隻手指還按著時不會有 click，所以用 pointerup；detail 是 0 代表用鍵盤按的
 let ak = '', t0 = 0; const BLUE = new T.Color(.6, 14, 34);
 return {
   fresh: () => G.t - t0 < 1.6,
   begin() { t0 = G.t; letGo(); document.body.classList.add('war'); },
-  end() { letGo(); document.body.classList.remove('war'); for (const [k, e] of tags) { e.remove(); tags.delete(k); } for (const b of talk) b.e.remove(); talk.length = 0; $('#aim').style.display = 'none'; me.visible = goal.visible = false; for (const k in spots) spots[k].visible = false; },
+  end() { eye.set(false); letGo(); document.body.classList.remove('war'); for (const [k, e] of tags) { e.remove(); tags.delete(k); } for (const b of talk) b.e.remove(); talk.length = 0; $('#aim').style.display = 'none'; me.visible = goal.visible = false; for (const k in spots) spots[k].visible = false; },
   input() { if (!G.day && !open()) input(); else letGo(); },
   click, hover: (x, y) => under(x, y) ? 'pointer' : '',
-  hero(crowd) { const h = G.hero, sw = h.swing; if (!G.day) h.swing = h.drawSwing || 0; crowd.person(h); h.swing = sw; if (!G.day) { crowd.xray(h, BLUE); for (const m of S.men) if (m.away || m.zone === 'in' || m.zone === 'yard') crowd.xray(m, BLUE); for (const b of G.bodies) if (b.wound) crowd.xray(b, BLUE); for (const m of G.aides) crowd.xray(m, BLUE); } },
+  hero(crowd) { const h = G.hero, sw = h.swing; if (!G.day) h.swing = h.drawSwing || 0; if (!eye.hide) crowd.person(h); h.swing = sw; if (!G.day && !eye.on) { crowd.xray(h, BLUE); for (const m of S.men) if (m.away || m.zone === 'in' || m.zone === 'yard') crowd.xray(m, BLUE); for (const b of G.bodies) if (b.wound) crowd.xray(b, BLUE); for (const m of G.aides) crowd.xray(m, BLUE); } },
   draw(dt) {
-    if (G.day) return; const h = G.hero, c = can(), on = c.k === 'eng' ? c.e.id : c.k; me.visible = true; me.position.set(h.x, h.y + .07, h.z); me.scale.setScalar(max(1, to.d / 70)); const o = G.order, g = o && (o.k === 'go' ? o.p : o.k === 'foe' ? !o.f.dead && o.f : o.k === 'ladder' ? { x: o.l.x, y: wallTop(), z: -4.55 } : MACH[o.id]); goal.visible = !!g;
+    if (G.day) return; const h = G.hero, c = can(), on = c.k === 'eng' ? c.e.id : c.k; me.visible = !eye.on; me.position.set(h.x, h.y + .07, h.z); me.scale.setScalar(max(1, to.d / 70)); const o = G.order, g = o && (o.k === 'go' ? o.p : o.k === 'foe' ? !o.f.dead && o.f : o.k === 'ladder' ? { x: o.l.x, y: wallTop(), z: -4.55 } : MACH[o.id]); goal.visible = !!g;
     if (g) { goal.position.set(g.x, g.y + .09, g.z); goal.scale.setScalar(1 + sin(G.t * 9) * .12); goal.material.color.set(o.k === 'go' ? 0xffffff : 0xff5a3c); }
     for (const k in spots) { const o = spots[k], m = MACH[k]; o.visible = !!m && (k !== 'stone' || !!S.up.murder) && (k !== 'inner' || !!S.up.inner) && (k[0] !== 'E' || !!S.eng[k]); if (!o.visible) continue; o.position.set(m.x, m.y + .06, m.z); o.material.opacity = k === on ? .95 : .4; o.material.color.set(k === on ? 0xffb347 : 0xffffff); o.scale.setScalar(k === on ? 1.1 + sin(G.t * 7) * .06 : 1); }
-    drawTags(); drawTalk(dt); const [a, b] = c.t.split('・'), q = icon({ none: 'down', sword: 'dmg', shoot: 'archer', door: 'fix', keep: 'fix', winch: 'port', use: 'kee' }[c.k] || (c.k === 'eng' ? c.e.kind : c.k)) + a + (b ? `<small>${b}</small>` : !touchy && c.k !== 'none' ? '<small>空白鍵</small>' : ''); if (q !== ak) { ab.innerHTML = ak = q; ab.classList.toggle('m', ['stone', 'drop', 'winch', 'inner', 'lift', 'use', 'door', 'keep', 'eng'].includes(c.k)); ab.classList.toggle('r', c.k === 'push'); }
+    drawTags(); drawTalk(dt); const [a, b] = c.t.split('・'), q = icon({ none: 'down', sword: 'dmg', shoot: 'archer', door: 'fix', keep: 'fix', winch: 'port', use: 'kee' }[c.k] || (c.k === 'eng' ? c.e.kind : c.k)) + a + (b ? `<small>${b}</small>` : !touchy && c.k !== 'none' ? `<small>${eye.on ? '左鍵' : '空白鍵'}</small>` : ''); if (q !== ak) { ab.innerHTML = ak = q; ab.classList.toggle('m', ['stone', 'drop', 'winch', 'inner', 'lift', 'use', 'door', 'keep', 'eng'].includes(c.k)); ab.classList.toggle('r', c.k === 'push'); }
   },
 };
 }
