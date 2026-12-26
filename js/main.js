@@ -274,9 +274,9 @@ function estateMenu() {
 }
 
 // ---- 主塔 ----
-let asking = null, rooms = false; const keepView = () => { const n = max(1, S.stage); return { x: 0, y: [0, 3, 5.6, 8.6][n], z: -25, d: [0, 34, 40, 54][n], a: .95, e: .38 }; };
+let asking = null, rooms = false; const kv = () => min(3, max(1, S.stage)); /* 王城的主塔和完整城堡同一座 */ const keepView = () => { const n = kv(); return { x: 0, y: [0, 3, 5.6, 8.6][n], z: -25, d: [0, 34, 40, 54][n], a: .95, e: .38 }; };
 /** 主塔面板有兩頁：強化看外牆，房間掀開牆面。 */
-const outView = () => ({ x: 1.5, y: [0, 5, 8.5, 13][max(1, S.stage)], z: -24, d: [0, 52, 68, 96][max(1, S.stage)], a: .82, e: .42 });
+const outView = () => ({ x: 1.5, y: [0, 5, 8.5, 13][kv()], z: -24, d: [0, 52, 68, 96][kv()], a: .82, e: .42 });
 function openKeep(inside = D.openFloors().length > 0) {
   wipe(); clearTimeout(admire.t); sel = asking = null; tab = 'keep'; rooms = inside; const want = inside ? 'keep' : false; if (cut !== want) { cut = want; rebuild(); }
   panel(); $('#pan').scrollTop = 0; Object.assign(to, inside ? keepView() : outView()); pan(-$('#pan').offsetWidth / 2, 0); hud();
