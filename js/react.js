@@ -3,6 +3,7 @@ import { LAY, floors } from './layout.js';
 import { r2 } from './util.js';
 import { SCALE as K, HIT, shieldOf } from './pose.js';
 import { G, hooks, solid, hurtFoe } from './game.js';
+import { nextMove, MOVES } from './moves.js';
 import { split, bleed } from './gore.js';
 const { hypot, min, max, abs, random, sin, cos, sqrt } = Math;
 /** 戴什麼頭盔。畫面和規則都問這裡，兩邊才會一致。 */
@@ -53,9 +54,10 @@ export function ragdoll(A, dt) {
 
 // ---- 近戰的打擊 ----
 /** 出手：rate 是 swing 每秒走多快。武器真的揮到了才執行 fn。 */
-export function blow(A, rate, fn) { A.swing = .01; A.blow = { t: HIT / rate, fn }; }
+export function blow(A, rate, fn) { A.swing = .01; A.poise = 1.6; nextMove(A); A.blow = { t: HIT / rate, fn }; }
 /** 揮出去的武器落下、被打退的人滑行、命中的亮光退掉。每一格每人呼叫一次。 */
 export function land(A, dt) {
+  if (A.poise) A.poise = max(0, A.poise - dt * .5); if (A.parry) A.parry = max(0, A.parry - dt / .38);
   if (A.flash) A.flash = max(0, A.flash - dt / .13);
   const b = A.blow; if (b) { if (A.dead || A.kd > 0) A.blow = null; else if ((b.t -= dt) <= 0) { A.blow = null; b.fn(); } }
   const v = A.shove; if (!v) return; if (A.dead || hypot(v.x, v.z) < .4) { A.shove = null; return; }
@@ -64,7 +66,9 @@ export function land(A, dt) {
 /** 打退一段距離（公尺）。在牆上只沿著牆退，才不會掉出去。 */
 export function shove(A, dx, dz, m) { A.shove = A.zone === 'yard' ? { x: dx * m * 10, z: dz * m * 10 } : { x: Math.sign(dx || 1) * m * 10, z: 0 }; A.blow = null; }
 /** 打中的樣子：人閃一下；鐵甲冒火花，盾牌掉木屑，其他人噴血。 */
-export function gash(A, x, y, z, dx = 0, dz = 0, block = 0) { A.flash = block ? .5 : 1; hooks.fx(block ? 'chip' : A.armor ? 'spark' : 'blood', x, y, z, dx, dz); }
+/** 依對方出的招，把人打得往那一邊歪。 */
+export const knockAside = (f, by) => { const m = by.swing && MOVES[by.move]; if (m) f.jolt = m.side * .95; };
+export function gash(A, x, y, z, dx = 0, dz = 0, block = 0) { A.flash = block ? .5 : 1; if (block) A.parry = 1; hooks.fx(block ? 'chip' : A.armor ? 'spark' : 'blood', x, y, z, dx, dz); }
 
 // ---- 脫手的裝備 ----
 function toss(A, k, joint, vx, vy, vz, o = {}) { const j = joint * 3, s = sin(A.yaw), c = cos(A.yaw); G.props.push({ k, src: A, x: A.j[j], y: A.j[j + 1], z: A.j[j + 2], vx, vy, vz, u: [0, 1, 0], r: [s, 0, c], w: [r2(9), r2(5), r2(9)], ...o }); if (G.props.length > 70) G.props.shift(); }

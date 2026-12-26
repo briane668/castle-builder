@@ -1,6 +1,6 @@
 // 把骨架畫成人。每種部件一個 InstancedMesh，百人同場也只有二十幾次繪製。
 import * as T from '../lib/three.module.min.js';
-import { SCALE, shieldOf, swingAt, PARTS } from './pose.js';
+import { SCALE, shieldOf, PARTS } from './pose.js';
 import { armourParts, STEEL_PARTS, MAIL_PARTS, mailMaterial, skyEnv } from './armour.js';
 import { using } from './estate.js';
 import { S as SAVE } from './game.js';
@@ -136,7 +136,7 @@ export class Crowd {
   /** 插在屍體上的箭跟著骨頭走。斷掉的部位只畫自己身上那幾支。 */
   stuckIn(A, fx, fy, fz, U, sx, sy, sz) { const j = A.j, lv = A.live, n = Math.hypot(sx, sy, sz) || 1; for (const q of A.arrows) { const [, a, b] = PARTS[q.b]; if (lv && !(lv[a] && lv[b])) continue; const v = [0, 1, 2].map(i => j[a * 3 + i] + (j[b * 3 + i] - j[a * 3 + i]) * q.t), d = [sx / n * q.d[0] + U[0] * q.d[1] + fx * q.d[2], sy / n * q.d[0] + U[1] * q.d[1] + fy * q.d[2], sz / n * q.d[0] + U[2] * q.d[1] + fz * q.d[2]]; this.arrow(v[0] + d[0] * .1, v[1] + d[1] * .1, v[2] + d[2] * .1, ...d); } }
   /** 剛被打中的人會亮一下。 */
-  person(A, captain = false) { this.glow = A.flash || 0; this.body(A, captain); this.glow = 0; }
+  person(A, captain = false) { this.glow = (A.flash || 0) * .4; this.body(A, captain); this.glow = 0; }
   /** 斷口：一團紅肉，中間露出骨頭。 */
   stumps(A) { const j = A.j; for (const [a, b] of A.stumps) { const i = a * 3, k = b * 3, dx = j[i] - j[k], dy = j[i + 1] - j[k + 1], dz = j[i + 2] - j[k + 2], l = Math.hypot(dx, dy, dz) || 1, r = a === 0 ? .2 : a > 8 ? .125 : .09, o = [dx / l, dy / l, dz / l], x = j[i], y = j[i + 1], z = j[i + 2]; this.seg('bit', x, y, z, x + o[0], y + o[1], z + o[2], o[2], 0, -o[0], FLESH, r * SCALE, r * SCALE * (a === 0 ? .72 : 1), r * .6); this.seg('bit', x + o[0] * .05, y + o[1] * .05, z + o[2] * .05, x + o[0], y + o[1], z + o[2], o[2], 0, -o[0], BONEC, r * .4, r * .4, r * .75); } }
   /** 下半身自己躺著時，借髖和膝的方向補出看不見的上身，裙甲才有依據。 */
@@ -176,7 +176,7 @@ export class Crowd {
     if (L.quiver) { const q = [nk[0] - fx * .24 - c * .1, nk[1] - .28 - fy * .24, nk[2] - fz * .24 + s * .1]; this.seg('quiver', ...q, q[0] - c * .25, q[1] + 1, q[2] + s * .25, fx, fy, fz, WHITE, S, S, S); }
     const shield = A.orc ? 'boards' : 'kite', down = A.dead || (A.fall || 0) > .4; if (A.shield) { if (down) { const h = P(7); this.seg(shield, ...h, h[0] + s, h[1] + .1, h[2] + c, 0, 1, 0, L.sh, S, S, S); } else if (['climb', 'push', 'drag', 'tend'].includes(A.act)) this.seg(shield, nk[0] - s * .3, nk[1] - .35, nk[2] - c * .3, nk[0] - s * .3, nk[1] + 1, nk[2] - c * .3, -s, 0, -c, L.sh, S, S, S); else { const h = shieldOf(A); this.seg(shield, h.x, h.y, h.z, h.x, h.y + 1, h.z, s, 0, c, L.sh, S, S, S); if (A.sa) for (const q of A.sa) this.arrow(h.x + q.x * c - s * .05, h.y + q.y, h.z - q.x * s - c * .05, q.d[0] * c + q.d[2] * s, q.d[1], -q.d[0] * s + q.d[2] * c); } }
     const R = P(8), Lh = P(7);
-    if (A.unarmed) { /* 武器已經脫手 */ } else if (A.act === 'melee') { const { up, cut } = swingAt(A.swing), max = Math.max, fo = [R[0] - j[18], R[1] - j[19], R[2] - j[20]], n = Math.hypot(...fo) || 1; if (A.spear) this.seg('spear', ...R, R[0] + s * .9, R[1] + (down ? 0 : .75 - .7 * max(up, cut)), R[2] + c * .9, 0, 1, 0, WHITE, S, S, S); else { const b = 1.1 - 1.25 * cut; this.seg(L.arm, ...R, R[0] + fo[0] / n * .7 + s * .2, R[1] + fo[1] / n * .5 + (down ? 0 : b), R[2] + fo[2] / n * .7 + c * .2, s, 0, c, L.edge || WHITE, S * (L.big || 1), S, S * (L.big || 1)); } }
+    if (A.unarmed) { /* 武器已經脫手 */ } else if (A.act === 'melee') { const b = A.blade || [0, 1, 0, 0, 0, 1], big = L.big || 1; this.seg(A.spear ? 'spear' : L.arm, ...R, R[0] + b[0], R[1] + b[1], R[2] + b[2], b[3], b[4], b[5], L.edge || WHITE, S * big, S, S * big); }
     else if (A.act === 'bow' && !A.dead) {
       const p = (A.pitch || 0) * (A.raise || 0) - (1 - (A.raise || 0)) * .5, cp = Math.cos(p), d = [s * cp, Math.sin(p), c * cp], up = [-s * Math.sin(p), cp, -c * Math.sin(p)], dr = A.draw || 0, hh = (1.32 - dr * .16) * L.bow, dp = (.17 + dr * .2) * L.bow;
       this.seg('bow', ...Lh, Lh[0] + up[0], Lh[1] + up[1], Lh[2] + up[2], ...d, L.wood, 1.25, dp, hh); const T1 = [0, 1, 2].map(i => Lh[i] + up[i] * hh * .5 - d[i] * dp), T2 = [0, 1, 2].map(i => Lh[i] - up[i] * hh * .5 - d[i] * dp), nock = dr > .02 ? R : [0, 1, 2].map(i => (T1[i] + T2[i]) / 2);

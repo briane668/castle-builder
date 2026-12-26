@@ -1,10 +1,8 @@
 // 人物骨架。繪製和命中共用這一副，純數學、不依賴 Three.js。
 // 局部座標：+z 是正面，+x 是人物的左手邊，單位公尺（之後乘 SCALE）。
+import { moveAt, grip, HIT, MOVES } from './moves.js';
+export { HIT };
 export const SCALE = 1.3;
-/** 揮砍的節奏（swing 走 0～1）：先舉起、劈下，走到 HIT 才碰到人，停一下再收回。傷害和畫面都用這個時間點。 */
-export const HIT = .36, WIND = .22;
-/** 揮砍時手臂的位置：up 是舉起的程度，cut 是劈下的程度。 */
-export function swingAt(w) { if (!w) return { up: 0, cut: 0 }; if (w < WIND) return { up: Math.sin(w / WIND * Math.PI / 2), cut: 0 }; if (w < HIT) { const u = (w - WIND) / (HIT - WIND); return { up: 1 - u, cut: u }; } return { up: 0, cut: w < .6 ? 1 : (1 - w) / .4 }; }
 // 關節編號：0 骨盆 1 頸 2 頭 3/4 肩 5/6 肘 7/8 手 9/10 髖 11/12 膝 13/14 腳，成對的先左後右
 export const PARTS = [ // 名稱、骨頭起訖、半徑
   ['head', 2, 2, .155], ['torso', 0, 1, .2], ['arm', 3, 5, .075], ['arm', 4, 6, .075], ['arm', 5, 7, .065], ['arm', 6, 8, .065],
@@ -27,16 +25,17 @@ export function pose(A) {
   let lean = (A.orc ? .105 : 0) + (A.lean || 0) + mv * .08 - st * .35 * (A.stagDir || 1) + c * .35 + knee * .3, tw = (A.jolt || 0) * Math.min(1, st * 2.5);
   const oh = fall || sit ? 0 : A.ouch || 0, reel = oh > .85 ? (1 - oh) / .15 : oh / .85, ow = reel * reel * (3 - 2 * reel), od = A.stagDir || 1, op = A.ouchAt; // 中箭：一瞬間仰過去，再慢慢站直
   lean -= ow * od * (op === 'head' ? .42 : op === 'leg' ? -.3 : .58) * (A.armor ? .55 : 1); if (op === 'arm') tw += ow * (A.jolt > 0 ? 1 : -1) * .9;
-  const chop = act === 'melee' ? swingAt(A.swing) : null; if (chop && A.swing && !fall) { const k = A.heavy ? 1.5 : 1; tw += (chop.up * .5 - chop.cut * .45) * k; lean += (chop.cut * .2 - chop.up * .1) * k; }
+  const M = act === 'melee' ? moveAt(A, fall ? 0 : A.swing) : null, still = 1 - mv * .7, lz = M ? M.f * still : 0, squat = M ? M.q : 0; if (M) { tw += M.t; lean += M.l; }
   const limp = A.limp ? Math.max(0, Math.sin(ph)) * .1 : 0, breath = Math.sin((A.t || 0) * 1.7 + (A.seed || 0) * 9) * .006;
   if (act === 'push') lean += .4; if (act === 'drag') lean += .62; if (act === 'tend') lean += .25;
   const aim = act === 'bow' ? A.raise || 0 : 0;
   if (aim) tw = 1.15 * aim;
-  const pel = [0, sit ? .5 : .93 - c * .36 - limp - knee * .4 - ow * .1 + Math.abs(Math.cos(ph)) * .025 * mv, 0], sl = Math.sin(lean), cl = Math.cos(lean);
-  const at = (h, z = 0) => [0, pel[1] + h * cl - z * sl, h * sl + z * cl], neck = at(.5 + breath), head = at(.7 + breath, (A.orc ? .085 : .03) - ow * od * (op === 'head' ? .17 : -.07));
+  const pel = [0, sit ? .5 : .93 - c * .36 - limp - knee * .4 - ow * .1 - squat + Math.abs(Math.cos(ph)) * .025 * mv, lz], sl = Math.sin(lean), cl = Math.cos(lean);
+  const at = (h, z = 0) => [0, pel[1] + h * cl - z * sl, h * sl + z * cl + lz], neck = at(.5 + breath), head = at(.7 + breath, (A.orc ? .085 : .03) - ow * od * (op === 'head' ? .17 : -.07));
   const sc = at(.44 + breath), width = .2 * (A.build || 1), sx = Math.cos(tw) * width, sz = Math.sin(tw) * width, shL = [sx, sc[1], sc[2] + sz], shR = [-sx, sc[1], sc[2] - sz];
   const s = Math.sin(ph), k = Math.cos(ph), sp = aim * .2;
   let foL = [.11 + sp * .2, .06 + Math.max(0, k) * .15 * mv, s * .34 * mv + sp], foR = [-.11 - sp * .2, .06 + Math.max(0, -k) * .15 * mv, -s * .34 * mv - sp];
+  if (M && lz) { const lead = M.f * still * 1.7, back = -M.f * still * .8, q = (MOVES[A.move] || {}).side < 0 && A.swing; foL[2] += q ? back : lead; foR[2] += q ? lead : back; foL[0] += Math.abs(lz) * .25; foR[0] -= Math.abs(lz) * .25; } // 踏步：重心和前腳一起往前
   if (knee) { foL = L(foL, [.14, .06, .3], knee); foR = L(foR, [-.12, .08, -.4], knee); }
   if (sit) { foL = [.12, .06, .45]; foR = [-.12, .06, .4]; }
   if (climb) { foL = [.13, .15 + Math.max(0, s) * .32, .24]; foR = [-.13, .15 + Math.max(0, -s) * .32, .24]; }
@@ -53,8 +52,7 @@ export function pose(A) {
     haR = L([-.12, pel[1] + .16, .22], [-.1, shR[1] - .02, sc[2] + .2], r); haL = L([.08, pel[1] + .2, .42], [-.06, shR[1] + .0 + Math.sin(p) * .4, sc[2] + .5], r);
     if (w) { const pull = .32 + .3 * Math.abs(Math.sin(w * 9)); haR = [-.13, pull, .3]; haL = [.13, pull, .3]; }
   } else if (act === 'melee') {
-    if (A.spear) { haR = [-.2, sc[1] - .24, sc[2] - chop.up * .16 + chop.cut * .46]; haL = A.shield ? haL : [.05, sc[1] - .2, sc[2] + .35 - chop.up * .1 + chop.cut * .22]; }
-    else haR = L(L([-.28, sc[1] - .3, .28], [-.32, sc[1] + .38, -.14], chop.up), [.02, sc[1] - .28, .54], chop.cut); if (A.two) haL = [haR[0] + .2, haR[1] - .26, haR[2] + .1];
+    haR = [M.h[0], sc[1] + M.h[1], sc[2] + M.h[2]]; const two = grip(A); if (two !== null) haL = [haR[0] + M.b[0] * two, haR[1] + M.b[1] * two, haR[2] + M.b[2] * two];
   } else if (act === 'carry') { haL = [.24, sc[1] + .16, .1]; haR = [-.24, sc[1] + .16, .1]; }
   else if (act === 'push') { haL = [.17, sc[1] - .12, sc[2] + .42]; haR = [-.17, sc[1] - .12, sc[2] + .42]; }
   else if (act === 'drag') { haL = [.17, .52, .5]; haR = [-.17, .52, .5]; }
@@ -71,22 +69,31 @@ export function pose(A) {
     haR = L(haR, [-.52, sc[1] + .16, sc[2] - .12], ow * .75); if (!A.shield) haL = L(L(haL, [.52, sc[1] + .2, sc[2] - .1], ow * .8), wound, Math.min(1, late));
   }
   if (knee && !A.shield && act !== 'tend') haL = L(haL, [.13, .55, .3], knee); // 一手撐著腿
-  if (A.shield && !climb && act !== 'carry' && act !== 'push' && act !== 'drag' && act !== 'tend') { const u = A.guard || 0; haL = L([.27, sc[1] - .3, .22], [.12, sc[1] - .06 + (A.pitchUp || 0) * .1, .38], u); }
+  if (A.shield && !climb && act !== 'carry' && act !== 'push' && act !== 'drag' && act !== 'tend') { const u = Math.min(1.25, (A.guard || 0) + (A.parry || 0) * 1.1); haL = L([.27, sc[1] - .3, .22], [.12, sc[1] - .06 + (A.pitchUp || 0) * .1, .38], u); }
   if (act === 'lie') { const b = .05 * sin((A.t || 0) * 1.6); haL = [.16, 1.12, .2 + b]; haR = [-.3, .82, .08]; foL = [.13, .06, .04]; foR = [-.15, A.seed > .5 ? .2 : .06, .02]; }
   else if (fall) { const f = fall; haL = L(haL, [.5, sc[1] + .22, .1], f * .8); haR = L(haR, [-.42, sc[1] - .1, .16], f * .8); foL = L(foL, [.24, .1, .05], f); foR = L(foR, [-.13, .16, .12], f); }
-  const hiL = [.1, pel[1], 0], hiR = [-.1, pel[1], 0], kn = sit ? [0, 1, .3] : [0, .1, 1];
+  const hiL = [.1, pel[1], lz], hiR = [-.1, pel[1], lz], kn = sit ? [0, 1, .3] : [0, .1, 1];
   const elL = ik(shL, haL, .29, ...poleL), elR = ik(shR, haR, .29, ...poleR), knL = ik(hiL, foL, .46, ...kn), knR = ik(hiR, foR, .46, ...kn);
   const pts = [pel, neck, head, shL, shR, elL, elR, haL, haR, hiL, hiR, knL, knR, foL, foR], j = A.j || (A.j = new Float32Array(45));
-  const a = fall * Math.PI / 2, fd = A.fallDir || 1, sa = Math.sin(a), ca = Math.cos(a), sy = Math.sin(A.yaw), cy = Math.cos(A.yaw), tb = A.tumble || 0, st2 = Math.sin(tb), ct2 = Math.cos(tb);
+  const a = fall * Math.PI / 2, fd = A.fallDir || 1, sa = Math.sin(a), ca = Math.cos(a), spin = M ? M.s : 0, sy = Math.sin(A.yaw + spin), cy = Math.cos(A.yaw + spin), tb = A.tumble || 0, st2 = Math.sin(tb), ct2 = Math.cos(tb);
   for (let i = 0; i < 15; i++) {
     let [x, y, z] = pts[i];
     if (fall) { const y0 = y; y = y0 * ca + Math.abs(z) * sa * .5 + .1 * fall; z = z * ca + fd * y0 * sa; }
     if (tb) { const y0 = y - .9; y = .9 + y0 * ct2 - z * st2; z = z * ct2 + y0 * st2; }
     j[i * 3] = A.x + (x * cy + z * sy) * SCALE; j[i * 3 + 1] = A.y + y * SCALE; j[i * 3 + 2] = A.z + (-x * sy + z * cy) * SCALE;
   }
+  if (M) { // 兵器指的方向和刃口的方向，畫的時候直接用
+    const b = M.b, B = A.blade || (A.blade = new Float32Array(6)), n = A.swing ? moveAt(A, Math.min(.99, A.swing + .03)) : null, e = n ? [n.b[0] - b[0] + (n.h[0] - M.h[0]), n.b[1] - b[1] + (n.h[1] - M.h[1]), n.b[2] - b[2] + (n.h[2] - M.h[2])] : [0, -.3, 1]; if (Math.hypot(...e) < .02) e[1] = -1;
+    B[0] = b[0] * cy + b[2] * sy; B[1] = b[1]; B[2] = -b[0] * sy + b[2] * cy; B[3] = e[0] * cy + e[2] * sy; B[4] = e[1]; B[5] = -e[0] * sy + e[2] * cy;
+  }
   return j;
 }
 
+/** 揮到 w 時，兵器上離手 r 的那一點在世界的哪裡。畫刀光用。 */
+export function tip(A, w, r) {
+  const M = moveAt(A, w), lz = M.f * (1 - (A.mv || 0) * .7), l = (A.orc ? .105 : 0) + (A.lean || 0) + M.l, y = .93 - M.q + .44 * Math.cos(l) + M.h[1] + M.b[1] * r, z = .44 * Math.sin(l) + lz + M.h[2] + M.b[2] * r, x = M.h[0] + M.b[0] * r, a = A.yaw + M.s, s = Math.sin(a), c = Math.cos(a);
+  return [A.x + (x * c + z * s) * SCALE, A.y + y * SCALE, A.z + (-x * s + z * c) * SCALE];
+}
 /** 兩線段最短距離，回傳 [距離平方, 第一段參數, 第二段參數]。 */
 function segSeg(px, py, pz, qx, qy, qz, ax, ay, az, bx, by, bz) {
   const ux = qx - px, uy = qy - py, uz = qz - pz, vx = bx - ax, vy = by - ay, vz = bz - az, wx = px - ax, wy = py - ay, wz = pz - az;

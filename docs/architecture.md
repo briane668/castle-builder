@@ -108,7 +108,8 @@
 
 ## 命中反應
 - `hitFoe` 依部位決定反應，再把衝擊存成 `f.imp`；人死後第一次更新時，`ragdoll()` 從當下的姿勢接手，`pose()` 看到 `A.rag` 就不再改關節。
-- **近戰時間點**：`pose.js` 的 `swingAt()` 決定揮砍動作，走到 `HIT` 才碰到人。守軍和敵人出手一律用 `react.js` 的 `blow(A, rate, fn)`，由 `land()` 在那一刻執行 `fn`，`fn` 裡要再確認對方還在（`inReach`）。城主在 `lord.js` 自己比對 `HIT`。
+- **招式** `moves.js`：`MOVES` 每一招有蓄力、命中、帶過三個關鍵姿勢（右手位置、兵器方向、扭腰、前傾、蹲低、重心、轉身），`moveAt()` 補中間。加新招改這裡，再放進 `SETS`；命中姿勢一定要指向正前方。`pose()` 照它擺身體並寫出 `A.blade`（兵器和刃口方向），`people.js` 直接拿來畫，`trail.js` 用 `tip()` 算刀光。`A.poise` 是剛打過的架勢，`A.parry` 是格擋，都由 `land()` 退掉。
+- **近戰時間點**：揮到 `HIT` 才碰到人。守軍和敵人出手一律用 `react.js` 的 `blow(A, rate, fn)`，由 `land()` 在那一刻執行 `fn`，`fn` 裡要再確認對方還在（`inReach`）。城主在 `lord.js` 自己比對 `HIT`。
 - **斷肢** `gore.js`：敵人死後、關節物理開始前呼叫 `slash()`（刀）、`burst()`（石頭）或 `sever()`（指定斷法），記在 `f.cuts`。`ragdoll` 開始時 `split()` 照 `CUTS` 拆成幾副關節：身體留在 `G.foes`，斷下來的放 `G.gibs`（最多 70 塊）。`A.live` 記哪些關節還在，`react.js` 的 `tie()` 只留兩端都在的骨頭，`people.js` 只畫還在的部位和斷口。`rot()` 依屍體數量決定多久沉下去（8～40 秒）。血跡在 `props.js`，最多 1400 塊，只在畫面端。
 - **打擊效果**：命中一律呼叫 `gash()`，它設定 `flash`（`people.js` 畫成變亮）並依護甲選血花、火花或木屑。`shove()` 是打退，在牆上只沿牆退。`G.stop` 是畫面停頓秒數、`G.shakeHit` 是震動，只由城主、攻城槌和巨石設定，由 `main.js` 消耗。`fx` 的血花和火花依鏡頭距離放大。
 - **受擊**：`flinch()` 設 `ouch`（1 退到 0，約半秒）和 `ouchAt`（部位），`pose.js` 依它後仰、甩手、按傷口；`stag` 只管停住多久，和動作無關。叫聲是 `ouch`、`orcOuch`，走 `crowd` 聲道並限制頻率；致命一擊改放 `slay` 和 `gore`。

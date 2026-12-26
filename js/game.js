@@ -2,8 +2,9 @@
 import { CITY, spurY, BARB, GAPS, bayList, bayOf, viaBay, PLOTS, PLOT_LIMIT, LAY, TOWERH, WATCHH, CORNERH, KEEPTOP, wallTop, POSTS, HERO, MACH, SLOTS, applyStage, groupOf, standAt, fit } from './layout.js';
 import { clamp, r2, turn } from './util.js';
 import { pose, hitActor, shieldOf } from './pose.js';
+import { nextMove } from './moves.js';
 import { slash, sever, burst, gibsStep, rot } from './gore.js';
-import { helmOf, doff, disarm, splitShield, ragdoll, stepProps, blow, land, gash, shove } from './react.js';
+import { helmOf, doff, disarm, splitShield, ragdoll, stepProps, blow, land, gash, shove, knockAside } from './react.js';
 import * as M from './medic.js';
 import * as E from './estate.js';
 import * as D from './keep.js';
@@ -423,7 +424,7 @@ export function killFoe(f, by, part) {
   if (by && by.hero) { G.combo = G.t - (G.comboT ?? -9) < 4 ? G.combo + 1 : 1; G.comboT = G.t; if (G.combo > 1) { hooks.say({ x: f.x, y: (f.y || 0) + .9, z: f.z }, G.combo + ' 連殺！', 'combo'); hooks.sfx('heroCombo' + min(3, G.combo - 1), f); } }
   if (f.zone === 'field' && O.inCourt(f)) E.tally('barb'); hooks.say(f, (by && by.hero && part === 'head' ? '爆頭 ' : '') + '+' + f.gold, 'gold'); hooks.sfx(f.orc ? 'groan' : 'die', f); if (f.team) f.team.crew = f.team.crew.filter(c => c !== f); f.team = null; if (f.zone === 'climb') { f.vy = 0; f.falling = 1; f.vz = 1.6; }
 }
-export const hurtFoe = (f, d, by) => { if (f.dead) return; f.hp -= d; f.stag = max(f.stag || 0, .3); f.stagDir = 1; f.ouch = 1; f.ouchAt = 'torso'; if (f.hp > 0) hooks.sfx(f.orc ? 'orcOuch' : 'ouch', f); else hooks.fx('gore', f.x, f.y + 1.6, f.z, 0, 0); if (by && !f.team) { const dx = f.x - by.x, dz = f.z - by.z, q = hypot(dx, dz); if (q < 3) f.imp = { part: 'torso', b: 1, x: dx / (q || 1) * 3, y: .8, z: dz / (q || 1) * 3 }; } if (f.hp <= 0) { f.fallDir = -1; killFoe(f, by); } };
+export const hurtFoe = (f, d, by) => { if (f.dead) return; f.hp -= d; f.stag = max(f.stag || 0, .3); f.stagDir = 1; f.ouch = 1; f.ouchAt = 'torso'; if (f.hp > 0) hooks.sfx(f.orc ? 'orcOuch' : 'ouch', f); else hooks.fx('gore', f.x, f.y + 1.6, f.z, 0, 0); if (by) knockAside(f, by); if (by && !f.team) { const dx = f.x - by.x, dz = f.z - by.z, q = hypot(dx, dz); if (q < 3) f.imp = { part: 'torso', b: 1, x: dx / (q || 1) * 3, y: .8, z: dz / (q || 1) * 3 }; } if (f.hp <= 0) { f.fallDir = -1; killFoe(f, by); } };
 export function hurtMan(m, d, by, head) { if (m.dead) return; m.ouch = 1; m.ouchAt = head ? 'head' : 'torso'; const raw = (protectedByCaptain(m) ? d * .8 : d) * U.of(m, 'armor') * (m.hero ? 1 - .15 * BN.lv('skin') : 1 - .08 * BN.lv('guard')), k = E.toughShield(m); m.hp -= raw * k; m.flash = 1; if (k < 1) { E.tally('shield', raw * (1 - k)); hooks.sfx('clang', m); } m.stag = .35; m.stagDir = 1; if (m.hero) { hooks.say(m, by ? '中箭！' : '受傷！', 'hot'); G.heroHurt = 1; hooks.sfx('heroHurt', m); if (m.hp <= 0) { m.down = D.rest().t; m.hp = 60; m.draw = 0; hooks.say(m, '倒地，稍候起身', 'hot'); } } else if (m.hp <= 0) { m.dead = true; m.fall = .01; m.fallDir = -1; m.deadT = 0; G.bodies.push(m); S.men.splice(S.men.indexOf(m), 1); M.letGo(m); if (M.survive(head)) { M.wound(m); ring('cry', m, 3); } hooks.say(m, m.name + (m.wound ? ' 重傷' : ' 陣亡'), 'hot'); hooks.sfx('die', m); } else m.scare = .7; }
 
 // ---- 守軍：弓箭手與弩手 ----
@@ -661,7 +662,7 @@ export function step(dt) {
   for (const m of [...S.men]) { m.t += dt; if (m.ouch > 0) m.ouch = max(0, m.ouch - dt / .55); m.stag = max(0, (m.stag || 0) - dt); if (m.swing && m.kind !== 'sword' && !m.away) { m.swing += dt * 2; if (m.swing > 1) m.swing = 0; } if (G.crew && G.crew(m, dt)) { if (!G.day) skirt(m, m.job && m.job.k === 'med' ? 1 : 1.3); pose(m); continue; } if (G.day && m.kind === 'sword') {
       // 原地操練，不改站位或造成傷害。
       const phase = (m.t + m.seed * 7) % 9;
-      m.swing = phase < 1.6 ? (phase % .8) / .8 : 0;
+      const was = m.swing; m.swing = phase < 1.6 ? (phase % .8) / .8 : 0; if (m.swing < was || !m.move) nextMove(m); m.poise = phase < 3 ? 1 : 0; // 白天操練
     } else if (m.kind === 'sword') footman(m, dt);
     else shooter(m, dt * D.haste() * C.supplied(m));
     if (!G.day) skirt(m); pose(m); }

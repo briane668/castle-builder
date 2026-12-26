@@ -147,8 +147,8 @@ export function work(m, dt) {
     m.act = 'push'; j.l.push += dt * .27 * go; if (j.l.push >= 1 && !j.l.gone) { j.l.gone = 1; j.l.pusher = m; hooks.sfx('wood', m); hooks.say(m, '推倒雲梯！', 'hot'); G.crewDid.push = (G.crewDid.push || 0) + 1; done(m); } }
   else if (j.k === 'stone') { m.act = 'push'; m.wait += dt; const n = G.foes.filter(inGate).length; if (!(G.murderCd > 0) && (n > 2 || ramIn() || (n > 1 && m.wait > 1.5))) { X.dropStones(); G.murderCd = 10; G.crewDid.stone = (G.crewDid.stone || 0) + 1; done(m); } }
   else if (j.k === 'drop') bombard(m, j.b, dt);
-  else if (j.k === 'keep') { const q = min(dt * 12, G.wood, D.maxKeep() - G.keepHp); G.keepHp += q; G.wood -= q; m.act = 'melee'; if (!m.swing) { m.swing = .01; hooks.sfx('build'); } }
-  else if (j.k === 'door') { const q = min(dt * 12, G.wood, X.maxDoor() - G.doorHp); G.doorHp += q; G.wood -= q; m.act = 'melee'; if (!m.swing) { m.swing = .01; hooks.sfx('build'); } G.crewDid.door = (G.crewDid.door || 0) + q; }
+  else if (j.k === 'keep') { const q = min(dt * 12, G.wood, D.maxKeep() - G.keepHp); G.keepHp += q; G.wood -= q; m.act = 'melee'; if (!m.swing) { m.swing = .01; m.move = 'chop'; hooks.sfx('build'); } }
+  else if (j.k === 'door') { const q = min(dt * 12, G.wood, X.maxDoor() - G.doorHp); G.doorHp += q; G.wood -= q; m.act = 'melee'; if (!m.swing) { m.swing = .01; m.move = 'chop'; hooks.sfx('build'); } G.crewDid.door = (G.crewDid.door || 0) + q; }
   else if (j.k === 'winch') { m.act = 'push'; m.wait += dt; if (m.wait > .7) { if (!G.portWant) X.togglePort(); G.winchT = G.t; G.crewDid.winch = 1; done(m); } }
   else if (j.e) { m.act = 'push'; operate(j.e, m, dt, 1); }
   return true;
