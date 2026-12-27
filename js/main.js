@@ -9,7 +9,7 @@ import { maxCity } from './city.js';
 import { CODEX } from './codex.js';
 import { OURS, THEIRS, shot, develop, caller } from './portrait.js';
 import { keepFolk, buildKeepScar } from './donjon.js';
-import { IN, where, covered, loopAt, indoor, levels } from './inside.js';
+import { IN, where, covered, loopAt, levels } from './inside.js';
 import * as U from './troops.js';
 import { icon, badge } from './icons.js';
 import * as BN from './boon.js';

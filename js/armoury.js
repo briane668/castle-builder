@@ -1,7 +1,7 @@
 // 城主武器的模型：四種武器各四個樣子（沒升級到三級），弓的配件，還有內院的武器架。
 import * as T from '../lib/three.module.min.js';
 import { S } from './game.js';
-import { LAY, MACH } from './layout.js';
+import { MACH } from './layout.js';
 import { held, rank } from './arms.js';
 import { Batch } from './castle.js';
 const STEEL = [0xa9adb1, 0xc6ccd2, 0xd6e0ea, 0xf0f4f8], TRIM = [0x4a4038, 0xa87a34, 0xc49a44, 0xf0bc3c], GRIP = [0x3a2618, 0x5a3420, 0x7a1f22, 0x23356e];

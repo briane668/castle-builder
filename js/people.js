@@ -281,7 +281,7 @@ function look(A) {
     const steel = kit.torso==='gothic' ? BRIGHT : IRON;
     Object.assign(o, { helm:kit.head, hc:kit.head==='hood'?o.top:steel, steel,
       mt:kit.torso==='mail'||kit.torso==='tabard', tabard:kit.torso==='tabard',
-      coat:kit.torso==='coat'?(A.kind==='sword'?C(0x993522):o.top):null, ms:kit.torso==='coat', av:!plate && A.tier>0,
+      coat:kit.torso==='coat'?(A.kind==='sword'&&A.cls!=='squire'?C(0x993522):o.top):null, ms:kit.torso==='coat', av:!plate && A.tier>0,
       cuir:plate, gothic:kit.torso==='gothic', arms:kit.arms, legs:kit.legs,
       bulk:plate?1.14:1.08, robe:plate ? .59 : .72 });
   }

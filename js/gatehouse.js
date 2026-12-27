@@ -1,7 +1,7 @@
 // 城門樓的內部和強化外觀。內部平常看不到，城門樓變透明或打開剖面時才看得見。
 import * as T from '../lib/three.module.min.js';
-import { disc, ring } from './castle.js';
-import { LAY, TOWERH, CORNERH } from './layout.js';
+import { disc } from './castle.js';
+import { LAY } from './layout.js';
 import { IN, LEVEL, BASE } from './inside.js';
 import { INNER, UPSTAIRS, HOLEX, HOLEZ, bedAt } from './gate.js';
 const V = (x, y, z) => new T.Vector3(x, y, z);

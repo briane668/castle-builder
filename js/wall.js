@@ -1,6 +1,6 @@
 // 牆頂的外挑棚：守軍站到牆外，從地板的孔往牆腳丟石頭。木造和石造共用同一套規則，不碰畫面。
 import { S, G, hooks } from './game.js';
-import { LAY, bayOf, wallTop } from './layout.js';
+import { bayOf, wallTop } from './layout.js';
 import { stoneK, tally } from './estate.js';
 const { abs, hypot, max, sqrt, random } = Math;
 

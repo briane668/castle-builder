@@ -1,5 +1,5 @@
 // 敵軍營地：白天看得到下一波會來什麼人、帶什麼器具；開戰後他們從營地走出來。敵方投石車也在這裡。純規則，模型在 campview.js。
-import { LAY, CITY, GAPS, wallTop } from './layout.js';
+import { LAY, GAPS, wallTop } from './layout.js';
 import { S, G, hooks, waveOf, lastWave, hurtMan, bornFoe, GRAV } from './game.js';
 import { breach } from './scars.js';
 import { crown } from './warlord.js';

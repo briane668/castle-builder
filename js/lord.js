@@ -18,7 +18,7 @@ import { bayFor, ready, toss } from './wall.js';
 import { splitShield, shove, gash } from './react.js';
 import { lv } from './boon.js';
 import { above, key, digging, hurl } from './brutes.js';
-import { isSide, zoneOf, inTown } from './flank.js';
+import { isSide, inTown } from './flank.js';
 import { heave, stuck, topMan, riders, beat, lid } from './ladder.js';
 import { rungTop, operate, crewStart, helper, travel, nearNode, route, regOf, N } from './crew.js';
 const { G, S, hooks } = X, { min, max, abs, hypot, atan2, PI, sin, cos } = Math;

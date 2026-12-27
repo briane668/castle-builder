@@ -7,7 +7,7 @@ import { LAY, CITY } from './layout.js';
 import { rungs } from './outer.js';
 import { usable } from './ladder.js';
 import { sideOf, watch, isSide } from './flank.js';
-import { r2, turn } from './util.js';
+import { turn } from './util.js';
 const { abs, hypot, atan2, min, max, sign, sin, PI, random } = Math;
 
 /** 三條強化的效果：外城門耐久、垛口擋板擋箭的機率、斜腳讓雲梯多好推、百姓搬箭讓弓弩手多快。 */

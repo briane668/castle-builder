@@ -2,7 +2,7 @@
 // 門口都是真的洞，從外面就看得到裡面。
 import * as T from '../lib/three.module.min.js';
 import { LAY, CITY, BARB, TOWERH, CORNERH, floors } from './layout.js';
-import { IN, LEVEL, BASE, CLOW, SHELL, ctowers } from './inside.js';
+import { IN, BASE, CLOW, SHELL, ctowers } from './inside.js';
 import { vol, round, line, carve } from './carve.js';
 import { Batch, disc, ladder } from './castle.js';
 const V = (x, y, z) => new T.Vector3(x, y, z), { sin, cos, abs, hypot, atan2, round: near, PI } = Math;

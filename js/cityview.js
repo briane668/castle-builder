@@ -1,6 +1,6 @@
 // 王城外圈的模型：外城牆、外城門、階梯牆、圓頂塔，和牆內的民房、市集、教堂。位置讀 layout.js 的 CITY。
 import * as T from '../lib/three.module.min.js';
-import { CITY, SIDES, CORNERH, spurY } from './layout.js';
+import { CITY, SIDES, spurY } from './layout.js';
 import { house, barrel, ladder } from './castle.js';
 import { ctowers } from './inside.js';
 const V = (x, y, z) => new T.Vector3(x, y, z), { h, x: X, z: Z, back: ZB } = CITY, GW = 1.75, PIN = Math.PI, ROADZ = 0, SPURZ = 8.2;

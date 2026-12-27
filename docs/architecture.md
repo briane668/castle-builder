@@ -17,6 +17,13 @@
 | `js/flank.js` | 左右側牆的進攻：分兵、路線、側面雲梯隊、上牆和進內院 |
 | `js/range.js` | 每種弓的射程、距離衰減、高低差 |
 | `js/ladder.js` | 雲梯的物理：多重才推不動、倒地後重新扛起 |
+| `js/troops.js` | 兵種 `CLASS`、晉階倍率 `of()`、名字 |
+| `js/gore.js` | 傷口、斷肢 `CUTS`、腰斬、爆頭、屍體 `bury()` |
+| `js/moves.js`、`js/trail.js` | 揮砍招式的關鍵姿勢；刀光 |
+| `js/armour.js` | 盔甲模型和材質 |
+| `js/icons.js` | 介面圖示 `icon()`、徽章 `badge()` |
+| `js/daylife.js` | 白天守軍的巡邏和敬禮 |
+| `js/siege.js` | 開戰的警鐘、前鋒跟拍和行軍鼓 |
 | `js/lord.js` | 城主：移動、`can()` 動作、`alarms()` 危急地點 |
 | `js/crew.js` | 守軍分工、走路、弩砲和投石車 |
 | `js/react.js` | 命中反應：關節物理、頭盔盾牌武器脫落 |
@@ -49,7 +56,7 @@
 | `js/donjon.js` | 主塔的模型、五項強化的外觀 `works()`、塔門破損、房間家具、外牆標記、房間裡的住民 |
 | `js/section.js` | 剖面：把真正的城堡照樓層切開，藏起切面以上的人 |
 | `js/quality.js` | 畫質與 FPS 偏好存入 castle.graphics.1。低、中畫質同場敵人超過 80 時降低粒子上限。 |
-| `js/equipment.js` | 依正規守軍 tier 和兵種決定頭盔、軀幹、手臂與腿部，people.js 套用於職業裝束之後。城主和傭兵例外。 |
+| `js/equipment.js` | 依正規守軍 tier 和兵種決定頭盔、軀幹、手臂與腿部，people.js 套用於職業裝束之後。城主和傭兵例外，武裝侍從至少穿布面鐵甲、固定戴打孔面甲。 |
 | `js/miniature.js` | 烽火王國共用兵棋模型，停用精細人體。siegeLight 依戰況推移日照、煙霧和火盆光暈。castle.js 的 trample 依波次重算泥地與草叢高度。`?classic=1` 恢復經典版。 |
 | `js/figure.js` | 近看用的精細人體：四肢、臉、手、靴子、衣摺、劍和斧 |
 | `js/flesh.js` | 傷口怎麼畫：挖洞的材質、肌肉、肋骨、頭骨、斷口，以及屍體的簡化模型 |
@@ -183,11 +190,11 @@
 - 白天 `mend()` 修城門和最多兩處牆頂，約十秒一處。提早開戰由 `finish()` 直接完成。
 - 畫面：正面牆頂是獨立的 `buildCrest`，門板是 `setDoor`，`main.js` 的 `scarTick` 只在資料變動時重建那一塊。
 
+## 白天勤務
+`game.step` 在白天呼叫 `daylife.duty`，只調整角色座標與姿勢。部署仍以 `m.at` 為準，開戰用 `place` 歸位。`village.js` 依農場、留糧與鐵匠鋪安排居民，沿用送貨路徑，糧車不另外結算收入。`main.scarTick` 依 `sites()` 建立及撤走工班，敲擊以 `pose.HIT` 判定。
+
+## 攻城開場
+`camp.depart` 排好出兵順序後，`game.startWave` 標記第一名正面出擊的普通盾兵、步卒或騎士。`people.js` 沿用軍旗模型，旗手不加能力。`siege.js` 依模擬時間跟拍旗手並以野外前鋒的 z 座標調整行軍鼓，與戰鼓手的能力分開。輸入或減少動態偏好會終止跟拍。`village.evacuate` 複製內院居民跑向附近地塊，保留工作進度。清場後沿用兩秒結算空檔。
+
 ## 檢查
-`node tools/check.js` 跑十三部分（`range` 是射程、高低差和敵人上牆；`realm` 是倖存者、糧食和戰利品；`arms` 是城主的武器；`flank` 是左右側牆；`foes` 是哥布林、座狼、戰鼓手、狂戰士、巨漢和挖牆工兵；`inside` 是城堡內部和重疊面；`city` 是王城；`touch` 是圖鑑和手機觸控，和 `web` 分開跑），整局拆成多個 `play` 子程序，最多四個同時跑：`rules` 各階段的走動、機械和守軍；`games` 十二波整局；`idle` 城主不動的整局，局數多才不會被運氣誤判；`web` 真實點擊、鍵盤和觸控。整局由 `tools/bot.js` 用真的搖桿輸入玩。手機實機的效能、手感和聲音尚未驗證。
-
-### 白天勤務
-`game.step` 在白天呼叫 `daylife.duty`，只調整角色座標與姿勢。部署仍以 `m.at` 為準，開戰用 `place` 歸位。`village.js` 依農場、留糧與鐵匠鋪安排居民，沿用送貨路徑，糧車不另外結算收入。`main.scarTick` 依 `sites()` 建立及撤走工班，敲擊以 `pose.HIT` 判定。短測用 `node tools/daylife.mjs`。
-
-### 攻城開場
-`camp.depart` 排好出兵順序後，`game.startWave` 標記第一名正面出擊的普通盾兵、步卒或騎士。`people.js` 沿用軍旗模型，旗手不加能力。`siege.js` 依模擬時間跟拍旗手並以野外前鋒的 z 座標調整行軍鼓，與戰鼓手的能力分開。輸入或減少動態偏好會終止跟拍。`village.evacuate` 複製內院居民跑向附近地塊，保留工作進度。清場後沿用兩秒結算空檔。短測用 `node tools/siege.mjs`。
+`node tools/check.js` 跑十四部分（`scenes` 是揮盾姿勢、五階換裝、白天勤務和攻城開場；`range` 是射程、高低差和敵人上牆；`realm` 是倖存者、糧食和戰利品；`arms` 是城主的武器；`flank` 是左右側牆；`foes` 是哥布林、座狼、戰鼓手、狂戰士、巨漢和挖牆工兵；`inside` 是城堡內部和重疊面；`city` 是王城；`touch` 是圖鑑和手機觸控，和 `web` 分開跑），整局拆成多個 `play` 子程序，最多四個同時跑：`rules` 各階段的走動、機械和守軍；`games` 十二波整局；`idle` 城主不動的整局，局數多才不會被運氣誤判；`web` 真實點擊、鍵盤和觸控。整局由 `tools/bot.js` 用真的搖桿輸入玩。

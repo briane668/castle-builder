@@ -1,5 +1,5 @@
 // 淪陷的王國：每天早上的消息，和逃到城門口的倖存者。純規則，模型在 settlers.js。
-import { S, G, hooks, enlist, force, cap, save, lastWave } from './game.js';
+import { S, G, enlist, force, cap, save, lastWave } from './game.js';
 import { LAY, CITY } from './layout.js';
 import { NAMES } from './troops.js';
 import { pose } from './pose.js';

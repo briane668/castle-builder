@@ -7,13 +7,14 @@ export const eras = [
   ['王城','哥德式脊紋胸甲、腿甲、護膝與鋼靴。']
 ];
 export function equipment(a) {
-  const t = Math.min(4,Math.max(0,a.tier ?? 0));
+  const squire = a.cls==='squire'; // 武裝侍從至少穿布面鐵甲，一直戴打孔面甲，才和同階步兵分得開
+  const t = Math.min(4,Math.max(squire ? 2 : 0,a.tier ?? 0));
   const heavy = a.kind==='sword', bow = a.kind==='archer';
   const heads = heavy ? ['kettle','bascinet','visored','sallet','armet']
     : bow ? ['hood','kettle','bascinet','bascinet','sallet']
     : ['kettle','bascinet','kettle','sallet','sallet'];
   return {
-    head: heads[t],
+    head: squire ? 'visored' : heads[t],
     torso: ['mail','tabard','coat','plate','gothic'][t],
     arms: ['cloth','mail',bow?'mail':'plate','plate','plate'][t],
     legs: ['cloth','cloth','mail','mail','plate'][t]

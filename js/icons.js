@@ -38,7 +38,7 @@ const ICON = {
   lift: ['sM7 2v20M17 2v20M7 7h10M7 12h10M7 17h10'], enter: ['fM10 2h11v20H10z', 'hM13 6h5v16', 'sM1 12h7M5 8l4 4-4 4'],
   push: [...LADDER.map(s => s), 'fM0 12l5-4v8zM24 12l-5-4v8z'], stone: ['fM3 16l3-9 7-3 7 5 1.500 8-6 4H7z', 'hM6 8l6 4 8-2M12 12l-1 8'], drop: ['fM5 2h14v7l-4 3H9L5 9z', 'sM12 14v5', 'fM12 23l-4-5h8z'], eng: ['f' + O(12, 12, 6.500), 'sM12 1.500v21M1.500 12h21M4.600 4.600l14.800 14.800M19.400 4.600L4.600 19.400', 'h' + O(12, 12, 2)], winch: ['s' + O(12, 12, 6), 'f' + O(12, 12, 2.500), 'sM12 1v22M1 12h22'], fix: ['fM3 4h10l3 3v2.500H3z', 'f' + R(7.500, 9.500, 3, 12.500), 'fM18 13l3 1-1 8-1-1z'], down: ['fM3 17h18v3H3z', 'f' + O(6, 13, 2.500), 'fM9 11h12v4H9z'],
 };
-Object.assign(ICON, { watchR: ICON.watchL, treb: ICON.cat, sell: COIN, bows: BOW.concat(ARROW), shoot: ICON.archer, portal: ICON.door, home: ICON.hom, keep: ICON.kee, wall: [WALL], shield: [SHIELD], doorfix: ICON.fix });
+Object.assign(ICON, { watchR: ICON.watchL, treb: ICON.cat, sell: COIN, bows: BOW.concat(ARROW), shoot: ICON.archer, home: ICON.hom, keep: ICON.kee, wall: [WALL], shield: [SHIELD] });
 export const has = k => !!ICON[k];
 /** 沒有對應圖案就回傳空字串，畫面照樣能用。 */
 export const icon = (k, c = '') => ICON[k] ? `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${ICON[k].map(p => `<path class="${p[0]}" d="${p.slice(1)}"/>`).join('')}</svg>` : '';
