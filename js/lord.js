@@ -100,7 +100,7 @@ function strikeFoes(h) { // 一劍掃過面前的人，一劍比一劍重；連�
   if (n) { hooks.sfx((hard ? 'heroMetal' : wood ? 'heroShield' : 'heroFlesh') + min(3, h.combo + (K === 'hammer' || K === 'great' ? 1 : 0)), h); if (dead) hooks.sfx('heroKill', h); G.stop = [.06, .08, .15][w] + (dead ? .05 : 0) + (cut ? .04 : 0); G.shakeHit = [.1, .14, .28][w] + (dead ? .06 : 0); }
 }
 /** 震倒在地，過一會兒才爬起來。巨漢和敵將站得穩。 */
-const floor = f => { if (f.size || f.boss) return; f.kd = 1.8; f.stag = 0; f.fallDir = -1; };
+const floor = f => { if (f.huge || f.boss) return; f.kd = 1.8; f.stag = 0; f.fallDir = -1; };
 function aimAt(h, want) { // 自動挑最近、而且城牆沒有擋住的敵人；want 是玩家點的那個，射得到就先射他
   if (h.nook) { const L = G.foes.filter(f => alive(f)).map(f => [f === want ? -99 : hypot(f.x - h.x, f.z - h.z) - (f.zone === 'climb' ? 8 : 0), f]).sort((a, b) => a[0] - b[0]).slice(0, 16); for (const [, f] of L) if (X.through(h, h.nook, f, 50)) for (const part of f.armor || f.shield ? ['head', 'leg'] : ['torso', 'head']) { const hit = X.foresee(X.heroAim({ f, part })); if (hit && hit !== 'shield') return { f, part }; } return null; }
   if (want && alive(want) && !RG.can(h, want) && G.t - (h.tooFar ?? -9) > 4) { h.tooFar = G.t; hooks.say(h, '太遠了，射不到', 'dim'); } const L = [...(want && alive(want) && RG.can(h, want) && want.z < trebZ() + 5 ? [[-99, want]] : []), ...G.foes.filter(f => alive(f) && RG.can(h, f) && (f.z > .6 || f.fs) && f.z < (LAY.city ? 60 : 48)).map(f => [hypot(f.x - h.x, f.z - h.z) - (f.team ? 5 : 0) - (f.kind === 'bow' ? 4 : 0), f])].sort((a, b) => a[0] - b[0]).slice(0, 7);

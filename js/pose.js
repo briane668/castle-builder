@@ -17,12 +17,25 @@ function ik(a, b, l, px, py, pz) { // 兩段等長的關節，彎向 (px,py,pz)
   return [a[0] + dx / 2 + px / n * h, a[1] + dy / 2 + py / n * h, a[2] + dz / 2 + pz / n * h];
 }
 
+/** 四隻腳的座狼用同一副關節：手是前腳，腳是後腳，所以命中、傷口、倒地物理都共用。 */
+function hound(A) {
+  const Q = SCALE * (A.size || 1), mv = A.mv || 0, ph = (A.phase || 0) * 1.25, st = A.stag || 0, w = A.swing || 0, bite = w ? Math.sin(Math.PI * Math.min(1, w * 1.15)) : 0, br = Math.sin((A.t || 0) * 2.2 + (A.seed || 0) * 9) * .01, hop = Math.sin(ph) * .06 * mv, oh = A.ouch || 0;
+  const py = .7 + hop - st * .06, ny = .74 - hop + bite * .1 + br, z0 = bite * .26 - st * .12, hy = .72 + .06 * (1 - mv) + br * 2 + bite * .16 - oh * .14, side = (A.jolt || 0) * Math.min(1, st * 2.5) * .16;
+  const pel = [0, py, -.44], neck = [side * .5, ny, .34 + z0], head = [side + (mv ? 0 : Math.sin((A.t || 0) * .9 + (A.seed || 0) * 20) * .07), hy, .66 + z0 * 1.5];
+  const paw = (x, z, p, lift) => [x, .05 + Math.max(0, Math.cos(p)) * .2 * mv + lift, z + Math.sin(p) * .36 * mv];
+  const shL = [.12, ny - .06, .3 + z0], shR = [-.12, ny - .06, .3 + z0], hiL = [.1, py - .03, -.42], hiR = [-.1, py - .03, -.42];
+  const haL = paw(.13, .34 + bite * .3, ph, bite * .26), haR = paw(-.13, .32 + bite * .26, ph + .55, bite * .2), foL = paw(.12, -.5, ph + 2.7, 0), foR = paw(-.12, -.48, ph + 3.2, 0);
+  const pts = [pel, neck, head, shL, shR, ik(shL, haL, .35, 0, 0, -1), ik(shR, haR, .35, 0, 0, -1), haL, haR, hiL, hiR, ik(hiL, foL, .36, 0, 0, 1), ik(hiR, foR, .36, 0, 0, 1), foL, foR], j = A.j || (A.j = new Float32Array(45)), f = (A.fall || 0) * Math.PI / 2, sf = Math.sin(f), cf = Math.cos(f), sy = Math.sin(A.yaw), cy = Math.cos(A.yaw), tb = A.tumble || 0;
+  pts.forEach(([x, y, z], i) => { if (f) { const x0 = x; x = x * cf + y * sf; y = Math.max(.06, y * cf - x0 * sf + .14 * sf); } if (tb) { const y0 = y - .5; y = .5 + y0 * Math.cos(tb) - z * Math.sin(tb); z = z * Math.cos(tb) + y0 * Math.sin(tb); } j[i * 3] = A.x + (x * cy + z * sy) * Q; j[i * 3 + 1] = A.y + y * Q; j[i * 3 + 2] = A.z + (-x * sy + z * cy) * Q; });
+  return j;
+}
 /** 依 A 的動作欄位算出世界座標關節，寫入 A.j（45 個數）。 */
 export function pose(A) {
   if (A.rag) return A.j; // 倒下的人交給 react.js 的關節物理
+  if (A.beast) return hound(A);
   const Q = SCALE * (A.size || 1), mv = A.mv || 0, ph = A.phase || 0, act = A.act, fall = A.fall || 0, st = A.stag || 0;
   const knee = A.knee || 0, c = A.crouch || 0, sit = act === 'sit', climb = act === 'climb';
-  let lean = (A.orc ? .105 : 0) + (A.lean || 0) + mv * .08 - st * .35 * (A.stagDir || 1) + c * .35 + knee * .3, tw = (A.jolt || 0) * Math.min(1, st * 2.5);
+  let lean = (A.orc ? .16 : 0) + (A.lean || 0) + mv * .08 - st * .35 * (A.stagDir || 1) + c * .35 + knee * .3, tw = (A.jolt || 0) * Math.min(1, st * 2.5);
   const oh = fall || sit ? 0 : A.ouch || 0, reel = oh > .85 ? (1 - oh) / .15 : oh / .85, ow = reel * reel * (3 - 2 * reel), od = A.stagDir || 1, op = A.ouchAt; // 中箭：一瞬間仰過去，再慢慢站直
   lean -= ow * od * (op === 'head' ? .42 : op === 'leg' ? -.3 : .58) * (A.armor ? .55 : 1); if (op === 'arm') tw += ow * (A.jolt > 0 ? 1 : -1) * .9;
   const M = act === 'melee' ? moveAt(A, fall ? 0 : A.swing) : null, still = 1 - mv * .7, lz = M ? M.f * still : 0, squat = M ? M.q : 0; if (M) { tw += M.t; lean += M.l; }
@@ -31,7 +44,7 @@ export function pose(A) {
   const aim = act === 'bow' ? A.raise || 0 : 0;
   if (aim) tw = 1.15 * aim;
   const pel = [0, sit ? .5 : .93 - c * .36 - limp - knee * .4 - ow * .1 - squat + Math.abs(Math.cos(ph)) * .025 * mv, lz], sl = Math.sin(lean), cl = Math.cos(lean);
-  const at = (h, z = 0) => [0, pel[1] + h * cl - z * sl, h * sl + z * cl + lz], neck = at(.5 + breath), head = at(.7 + breath, (A.orc ? .085 : .03) - ow * od * (op === 'head' ? .17 : -.07));
+  const at = (h, z = 0) => [0, pel[1] + h * cl - z * sl, h * sl + z * cl + lz], neck = at(.5 + breath), head = at(.7 + breath, (A.orc ? .115 : .03) - ow * od * (op === 'head' ? .17 : -.07));
   const sc = at(.44 + breath), width = .2 * (A.build || 1), sx = Math.cos(tw) * width, sz = Math.sin(tw) * width, shL = [sx, sc[1], sc[2] + sz], shR = [-sx, sc[1], sc[2] - sz];
   const s = Math.sin(ph), k = Math.cos(ph), sp = aim * .2;
   let foL = [.11 + sp * .2, .06 + Math.max(0, k) * .15 * mv, s * .34 * mv + sp], foR = [-.11 - sp * .2, .06 + Math.max(0, -k) * .15 * mv, -s * .34 * mv - sp];
@@ -57,6 +70,7 @@ export function pose(A) {
   else if (act === 'push') { haL = [.17, sc[1] - .12, sc[2] + .42]; haR = [-.17, sc[1] - .12, sc[2] + .42]; }
   else if (act === 'drag') { haL = [.17, .52, .5]; haR = [-.17, .52, .5]; }
   else if (act === 'tend') { const q = (A.t || 0) * 5; haL = [.13, .42 + sin(q) * .05, .5]; haR = [-.1 + cos(q) * .08, .45 + cos(q) * .07, .48 + sin(q) * .05]; }
+  else if (act === 'drum') { const q = Math.sin((A.t || 0) * 8.8), u = A.mv ? .3 : 1; haL = [.17, pel[1] + .24 + Math.max(0, q) * .34 * u, .4]; haR = [-.17, pel[1] + .24 + Math.max(0, -q) * .34 * u, .4]; }
   else if (climb) { haL = [.17, sc[1] + .12 + Math.max(0, -s) * .3, .3]; haR = [-.17, sc[1] + .12 + Math.max(0, s) * .3, .3]; }
   else if (sit) { haL = [.17, .86, .4]; haR = [-.17, .86, .38]; }
   if (A.roar > 0 && !A.swing && !A.stag && !A.team && act === 'melee' && !fall) {
@@ -91,7 +105,7 @@ export function pose(A) {
 
 /** 揮到 w 時，兵器上離手 r 的那一點在世界的哪裡。畫刀光用。 */
 export function tip(A, w, r) {
-  const M = moveAt(A, w), lz = M.f * (1 - (A.mv || 0) * .7), l = (A.orc ? .105 : 0) + (A.lean || 0) + M.l, y = .93 - M.q + .44 * Math.cos(l) + M.h[1] + M.b[1] * r, z = .44 * Math.sin(l) + lz + M.h[2] + M.b[2] * r, x = M.h[0] + M.b[0] * r, a = A.yaw + M.s, s = Math.sin(a), c = Math.cos(a), Q = SCALE * (A.size || 1);
+  const M = moveAt(A, w), lz = M.f * (1 - (A.mv || 0) * .7), l = (A.orc ? .16 : 0) + (A.lean || 0) + M.l, y = .93 - M.q + .44 * Math.cos(l) + M.h[1] + M.b[1] * r, z = .44 * Math.sin(l) + lz + M.h[2] + M.b[2] * r, x = M.h[0] + M.b[0] * r, a = A.yaw + M.s, s = Math.sin(a), c = Math.cos(a), Q = SCALE * (A.size || 1);
   return [A.x + (x * c + z * s) * Q, A.y + y * Q, A.z + (-x * s + z * c) * Q];
 }
 /** 兩線段最短距離，回傳 [距離平方, 第一段參數, 第二段參數]。 */

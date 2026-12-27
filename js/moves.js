@@ -46,7 +46,7 @@ export const grip = A => A.shield || !A.swing && !A.spear && !A.two ? null : (MO
 /** 每種兵器會用的招，輪流出，不會一直重複同一招。 */
 const SETS = { spear: ['thrust'], shieldSpear: ['over'], halberd: ['reap', 'smash', 'thrust'], heavy: ['smash', 'slash', 'back'], axe: ['chop', 'slash', 'back', 'smash'], shield: ['chop', 'slash', 'stab'], sword: ['slash', 'back', 'stab', 'chop'], tool: ['chop'], maul: ['smash', 'reap'], twin: ['slash', 'back', 'chop'] };
 export function nextMove(A) {
-  const L = SETS[A.size ? 'maul' : A.fast ? 'twin' : A.cls === 'halberd' ? 'halberd' : A.cls === 'spear' || A.spear ? A.shield ? 'shieldSpear' : 'spear' : A.mine && A.kind !== 'sword' ? 'tool' : A.shield ? 'shield' : A.armor ? 'heavy' : A.mine ? 'sword' : 'axe'];
+  const L = SETS[A.huge ? 'maul' : A.fast ? 'twin' : A.cls === 'halberd' ? 'halberd' : A.cls === 'spear' || A.spear ? A.shield ? 'shieldSpear' : 'spear' : A.mine && A.kind !== 'sword' ? 'tool' : A.shield ? 'shield' : A.armor ? 'heavy' : A.mine ? 'sword' : 'axe'];
   const i = L.indexOf(A.move), n = Math.floor(Math.random() * (L.length - (i >= 0 && L.length > 1 ? 1 : 0))); return A.move = L[i >= 0 && n >= i && L.length > 1 ? n + 1 : n];
 }
 

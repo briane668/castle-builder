@@ -1,4 +1,5 @@
 // 敵軍營地的模型：帳篷、柵欄、旗幟、營火和排在前面的攻城器具。擺什麼由 camp.js 決定。
+import { nameFor } from './brutes.js';
 import * as T from '../lib/three.module.min.js';
 import { Batch, buildCatapult, ground, ladder } from './castle.js';
 import { ramModel, shedModel } from './props.js';
@@ -35,7 +36,7 @@ export function makeCamp(scene, mats) {
       for (const m of c.men) { if (!waiting(m)) continue; m.t += dt; m.y = ground(m.x, m.z); const p = (m.t * .8 + m.seed) % 1.4;
         if (m.idle === 'work') { m.act = 'melee'; m.swing = p < 1 ? p : 0; } else if (m.idle === 'sit') m.act = 'sit';
         else if (m.idle === 'aim') { const q = (m.t * .35 + m.seed) % 1; m.act = 'bow'; m.raise = min(1, max(0, q < .75 ? q * 8 : (1 - q) * 6)); m.draw = q < .15 ? 0 : q < .6 ? (q - .15) / .45 : 0; m.pitch = .06; }
-        else { m.act = 'melee'; m.yaw += sin(m.t * .5 + m.seed * 9) * dt * .1; }
+        else { m.act = m.kind === 'drum' ? 'drum' : 'melee'; m.yaw += sin(m.t * .5 + m.seed * 9) * dt * .1; }
         pose(m); crowd.person(m); }
     },
   };
@@ -44,5 +45,5 @@ export function makeCamp(scene, mats) {
 export function campTags() {
   const c = G.camp; if (!c || !c.on) return []; const o = [], Z = LAY.spawnZ, N = { ladder: '雲梯', ram: '攻城槌', treb: '投石車', sap: '挖牆木棚' };
   for (const k in N) { const L = c.gear.filter(q => q.kind === k); if (L.length) o.push([`${N[k]} ${L.length}`, L[0].x, 3.4, L[0].z]); }
-  for (const [n, t, x, z] of [[c.w.shields, S.orcs ? '盾衛' : '盾兵', -15, 0], [c.w.bows, S.orcs ? '獵手' : '弓手', 21, 0], [c.w.knights, S.orcs ? '勇士' : '重甲兵', -6, 12], [c.w.berserks, '狂戰士', 0, 3.5], [c.w.brutes, '巨漢', .5, 8.5]]) if (n) o.push([`${t} ${n}`, x, 3.2, Z + z]); if (c.w.chief) o.push(['敵將 ' + c.w.chief.name, 0, 4.2, Z - 4]); return o;
+  for (const [n, t, x, z] of [[c.w.shields, S.orcs ? '盾衛' : '盾兵', -15, 0], [c.w.bows, S.orcs ? '獵手' : '弓手', 21, 0], [c.w.knights, S.orcs ? '勇士' : '重甲兵', -6, 12], [c.w.berserks, '狂戰士', 0, 3.5], [c.w.brutes, '巨漢', .5, 8.5], [c.w.goblins, nameFor('goblin'), -22, 5], [c.w.wargs, nameFor('warg'), 24, 9], [c.w.drums, nameFor('drum'), 6.5, -3]]) if (n) o.push([`${t} ${n}`, x, 3.2, Z + z]); if (c.w.chief) o.push(['敵將 ' + c.w.chief.name, 0, 4.2, Z - 4]); return o;
 }

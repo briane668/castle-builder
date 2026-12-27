@@ -1,4 +1,4 @@
-// 三種特別的敵人：狂戰士（跑得快、連砍）、巨漢（大錘、打飛人、倒下壓死自己人）、挖牆工兵（躲在木棚下把牆挖塌）。純規則，不碰畫面。
+// 特別的敵人：狂戰士（跑得快、連砍）、哥布林（成群爬牆）、座狼（跑最快，會撲倒人）、戰鼓手（鼓聲讓附近的敵人變快）、巨漢（大錘、打飛人、倒下壓死自己人）、挖牆工兵（躲在木棚下把牆挖塌）。純規則，不碰畫面。
 import { S, G, hooks, hurtMan, hurtFoe } from './game.js';
 import { LAY, CITY, SIDE, wallTop } from './layout.js';
 import { stoneK, tally } from './estate.js';
@@ -10,20 +10,35 @@ import { turn } from './util.js';
 const { abs, hypot, min, max, sin, cos, sqrt, random, PI } = Math;
 
 /** 每一波有幾個，從 0 算。工兵是幾座木棚。 */
-const COUNT = { berserks: [0, 0, 0, 4, 5, 6, 8, 10, 12, 14, 16, 20, 20, 24, 30], brutes: [0, 0, 0, 0, 0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 6], saps: [0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 2, 3, 3] };
-const FIRST = { berserks: '狂戰士第一次出現：跑得快，沒穿盔甲，趁還沒靠近就射倒。', brutes: '巨漢第一次出現：很耐射，瞄準頭，或用石頭和弩砲。', saps: '挖牆工兵第一次出現：箭射不穿木棚，要從牆上丟石頭砸。' };
+const COUNT = { goblins: [0, 4, 6, 8, 10, 12, 14, 18, 22, 26, 30, 36, 36, 42, 48], wargs: [0, 0, 0, 0, 3, 4, 5, 6, 8, 9, 10, 12, 12, 15, 18], drums: [0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4], berserks: [0, 0, 0, 4, 5, 6, 8, 10, 12, 14, 16, 20, 20, 24, 30], brutes: [0, 0, 0, 0, 0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 6], saps: [0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 2, 3, 3] };
+const FIRST = { goblins: '哥布林第一次出現：又小又快，一碰就死，會成群搶著爬雲梯。', wargs: '座狼第一次出現：跑得最快，會撲倒守軍。牠不會爬牆，守住城門就擋得住。', drums: '戰鼓手第一次出現：鼓聲讓附近的敵人跑得更快、打得更急，先射倒他。', berserks: '狂戰士第一次出現：跑得快，沒穿盔甲，趁還沒靠近就射倒。', brutes: '巨漢第一次出現：很耐射，瞄準頭，或用石頭和弩砲。', saps: '挖牆工兵第一次出現：箭射不穿木棚，要從牆上丟石頭砸。' };
 export const mix = n => Object.fromEntries(Object.keys(COUNT).map(k => [k, COUNT[k][n] || 0]));
 export const news = n => Object.keys(COUNT).filter(k => COUNT[k].findIndex(v => v) === n).map(k => ' ' + FIRST[k]).join('');
 /** 每座木棚去哪一面：後期有一座繞到側牆，0 是正面。 */
 export const sapSides = w => Array.from({ length: w.saps }, (_, i) => w.flank && i === 1 ? w.flank.L >= w.flank.R ? -1 : 1 : 0);
 export function muster(q, w) {
+  for (let i = 0; i < w.goblins; i++) q.push({ t: 5 + (i / 6 | 0) * 6 + random() * 1.5, kind: 'goblin', x: ((i / 6 | 0) % 3 - 1) * 11 + (random() - .5) * 7, z: LAY.spawnZ - 1 + random() * 4 }); // 六隻一群
+  for (let i = 0; i < w.wargs; i++) q.push({ t: 3 + (i / 3 | 0) * 9 + random(), kind: 'warg', x: ((i / 3 | 0) % 2 ? 1 : -1) * 13 + (random() - .5) * 6, z: LAY.spawnZ + random() * 3 });
+  for (let i = 0; i < w.drums; i++) q.push({ t: 6 + i * 14, kind: 'drum', x: (i % 2 ? 1 : -1) * (5 + i * 2), z: LAY.spawnZ });
   for (let i = 0; i < w.berserks; i++) q.push({ t: 1 + i * .5, kind: 'berserk', x: (random() - .5) * 30, z: LAY.spawnZ - 3 + random() * 4 });
   for (let i = 0; i < w.brutes; i++) q.push({ t: 9 + i * 7, kind: 'brute', x: (random() - .5) * 16, z: LAY.spawnZ });
   sapSides(w).forEach((fs, i) => q.push({ t: 4 + i * 11, team: 'sap', side: i % 2 ? 'L' : 'R', ...fs ? { fs, x: fs * 25 } : {} }));
 }
 /** 剛上場時提醒一次。 */
-export function cry(f) { const k = f.kind; if (k !== 'berserk' && k !== 'brute' || G.cried === undefined || G.cried[k]) return; G.cried[k] = 1; hooks.alert(k === 'brute' ? '巨漢上陣！瞄準他的頭' : '狂戰士衝過來了！趁還沒靠近射倒他們'); hooks.sfx(f.orc ? 'horde' : 'horn'); }
+const CRY = { brute: '巨漢上陣！瞄準他的頭', berserk: '狂戰士衝過來了！趁還沒靠近射倒他們', goblin: '哥布林一窩蜂衝過來了！別讓他們爬上牆', warg: '座狼來了！守住城門', drum: '戰鼓響了！先射倒戰鼓手' };
+export const nameFor = k => S.orcs ? { goblin: '哥布林', warg: '座狼', drum: '戰鼓手' }[k] : { goblin: '輕步卒', warg: '戰犬', drum: '戰鼓手' }[k];
+export function cry(f) { const k = f.kind; if (!CRY[k] || G.cried === undefined || G.cried[k]) return; G.cried[k] = 1; hooks.alert(f.orc ? CRY[k] : CRY[k].replace('哥布林', '輕步卒').replace('座狼', '戰犬')); hooks.sfx(f.orc ? 'horde' : 'horn'); }
 
+// ---- 戰鼓手 ----
+export const DRUM = 18, HASTE = 1.3;
+/** 每一格先記下還在打鼓的人。其他敵人都沒了，他也會丟下鼓衝上來。 */
+export function drums() { const L = G.foes.filter(f => f.kind === 'drum' && !f.dead); G.drums = L.filter(f => f.beating); if (L.length && !G.spawn.length && !G.foes.some(f => !f.dead && f.kind !== 'drum')) for (const f of L) if (f.goal === 'shoot') { f.goal = 'gate'; f.beating = 0; } }
+export function beat(f, dt) { f.beating = 1; f.yaw = turn(f.yaw, PI, dt * 4); const n = f.t * 1.4 | 0; if (n !== f.beatN) { f.beatN = n; hooks.sfx('heavy', f); hooks.fx('dust', f.x, .1, f.z); } }
+/** 聽得到鼓聲的敵人快三成。 */
+export function roused(f) { if (f.kind !== 'drum' && G.drums) for (const d of G.drums) if (!d.dead && !(d.kd > 0) && hypot(f.x - d.x, f.z - d.z) < DRUM) return HASTE; return 1; }
+// ---- 座狼 ----
+/** 咬中時有三成機會把守軍撲倒。 */
+export function pounce(f, m) { if (m.hero || random() > .3) return; m.stag = 1.1; m.stagDir = 1; shove(m, sin(f.yaw), cos(f.yaw), .8); hooks.say(m, '被撲倒！', 'hot'); }
 // ---- 巨漢 ----
 /** 大錘橫掃：面前的人全部挨打，被打飛出去。 */
 export function sweep(f, list, d) {
@@ -35,7 +50,7 @@ export function sweep(f, list, d) {
 /** 倒下的那一刻壓到旁邊的人。每一格對倒地的巨漢呼叫。 */
 export function topple(f) {
   if (f.crushed || f.deadT < .6) return; f.crushed = 1; const p = f.j; let n = 0; hooks.sfx('heavy', f); G.shakeHit = max(G.shakeHit || 0, .26); for (const i of [0, 1]) hooks.fx('dust', p[i * 3], .1, p[i * 3 + 2]);
-  for (const o of G.foes) { if (o === f || o.dead || o.team || abs(o.y - f.y) > 1.5) continue; const d = min(...[0, 2, 11].map(i => hypot(o.x - p[i * 3], o.z - p[i * 3 + 2]))); if (d > 1.5) continue; n++; hurtFoe(o, 90, null); if (!o.dead && !o.size) { o.kd = 1.8; o.stag = 0; o.fallDir = -1; } }
+  for (const o of G.foes) { if (o === f || o.dead || o.team || abs(o.y - f.y) > 1.5) continue; const d = min(...[0, 2, 11].map(i => hypot(o.x - p[i * 3], o.z - p[i * 3 + 2]))); if (d > 1.5) continue; n++; hurtFoe(o, 90, null); if (!o.dead && !o.huge) { o.kd = 1.8; o.stag = 0; o.fallDir = -1; } }
   if (n) hooks.say(f, `壓倒 ${n} 人`, 'hot');
 }
 
@@ -77,7 +92,7 @@ export function collapse(t) {
   hooks.alert(where(t) + '塌了！敵人從缺口衝上來'); hooks.sfx('crash', t); hooks.sfx('impact', t); G.shakeHit = .45; for (let i = 0; i < 7; i++) hooks.fx('dust', t.x + (random() - .5) * 4, i * W / 6, t.z + (random() - .5) * 3); hooks.fx('chips', p.x, W, p.z); hooks.fx('chips', t.x, 1.5, t.z);
   for (const m of [...S.men, G.hero]) if (!m.dead && !(m.down > 0) && abs(m.y - W) < 1 && hypot(m.x - p.x, m.z - p.z) < 2.2) { hurtMan(m, 24); if (!m.dead) m.stag = .9; }
   for (const f of t.crew) { f.team = null; f.goal = s ? 'flank' : 'climb'; f.lad = l; f.swing = 0; f.act = 'melee'; } t.crew = [];
-  for (const f of G.foes) if (!f.dead && !f.team && !f.size && f.zone === 'field' && !f.fs && !s && f.goal === 'gate' && hypot(f.x - l.x, f.z - l.foot) < 24 && random() < .6) { f.goal = 'climb'; f.lad = l; }
+  for (const f of G.foes) if (!f.dead && !f.team && !f.huge && !f.beast && f.zone === 'field' && !f.fs && !s && f.goal === 'gate' && hypot(f.x - l.x, f.z - l.foot) < 24 && random() < .6) { f.goal = 'climb'; f.lad = l; }
 }
 /** 從牆頂往木棚丟一塊石頭。 */
 export function hurl(t, by) {

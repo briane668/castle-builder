@@ -23,7 +23,7 @@ export const tell = f => f ? ' ' + [['L', '西'], ['R', '東']].filter(([k]) => 
 export function muster(q, f) {
   if (!f) return; const cut = (kind, n, s) => { const L = q.filter(o => o.kind === kind && !o.fs && !o.boss); for (let i = 0; i < n && L.length > 2; i++) { const o = L.splice(L.length * (i * .37 % 1) | 0, 1)[0]; o.fs = s; o.x = s * rnd(16, 27); } };
   const all = k => q.filter(o => o.kind === k).length, m = all('militia'), h = all('shield'), b = all('bow');
-  for (const s of [-1, 1]) { const n = f[s < 0 ? 'L' : 'R']; if (!n) continue; for (let i = 0; i < n; i++) q.push({ t: 4 + i * 9 + random() * 3, team: 'ladder', fs: s, x: s * 25 }); cut('militia', min(m * .2, 5 + 5 * n) | 0, s); cut('shield', min(h * .2, 4 * n) | 0, s); cut('bow', min(b * .25, 1 + 2 * n) | 0, s); cut('berserk', all('berserk') * .2 | 0, s); }
+  for (const s of [-1, 1]) { const n = f[s < 0 ? 'L' : 'R']; if (!n) continue; for (let i = 0; i < n; i++) q.push({ t: 4 + i * 9 + random() * 3, team: 'ladder', fs: s, x: s * 25 }); cut('militia', min(m * .2, 5 + 5 * n) | 0, s); cut('shield', min(h * .2, 4 * n) | 0, s); cut('bow', min(b * .25, 1 + 2 * n) | 0, s); cut('berserk', all('berserk') * .2 | 0, s); cut('goblin', all('goblin') * .25 | 0, s); }
 }
 const live = f => !f.dead, crew = s => G.teams.filter(t => t.fs === s && (t.crew.length || !((t.idle || 0) > 15)));
 const FOE = (s, lad) => G.foes.filter(o => live(o) && o.fs === s && o.zone === 'field' && !o.team && o.lad === lad);

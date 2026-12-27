@@ -63,7 +63,7 @@ export function land(A, dt) {
   const x = A.x + v.x * dt, z = A.z + v.z * dt, k = 1 - min(1, dt * 10); v.x *= k; v.z *= k; if (A.zone === 'yard' || A.zone === 'field' ? !solid(x, A.y + 1, z) : floors(x, z).some(f => abs(f[0] - A.y) < .3)) { A.x = x; A.z = z; } else A.shove = null;
 }
 /** 打退一段距離（公尺）。在牆上只沿著牆退，才不會掉出去。 */
-export function shove(A, dx, dz, m) { if (A.size) m *= .25; A.shove = A.zone === 'yard' ? { x: dx * m * 10, z: dz * m * 10 } : { x: Math.sign(dx || 1) * m * 10, z: 0 }; A.blow = null; }
+export function shove(A, dx, dz, m) { if (A.huge) m *= .25; A.shove = A.zone === 'yard' ? { x: dx * m * 10, z: dz * m * 10 } : { x: Math.sign(dx || 1) * m * 10, z: 0 }; A.blow = null; }
 /** 打中的樣子：人閃一下；鐵甲冒火花，盾牌掉木屑，其他人噴血。 */
 /** 依對方出的招，把人打得往那一邊歪。 */
 export const knockAside = (f, by) => { const m = by.swing && MOVES[by.move]; if (m) f.jolt = m.side * .95; };

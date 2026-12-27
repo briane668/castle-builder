@@ -13,7 +13,7 @@ export const trebs = n => TREB && S.stage > 2 && n > 7 ? n > 11 ? 2 : 1 : 0;
 const TENTS = [[-17, 11, 1.2], [9, 15, 1.2], [-8, 17, 1], [19, 10, 1], [0, 24, 1.7], [-25, 14, 1.1], [26, 15, 1.1], [-15, 20, 1.2], [16, 20, 1.2], [-28, 6, 1], [29, 7, 1], [-22, 23, 1], [23, 24, 1], [-9, 25, 1.1], [9, 25, 1.1]];
 const FIRES = [[-11, 10], [13, 8], [-21, 5], [5, 19], [23, 4]];
 /** 各兵種在營地裡站哪一塊：中心和間隔。 */
-const SQUAD = { shield: [-15, 0, 1.5], militia: [13, 3, 2], bow: [21, -2, 1.7], knight: [-6, 12, 1.7], berserk: [0, 3.5, 1.7], brute: [.5, 8.5, 3] }, SHOW = { shield: 10, militia: 12, bow: 8, knight: 8, berserk: 10, brute: 3 };
+const SQUAD = { shield: [-15, 0, 1.5], militia: [13, 3, 2], bow: [21, -2, 1.7], knight: [-6, 12, 1.7], berserk: [0, 3.5, 1.7], brute: [.5, 8.5, 3], goblin: [-22, 5, 1.2], warg: [24, 9, 2.6], drum: [6.5, -3, 2.4] }, SHOW = { shield: 10, militia: 12, bow: 8, knight: 8, berserk: 10, brute: 3, goblin: 12, warg: 6, drum: 3 };
 
 /** 依照下一波的軍情布置營地。回到白天、切換敵軍時重擺。 */
 export function pitch() {
@@ -26,8 +26,8 @@ export function pitch() {
   sapSides(w).forEach((fs, i) => { put('sap', fs ? fs * 26 : [9.5, -9.5, 4.4][i % 3], fs ? -1 : -.5); if (fs) gear[gear.length - 1].fs = fs; });
   for (const [k, s] of [['L', -1], ['R', 1]]) for (let i = 0; i < (w.flank ? w.flank[k] : 0); i++) { put('ladder', s * (28.5 + i * 1.15), -6); gear[gear.length - 1].fs = s; } // 要繞去側牆的梯子放在兩邊
   const add = (kind, x, z, yaw, o = {}) => men.push(bornFoe(kind, x, z, { roar: 0, yaw, camp: 1, idle: 'idle', ...o }));
-  const count = { shield: w.shields, militia: w.militia, bow: w.bows, knight: w.knights, berserk: w.berserks, brute: w.brutes };
-  for (const kind in SQUAD) { const [cx, cz, gap] = SQUAD[kind], k = min(SHOW[kind], ceil((count[kind] || 0) * (kind === 'berserk' || kind === 'brute' ? 1 : .35))), row = kind === 'militia' ? 4 : kind === 'brute' ? 3 : 5; for (let i = 0; i < k; i++) add(kind, cx + (i % row - (row - 1) / 2) * gap + random() * .4, Z + cz + (i / row | 0) * gap + random() * .4, PI + (random() - .5) * .5, { idle: kind === 'bow' ? 'aim' : 'idle' }); }
+  const count = { shield: w.shields, militia: w.militia, bow: w.bows, knight: w.knights, berserk: w.berserks, brute: w.brutes, goblin: w.goblins, warg: w.wargs, drum: w.drums };
+  for (const kind in SQUAD) { const [cx, cz, gap] = SQUAD[kind], k = min(SHOW[kind], ceil((count[kind] || 0) * ('berserk brute warg drum'.includes(kind) ? 1 : .35))), row = kind === 'militia' ? 4 : kind === 'brute' ? 3 : 5; for (let i = 0; i < k; i++) add(kind, cx + (i % row - (row - 1) / 2) * gap + random() * .4, Z + cz + (i / row | 0) * gap + random() * .4, PI + (random() - .5) * .5, { idle: kind === 'bow' ? 'aim' : 'idle' }); }
   if (w.chief) { add(w.chief.kind, 0, Z - 4, PI); crown(men[men.length - 1], w.chief); } // 敵將站在營地最前面
   const M = men.filter(m => m.kind === 'militia'); // 幾個步卒去敲攻城器具，幾個坐在火堆邊
   gear.filter(g => g.kind !== 'ladder').forEach((g, i) => { const m = M[i]; if (m) { const s = i % 2 ? -1 : 1; Object.assign(m, { x: g.x + s * 1.9, z: g.z + .6, yaw: -s * PI / 2, idle: 'work', spear: 0 }); } });
