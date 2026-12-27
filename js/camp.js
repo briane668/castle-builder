@@ -57,7 +57,7 @@ export function shotsStep(dt) {
   G.shots = G.shots.filter(b => {
     if (b.done) { b.done += dt; return b.done < 5; }
     b.t -= dt; b.vy -= GRAV * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.t > 0) return true;
-    const [x, y, z] = b.at; Object.assign(b, { x, y: y + b.r * .5, z, done: .01 }); breach(b.bx); G.shakeHit = max(G.shakeHit || 0, .3); hooks.sfx('impact', b); hooks.fx('dust', x, y, z); hooks.fx('chips', x, y + .5, z);
+    const [x, y, z] = b.at; Object.assign(b, { x, y: y + b.r * .5, z, done: .01 }); breach(b.bx); G.shakeHit = max(G.shakeHit || 0, .3); hooks.sfx('wallHit', b); hooks.fx('dust', x, y, z); hooks.fx('chips', x, y + .5, z);
     for (const m of [...S.men, G.hero]) { if (m.dead || m.down > 0 || abs(m.y - y) > 1.4) continue; const d = hypot(m.x - x, m.z - z); if (d < 2.3) { hurtMan(m, d < 1.1 ? 30 : 15); m.yaw = atan2(b.vx, b.vz) + PI; } }
     return true;
   });

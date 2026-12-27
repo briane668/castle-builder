@@ -64,7 +64,8 @@
 | `js/castle.js` | 城堡、城門機關、地形。城堡朝 +z |
 | `js/village.js` | 基地：內院 `courtyard`、城外位置 `SITE`、村路、建築、村民、風車和炊煙 |
 | `js/tex.js` | 程式產生的材質，沒有圖片 |
-| `js/sfx.js` | 合成音效，沒有背景音樂（作者拿掉） |
+| `js/audio.js` | 聲音引擎 `AudioManager`：預載、分類音量、隨機變體和音高、同時發聲上限、環境音循環 |
+| `js/sfx.js` | 遊戲事件對到哪個聲音（`BIND`）、合成音、獸人腳步、音量滑桿。沒有背景音樂（作者拿掉） |
 | `js/util.js` | 共用小工具：`clamp`、`turn`、`r2` |
 | `js/main.js` | 鏡頭、輸入、介面、主迴圈 |
 
@@ -145,7 +146,8 @@
 - **房屋用途**：`estate.js` 的 `USES` 列出每棟房子的選擇，存 `S.use`；`GUESTS` 是市集客人，存 `S.guest`，天亮清掉，工匠用過會變成 `done`。戰鬥只讀它的倍率函式：`foodHp`、`pierce`、`toughShield`、`woodMax`、`stoneK`。體力倍率記在 `m.fed`，改變後呼叫 `feed()`。
 - **房屋的功勞**：戰鬥中用 `tally()` 累計在 `G.deeds`，天亮前 `deeds()` 整理成句子，交給 `hooks.dawn` 的 `houses`。新的房屋效果要在這裡加一句，玩家才看得到結果。
 - **聲音方位**：`hooks.sfx(k, o)` 的 `o` 帶座標時，`main.js` 換算成左右聲道。警報走 `game.js` 的 `ring()`，同一種在幾秒內只響一次，上牆的鐘分東西兩側計算。
-- **聲道**：`sfx.js` 分三條，`hero` 開頭的音效走城主聲道並觸發 `duck()` 壓低混戰，`FIGHT` 列出的打鬥聲走 `crowd`，其餘（警報、器具）走 `out`。`heroFlesh3` 這種尾數是第幾劍。城主動手只能用 `hero*` 音效，不要共用守軍的。
+- **音效素材**：檔案在 `assets/audio/`，由 `sfx_manifest.json` 決定載入哪些、屬於哪個分類和變體組。新聲音放進清單，再到 `sfx.js` 的 `BIND` 加一筆：`s` 是素材和音量，`too` 代表和合成音疊著放，`sub` 是素材沒載好時改用的合成音。沒有素材的事件照舊用合成音。攻門用 `gateHit`／`gateBreak`，砸牆用 `wallHit`／`wallFall`，揮空和怒吼由 `blow()` 喊 `swing`／`orcSwing`。`GAP` 是同名事件的最短間隔，`cap` 是同一組最多同時幾個（預設四個）。音量存在 `castle.audio.1`，靜音沿用 `fortressMute`。`node tools/check.js sound` 會抓沒用到的素材和沒有聲音的事件。
+- **聲道**：`audio.js` 分三條，`hero` 開頭的音效走城主聲道並觸發 `duck()` 壓低混戰，`sfx.js` 的 `FIGHT` 列出的打鬥聲走 `crowd`，其餘（警報、器具）走 `out`。`heroFlesh3` 這種尾數是第幾劍。城主動手只能用 `hero*` 音效，不要共用守軍的。
 - **傭兵**：`startWave` 存檔後才加入 `S.men`，帶 `merc`，勝利點名前移除，所以不進存檔、名冊和帳篷。
 - **村民**：`G.aides` 不在 `S.men` 裡，敵人不會打他們。`crew.js` 的 `aides()` 借用守軍的 `rescue()`，認領的傷兵記 `wound.aide`，守軍就不重複去救。有敵人靠近會放手，三秒後再試。
 - **經濟平衡**：敵人加多後調低了擊殺獎金，差額由家鄉補上。機器人有沒有蓋家鄉可以用 `campaign` 的第四個參數比較。
@@ -197,4 +199,4 @@
 `camp.depart` 排好出兵順序後，`game.startWave` 標記第一名正面出擊的普通盾兵、步卒或騎士。`people.js` 沿用軍旗模型，旗手不加能力。`siege.js` 依模擬時間跟拍旗手並以野外前鋒的 z 座標調整行軍鼓，與戰鼓手的能力分開。輸入或減少動態偏好會終止跟拍。`village.evacuate` 複製內院居民跑向附近地塊，保留工作進度。清場後沿用兩秒結算空檔。
 
 ## 檢查
-`node tools/check.js` 跑十四部分（`scenes` 是揮盾姿勢、五階換裝、白天勤務和攻城開場；`range` 是射程、高低差和敵人上牆；`realm` 是倖存者、糧食和戰利品；`arms` 是城主的武器；`flank` 是左右側牆；`foes` 是哥布林、座狼、戰鼓手、狂戰士、巨漢和挖牆工兵；`inside` 是城堡內部和重疊面；`city` 是王城；`touch` 是圖鑑和手機觸控，和 `web` 分開跑），整局拆成多個 `play` 子程序，最多四個同時跑：`rules` 各階段的走動、機械和守軍；`games` 十二波整局；`idle` 城主不動的整局，局數多才不會被運氣誤判；`web` 真實點擊、鍵盤和觸控。整局由 `tools/bot.js` 用真的搖桿輸入玩。
+`node tools/check.js` 跑十五部分（`sound` 是素材綁定和聲音引擎；`scenes` 是揮盾姿勢、五階換裝、白天勤務和攻城開場；`range` 是射程、高低差和敵人上牆；`realm` 是倖存者、糧食和戰利品；`arms` 是城主的武器；`flank` 是左右側牆；`foes` 是哥布林、座狼、戰鼓手、狂戰士、巨漢和挖牆工兵；`inside` 是城堡內部和重疊面；`city` 是王城；`touch` 是圖鑑和手機觸控，和 `web` 分開跑），整局拆成多個 `play` 子程序，最多四個同時跑：`rules` 各階段的走動、機械和守軍；`games` 十二波整局；`idle` 城主不動的整局，局數多才不會被運氣誤判；`web` 真實點擊、鍵盤和觸控。整局由 `tools/bot.js` 用真的搖桿輸入玩。

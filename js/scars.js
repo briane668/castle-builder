@@ -17,7 +17,7 @@ export function breach(x) {
       .sort((a,b)=>abs(a.x-x)-abs(b.x-x))[0];
     if (guard) { hooks.bark?.(guard,x<0?'左牆有缺口！來人！':'右牆有缺口！來人！'); G.nextBreachCall=G.t+5; }
   }
-  unstick(a => a.wall && a.y > W && abs(a.x - g.x) < gapW(g) + .2); const k = LAY.stage > 2 ? 'dust' : 'chips'; for (const d of [-.5, .5]) { hooks.fx(k, x + d, W + 1, LAY.wallZ + .9); hooks.fx('chip', x + d, W + 1, LAY.wallZ + .9); } hooks.sfx(LAY.stage > 2 ? 'crash' : 'wood');
+  unstick(a => a.wall && a.y > W && abs(a.x - g.x) < gapW(g) + .2); const k = LAY.stage > 2 ? 'dust' : 'chips'; for (const d of [-.5, .5]) { hooks.fx(k, x + d, W + 1, LAY.wallZ + .9); hooks.fx('chip', x + d, W + 1, LAY.wallZ + .9); } hooks.sfx(LAY.stage > 2 ? 'wallHit' : 'wood');
 }
 /** 牆被挖塌：牆頂直接缺到最大。 */
 export function cave(x) { breach(x); const g = S.scars.wall.find(g => abs(g.x - x) < 1.3); if (g) g.n = 3; }

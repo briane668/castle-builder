@@ -1,20 +1,38 @@
-// 合成音效，沒有背景音樂。
-let C = null, out, crowd, hero, nb, dst; export const snd = { on: (() => { try { return localStorage.getItem('fortressMute') !== '1'; } catch (_) { return true; } })() };
-export function unlock() { if (C) { C.state === 'suspended' && C.resume(); return; } try { C = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { return; } out = C.createDynamicsCompressor(); const g = C.createGain(); g.gain.value = .55; out.connect(g).connect(C.destination); crowd = C.createGain(); crowd.gain.value = BACK; crowd.connect(out); hero = C.createDynamicsCompressor(); hero.threshold.value = -9; hero.ratio.value = 5; hero.attack.value = .002; const hg = C.createGain(); hg.gain.value = .6; hero.connect(hg).connect(C.destination); nb = C.createBuffer(1, C.sampleRate, C.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-export function toggle() { snd.on = !snd.on; try { localStorage.setItem('fortressMute', snd.on ? '0' : '1'); } catch (_) { } return snd.on; }
-const env = (v, a, d, t) => { const g = C.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); g.connect(dst || out); return g; };
+// 音效：遊戲事件對到哪個聲音。有素材就放素材，素材還沒載好或沒有對應素材時用合成音。引擎在 audio.js。
+import { AudioManager, CATS } from './audio.js';
+export const audio = new AudioManager(), snd = audio; audio.preload();
+let C = null, dst, nb;
+export function unlock() { audio.unlock(); if (C || !audio.ctx) return; C = audio.ctx; nb = C.createBuffer(1, C.sampleRate, C.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+export const toggle = () => audio.toggle();
+const env = (v, a, d, t) => { const g = C.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); g.connect(dst); return g; };
 const noise = (v, d, f, q = 1, type = 'bandpass', at = 0, f2) => { const t = C.currentTime + at, s = C.createBufferSource(), b = C.createBiquadFilter(); s.buffer = nb; b.type = type; b.frequency.setValueAtTime(f, t); if (f2) b.frequency.exponentialRampToValueAtTime(f2, t + d); b.Q.value = q; s.connect(b).connect(env(v, .003, d, t)); s.start(t, Math.random() * .5, d + .1); };
 const tone = (v, d, f, f2 = f, type = 'sine', at = 0, a = .004) => { const t = C.currentTime + at, o = C.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f2, t + d); o.connect(env(v, a, d, t)); o.start(t); o.stop(t + a + d + .05); };
 /** 人聲：聲帶的鋸齒波經過兩個共鳴腔，嘴型由「呃」張成「啊」。f 是起音、最高音、收尾的音高。 */
 const voice = (v, d, f, m1, m2, at = 0) => { const t = C.currentTime + at, o = C.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f[0], t); o.frequency.exponentialRampToValueAtTime(f[1], t + d * .25); o.frequency.exponentialRampToValueAtTime(f[2], t + d); for (const [a, b, q, g] of [[...m1, 5, 1], [...m2, 7, .6]]) { const w = C.createBiquadFilter(); w.type = 'bandpass'; w.Q.value = q; w.frequency.setValueAtTime(a, t); w.frequency.exponentialRampToValueAtTime(b, t + d * .4); o.connect(w).connect(env(v * g, .015, d, t)); } o.start(t); o.stop(t + d + .1); };
-// 三條聲道：城主自己的打擊走 hero，最厚最響；其他人的打鬥走 crowd，退在後面，城主打中人時再讓一下；警報和機械走 out。
-const BACK = .6, FIGHT = new Set(['sword', 'hit', 'metal', 'shield', 'clang', 'pierce', 'bow', 'xbow', 'die', 'groan', 'dirt', 'splinter', 'heavy', 'ouch', 'orcOuch', 'slay', 'slice', 'squelch']);
-const duck = () => { const g = crowd.gain, t = C.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(BACK * .35, t, .008); g.setTargetAtTime(BACK, t + .16, .09); };
-const last = {}; /** pan 是聲音的方位：-1 在畫面左邊，1 在右邊。 */
+const FIGHT = new Set(['sword', 'swing', 'step', 'hit', 'metal', 'shield', 'clang', 'pierce', 'bow', 'xbow', 'die', 'groan', 'dirt', 'splinter', 'heavy', 'ouch', 'orcOuch', 'slay', 'slice', 'squelch']);
+/** 合成音屬於哪個音量分類，沒列的算武器。 */
+const CAT = {}; for (const [c, L] of Object.entries({ orc: 'orcOuch groan horde snarl step', buildings: 'wood crash impact chain build ladder stone hammer splinter anvil saw mill gateHit gateBreak wallHit wallFall upgrade', ui: 'coin buy poor click', battle: 'tocsin march bell breach alarm cry horn waveStart victory waveWon defeat' })) for (const k of L.split(' ')) CAT[k] = c;
+/** 事件對素材：[素材組, 音量, 其他設定]。too 代表和合成音一起放；sub 是素材沒載好時改用哪個合成音。 */
+export const BIND = {
+  bow: { s: [['bow_release', 1.3], ['arrow_whoosh', .4, { delay: .05 }]] }, xbow: { too: 1, s: [['arrow_whoosh', .4, { delay: .04 }]] }, ballista: { too: 1, s: [['arrow_whoosh', .8, { rate: .75 }]] },
+  hit: { s: [['arrow_flesh_impact', .8]] }, shield: { s: [['arrow_shield_impact', .9]] }, swing: { s: [['sword_swing', .4]] }, sword: { s: [['metal_clash', .6]] }, clang: { s: [['metal_clash', .8]] },
+  // 城主的打擊保留自己的合成音，素材疊在上面，才不會和守軍一樣
+  heroBow: { too: 1, s: [['bow_release', 1.8, { rate: .9 }], ['arrow_whoosh', .8, { delay: .04 }]] }, heroArrow: { too: 1, s: [['arrow_flesh_impact', 1]] }, heroThud: { too: 1, s: [['arrow_shield_impact', 1]] }, heroMetal: { too: 1, s: [['metal_clash', .8]] }, heroSwing: { too: 1, s: [['sword_swing', .8]] },
+  orcSwing: { s: [['orc_attack', .7], ['sword_swing', .4]] }, orcOuch: { s: [['orc_hurt', .9]] }, groan: { s: [['orc_death', .9]] }, step: { s: [['orc_footstep', 1, { spread: .08 }]] },
+  horde: { s: [['orc_roar', 1, { delay: .88, rate: .92 }], ['orc_roar', .7, { delay: 1.15, rate: 1.06 }]] }, orcRoar: { sub: 'snarl', s: [['orc_roar', .8]] },
+  gateHit: { sub: 'wood', s: [['gate_hit', 1, { cap: 3 }]] }, gateBreak: { sub: 'crash', s: [['gate_break', 1.2]] }, wallHit: { sub: 'impact', s: [['wall_hit', 1.3]] }, wallFall: { sub: 'crash', s: [['wall_collapse', 1.2, { cap: 2 }]] }, upgrade: { sub: 'build', s: [['building_upgrade', 1, { cap: 2 }]] },
+  coin: { s: [['coin_pickup', 1.4]] }, buy: { sub: 'coin', s: [['purchase_success', 1]] }, poor: { s: [['insufficient_resources', .8]] }, click: { s: [['button_click', .6]] },
+  waveStart: { sub: 'horn', s: [['wave_start', 1, { spread: 0, cap: 1 }]] }, waveWon: { sub: 'victory', s: [['victory', .9, { spread: 0, cap: 1 }]] }, defeat: { sub: 'breach', s: [['defeat', 1, { spread: 0, cap: 1 }]] },
+};
+for (const k of ['orcSwing', 'orcRoar']) CAT[k] = 'orc'; FIGHT.add('orcSwing').add('orcRoar');
+const GAP = { groan: 240, ouch: 130, orcOuch: 130, snarl: 1300, orcRoar: 1300, orcSwing: 160, swing: 70, step: 130, gateHit: 90 };
+/** pan 是聲音的方位：-1 在畫面左邊，1 在右邊。 */
 export function play(k, pan = 0, power = 1) { // 名稱尾巴的 1～3 是城主第幾劍，越大越重
   const w = +(/^hero\D+(\d)$/.exec(k) || [0, 1])[1], own = k.startsWith('hero') || k === 'head'; k = k.replace(/\d$/, '');
-  if (!C || !snd.on) return; const n = performance.now(); if (n - (last[k] ?? -Infinity) < (k === 'groan' ? 240 : k === 'ouch' || k === 'orcOuch' ? 130 : k === 'snarl' ? 1300 : 45)) return; last[k] = n; const r = .9 + Math.random() * .2;
-  if (own && k !== 'heroSwing' && k !== 'heroBow') duck(); const bus = dst = own ? hero : FIGHT.has(k) ? crowd : out; if (pan && C.createStereoPanner) { dst = C.createStereoPanner(); dst.pan.value = pan; dst.connect(bus); const p = dst; setTimeout(() => p.disconnect(), 4000); }
+  if (!C || !audio.on || !audio.gate(k, GAP[k] || 45)) return; const r = .9 + Math.random() * .2, lane = own ? 'hero' : FIGHT.has(k) ? 'crowd' : 'out', b = BIND[k];
+  if (own && k !== 'heroSwing' && k !== 'heroBow') audio.duck();
+  if (b && b.s.every(q => audio.has(q[0]))) { for (const [g, v, o] of b.s) audio.sample(g, { ...o, vol: v * power * (own ? .8 + w * .2 : 1), pan, lane }); if (!b.too) return; }
+  dst = audio.at(CAT[k] || 'weapons', lane, pan); const q = b?.sub || k;
   ({
     // 警報各有各的聲音：雲梯是木頭撞牆，敵人上牆是急促小鐘，進城是低沉大鐘
     tocsin() {
@@ -64,6 +82,19 @@ export function play(k, pan = 0, power = 1) { // 名稱尾巴的 1～3 是城主
     heroShield() { tone(.5 + w * .08, .12 + w * .03, 215 * r, 85, 'triangle'); noise(.55, .08, 820 * r, 1, 'bandpass', 0, 380); if (w > 2) { tone(.55, .28, 78, 32, 'sine', .01); for (const t of [.03, .08, .15]) noise(.4, .12, 1500 * r, .9, 'bandpass', t, 300); } },
     heroArrow() { noise(.55, .06, 2100 * r, .9, 'bandpass', 0, 420); tone(.55, .12, 175 * r, 52); }, heroPing() { tone(.2, .24, 1180 * r, 1150, 'triangle'); tone(.1, .16, 2650 * r, 2600); noise(.4, .05, 3200, 1.4); tone(.35, .08, 150, 60); }, heroThud() { tone(.5, .12, 230 * r, 110, 'triangle'); noise(.45, .07, 950, 1.2); },
     heroKill() { tone(.6, .3, 92 * r, 33, 'sine', .035); noise(.4, .2, 240, .8, 'lowpass', .035, 90); }, heroHurt() { tone(.55, .18, 125, 46); noise(.5, .14, 520, .8, 'lowpass', 0, 160); tone(.13, .24, 158 * r, 92, 'sawtooth', .03, .02); },
-    heroBow() { tone(.5, .16, 190 * r, 80, 'triangle'); noise(.35, .16, 2600, .7, 'bandpass', 0, 900); }, bow() { tone(.12, .1, 210 * r, 100, 'triangle'); noise(.09, .12, 2300, .8); }, hammer() { noise(.06, .07, 1500 * r, 2, 'bandpass'); tone(.05, .05, 320 * r, 190, 'triangle'); }, catapult() { tone(.45, .3, 80 * r, 45, 'triangle'); noise(.35, .35, 500, .7, 'bandpass', .05, 1400); noise(.4, .1, 700, 1, 'lowpass', .16); }, ballista() { tone(.5, .22, 95 * r, 40, 'square'); noise(.45, .16, 1100, .8, 'bandpass', 0, 300); noise(.2, .06, 2600, 3, 'bandpass', .02); }, xbow() { tone(.2, .08, 130 * r, 60, 'square'); noise(.18, .07, 1500); }, hit() { noise(.4, .09, 420 * r, .9, 'lowpass'); tone(.3, .08, 130 * r, 60); }, head() { tone(.5, .16, 95, 45); noise(.45, .12, 1700, 2); }, metal() { tone(.12, .22, 1650 * r, 1500, 'triangle'); noise(.2, .05, 4200, 3); }, shield() { tone(.3, .1, 240 * r, 150, 'triangle'); noise(.35, .07, 900, 1.5); }, sword() { tone(.05, .25, 2300 * r, 2150, 'triangle'); noise(.13, .05, 5200, 3); }, stone() { noise(.14, .05, 2600 * r, 2); }, dirt() { noise(.12, .06, 500, 1, 'lowpass'); }, wood() { tone(.35, .14, 105 * r, 58, 'triangle'); noise(.3, .09, 600); }, crash() { noise(.8, .6, 700, .5, 'lowpass', 0, 90); tone(.6, .4, 70, 32); }, die() { tone(.09, .28, 210 * r, 95, 'sawtooth', .03, .03); noise(.2, .14, 260, 1, 'lowpass', .28); }, chain() { for (let i = 0; i < 7; i++) noise(.16, .04, 3000 + Math.random() * 1500, 5, 'bandpass', i * .075); }, build() { for (const i of [0, .13, .3]) { tone(.3, .09, 180 * r, 120, 'triangle', i); noise(.3, .05, 1800, 2, 'bandpass', i); } }, coin() { tone(.12, .18, 1900, 1900, 'triangle'); tone(.12, .25, 2500, 2500, 'triangle', .07); }, horn() { for (const [f, a] of [[147, 0], [220, .55]]) { tone(.22, .9, f, f, 'sawtooth', a, .12); tone(.12, .9, f * 2, f * 2, 'triangle', a, .12); } } }[k] || (() => { }))();
-  dst = null;
+    heroBow() { tone(.5, .16, 190 * r, 80, 'triangle'); noise(.35, .16, 2600, .7, 'bandpass', 0, 900); }, bow() { tone(.12, .1, 210 * r, 100, 'triangle'); noise(.09, .12, 2300, .8); }, hammer() { noise(.06, .07, 1500 * r, 2, 'bandpass'); tone(.05, .05, 320 * r, 190, 'triangle'); }, catapult() { tone(.45, .3, 80 * r, 45, 'triangle'); noise(.35, .35, 500, .7, 'bandpass', .05, 1400); noise(.4, .1, 700, 1, 'lowpass', .16); }, ballista() { tone(.5, .22, 95 * r, 40, 'square'); noise(.45, .16, 1100, .8, 'bandpass', 0, 300); noise(.2, .06, 2600, 3, 'bandpass', .02); }, xbow() { tone(.2, .08, 130 * r, 60, 'square'); noise(.18, .07, 1500); }, hit() { noise(.4, .09, 420 * r, .9, 'lowpass'); tone(.3, .08, 130 * r, 60); }, head() { tone(.5, .16, 95, 45); noise(.45, .12, 1700, 2); }, metal() { tone(.12, .22, 1650 * r, 1500, 'triangle'); noise(.2, .05, 4200, 3); }, shield() { tone(.3, .1, 240 * r, 150, 'triangle'); noise(.35, .07, 900, 1.5); }, sword() { tone(.05, .25, 2300 * r, 2150, 'triangle'); noise(.13, .05, 5200, 3); }, stone() { noise(.14, .05, 2600 * r, 2); }, dirt() { noise(.12, .06, 500, 1, 'lowpass'); }, wood() { tone(.35, .14, 105 * r, 58, 'triangle'); noise(.3, .09, 600); }, crash() { noise(.8, .6, 700, .5, 'lowpass', 0, 90); tone(.6, .4, 70, 32); }, die() { tone(.09, .28, 210 * r, 95, 'sawtooth', .03, .03); noise(.2, .14, 260, 1, 'lowpass', .28); }, chain() { for (let i = 0; i < 7; i++) noise(.16, .04, 3000 + Math.random() * 1500, 5, 'bandpass', i * .075); }, build() { for (const i of [0, .13, .3]) { tone(.3, .09, 180 * r, 120, 'triangle', i); noise(.3, .05, 1800, 2, 'bandpass', i); } }, coin() { tone(.12, .18, 1900, 1900, 'triangle'); tone(.12, .25, 2500, 2500, 'triangle', .07); }, horn() { for (const [f, a] of [[147, 0], [220, .55]]) { tone(.22, .9, f, f, 'sawtooth', a, .12); tone(.12, .9, f * 2, f * 2, 'triangle', a, .12); } } }[q] || (() => { }))();
+}
+/** 獸人的腳步：跟著走路的姿勢落地，離鏡頭越近越清楚。只聽，不改人。 */
+const feet = new WeakMap();
+export function steps(foes, eye, side) {
+  if (!C || !audio.on) return; let best = null, near = 1e9;
+  for (const f of foes) { if (!f.orc || f.dead || f.beast || !(f.mv > .3)) continue; const n = Math.floor((f.phase || 0) / Math.PI), was = feet.get(f); feet.set(f, n); if (was === undefined || was === n) continue; const d = Math.hypot(f.x - eye.x, f.y - eye.y, f.z - eye.z); if (d < near) { near = d; best = f; } }
+  if (best) play('step', side(best), Math.max(.1, Math.min(.9, 22 / near)));
+}
+/** 「說明」裡的音量滑桿。 */
+export const mixer = icon => `<div class="mixOpts"><b>${icon('snd')} 音量</b>${[['master', '全部'], ...Object.entries(CATS).map(([k, [n]]) => [k, n])].map(([k, n]) => `<label><span>${n}</span><input type="range" data-vol="${k}" min="0" max="150" step="5" value="${Math.round(audio.vol[k] * 100)}"><output>${Math.round(audio.vol[k] * 100)}%</output></label>`).join('')}</div>`;
+const TRY = { master: 'sword', weapons: 'sword', orc: 'orcRoar', buildings: 'gateHit', ui: 'coin', battle: 'bell' };
+export function setupMixer(root) {
+  root.addEventListener('input', ({ target: t }) => { const k = t.dataset.vol; if (!k) return; audio.setVolume(k, t.value / 100); t.nextElementSibling.textContent = t.value + '%'; });
+  root.addEventListener('change', ({ target: t }) => { const k = TRY[t.dataset.vol]; if (k) { unlock(); play(k); } });
 }

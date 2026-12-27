@@ -22,7 +22,7 @@ export function makeSiege({G,LAY,to,view,play,calm}) {
       const shot={x:lead.x,y:1.4,z:lead.z,d:27,a:1.97,e:.29};
       for (const k in shot) to[k]=home[k]+(shot[k]-home[k])*u;
     }
-    if (!greeted && t>1.6) { greeted=true; play("horn"); }
+    if (!greeted && t>1.6) { greeted=true; play('waveStart'); }
     if (t<next) return;
     let front=Infinity;
     for (const f of G.foes) if (!f.dead && f.zone==='field') front=Math.min(front,f.z);

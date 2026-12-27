@@ -17,7 +17,7 @@ export const open = () => !LAY.city || G.cityHp <= 0, outside = f => LAY.city > 
 const live = f => !f.dead;
 /** 外城牆前面的人要不要先打外城門。 */
 export const cityGate = z => LAY.city && G.cityHp > 0 && z > CITY.z ? { z: CITY.z + 1.35, k: 'city' } : null;
-export function smashCity(d) { if (G.cityHp <= 0) return; G.cityHp -= d; if (G.cityHp > 0) return; hooks.alert('外城門破了！守軍退回內牆'); hooks.fx('chips', 0, 1.8, CITY.z); hooks.sfx('crash'); hooks.sfx('alarm', { x: 0, y: 2, z: CITY.z }); G.shakeHit = .3; }
+export function smashCity(d) { if (G.cityHp <= 0) return; G.cityHp -= d; if (G.cityHp > 0) return; hooks.alert('外城門破了！守軍退回內牆'); hooks.fx('chips', 0, 1.8, CITY.z); hooks.sfx('gateBreak'); hooks.sfx('alarm', { x: 0, y: 2, z: CITY.z }); G.shakeHit = .3; }
 
 // ---- 敵人 ----
 /** 外城牆外的敵人怎麼走。回傳 true 代表這一格已經處理完。 */

@@ -53,7 +53,7 @@ export function ragdoll(A, dt) {
 
 // ---- 近戰的打擊 ----
 /** 出手：rate 是 swing 每秒走多快。武器真的揮到了才執行 fn。 */
-export function blow(A, rate, fn) { A.swing = .01; A.poise = 1.6; nextMove(A); A.blow = { t: HIT / rate, fn }; }
+export function blow(A, rate, fn) { A.swing = .01; A.poise = 1.6; nextMove(A); if (!A.beast) hooks.sfx(A.orc ? 'orcSwing' : 'swing', A); A.blow = { t: HIT / rate, fn }; }
 /** 揮出去的武器落下、被打退的人滑行、命中的亮光退掉。每一格每人呼叫一次。 */
 export function land(A, dt) {
   if (A.poise) A.poise = max(0, A.poise - dt * .5); if (A.parry) A.parry = max(0, A.parry - dt / .38);
