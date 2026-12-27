@@ -17,12 +17,12 @@ function fittings(L, H, own) {
   for (const l of IN.loops) if (own(l.g)) { const B = l.y > 2 ? H : L, s = Math.sin(l.face), c = Math.cos(l.face), x = l.x + c * .75 + s * .35, z = l.z - s * .75 + c * .35; B.cyl('wood', x, l.y, z, .2, .24, .7, 9); for (let k = 0; k < 5; k++) B.beam('pale', V(x, l.y + .5, z), V(x + (k - 2) * .07, l.y + 1.25, z + (k % 2 - .5) * .12), .018, 4); }
 }
 /** 樓裡的東西。L 是底層，H 是樓上（城主在底層時會藏起來）。樓上絞盤、石堆、火盆；樓下兩側的射擊間。 */
-export function buildInside(L, H, up, cut) {
+export function buildInside(L, H, up) {
   if (!up.stage) return; const y = UPSTAIRS, s2 = up.stage > 1, G = LAY.gate; let B = L;
   // 看穿時留下的骨架：通道兩側矮牆、樓板的梁和殺人孔的木框
   for (const s of [-1, 1]) {
     B = L; B.box('stone', s * 2.62, -.1, -4.05, .5, .75, 8.7); const [bx, bz] = bedAt(s); B.box('dark', bx, .05, bz + 1.15, 1, .3, 2.5); B.box('straw', bx, .35, bz + 1.15, .9, .1, 2.4); B.box('canvas', bx, .45, bz + 2.1, .7, .12, .4);
-    if (!cut) if (s2) { for (const [q, f] of [[L, BASE], [H, LEVEL]]) { if (f === LEVEL) disc(q, 'wood', s * G.tx, G.tz, G.r - 1, f - .01, .14); else disc(q, 'flag', s * G.tx, G.tz, G.r - 1, f - .01, .1); } /* 地板伸進牆裡一點，牆腳才不會有縫 */ H.box('wood', s * 3, y - .13, -2.6, 1.9, .14, 1.15); }
+    if (s2) { for (const [q, f] of [[L, BASE], [H, LEVEL]]) { if (f === LEVEL) disc(q, 'wood', s * G.tx, G.tz, G.r - 1, f - .01, .14); else disc(q, 'flag', s * G.tx, G.tz, G.r - 1, f - .01, .1); } /* 地板伸進牆裡一點，牆腳才不會有縫 */ H.box('wood', s * 3, y - .13, -2.6, 1.9, .14, 1.15); }
     else { L.box('flag', s * 3.95, -.1, -4.1, 2.5, .11, 7.6); H.box('wood', s * 3.75, y - .13, -4.1, 2.8, .14, 7.5); for (const [q, f] of [[L, 0], [H, y]]) { q.box('stone', s * 5.25, f, -4.1, .3, .6, 7.8); q.box('stone', s * 4, f, -.3, 2.6, .6, .25); q.box('stone', s * (f ? 4 : 4.85), f, -7.9, f ? 2.6 : .7, .6, .25); } }
     B = H; B.box('dark', s * 2.2, y - .3, -4.05, .2, .28, 8.6); // 樓板的梁
   }
@@ -37,7 +37,7 @@ export function buildInside(L, H, up, cut) {
     const z = i ? -4.9 : -3.2, h = i ? .75 : 1.15; B.box('flag', s * 2.33, h - .2, z, .1, i ? 1.35 : 1.9, .8); B.holes.push([[s * 2.2, h, z], [s * (s2 ? 3.6 : 2.75), h, z], .08, i ? 1 : 1.5, { k: 'stone' }]);
     if (!i) { const x = s2 ? 6.2 : 4, q = s2 ? -2.2 : -2.3; B.cyl('dark', s * x, s2 ? BASE : 0, q, .24, .24, .5, 9); }
   }
-  if (!cut) fittings(L, H, g => g[0] === 'n' && g[1] < '2');
+  fittings(L, H, g => g[0] === 'n' && g[1] < '2');
 }
 /** 正面角塔的兩層房間。 */
 export function buildCorner(L, H) {

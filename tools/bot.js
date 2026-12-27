@@ -24,7 +24,7 @@ module.exports = (X, Q, K, LAY, E, D, BN, R, F) => {
   /** 每天的房屋選擇：錢夠用就留糧，請得起就請傭兵。pick 可固定某項選擇。 */
   function habits(pick = {}) {
     for (const [k, r] of Object.entries({ base: 'armory', hall: 'feast', lord: 'chamber', ...pick.rooms })) D.choose(k, r);
-    if (S.callers.length) R.admit(Math.random() * S.callers.length | 0); for (let i = 0; i < 3 && F.tomorrow() < 0; i++) if (!F.buyFood()) break;
+    if (S.callers.length) R.admit(Math.random() * S.callers.length | 0);
     const rich = S.stage > 2 || S.wave > 8; if (S.up.farm) E.choose('farm', pick.farm || (rich ? 'store' : 'sell'));
     if (S.up.smithy) E.choose('smithy', pick.smithy || (S.wave > 4 ? 'arrow' : 'shield')); if (S.up.market && S.gold > 200) E.invite('merc');
   }

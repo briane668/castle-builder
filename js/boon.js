@@ -1,5 +1,4 @@
 // 城主升級：每守住一波，從三張卡挑一張（打倒敵將那一波給四張）。只有好處，沒有代價。純規則，畫面在 main.js。
-import { healAll } from './medic.js';
 import { S, G, cap, force, enlist, save, lastWave } from './game.js';
 const { random, min } = Math;
 
@@ -20,7 +19,7 @@ export const BOON = {
   gold: { n: '戰利品', who: 'loot', icon: 'coin', d: () => `立刻拿到 ${spoils()} 金`, now: () => { S.gold += spoils(); } },
   vet: { n: '老兵來投', who: 'loot', icon: 'hir', d: '一名老兵免費加入，在內院等你安排', ok: () => force() < cap(), now: () => enlist(['archer', 'sword'][random() * 2 | 0]) },
   drill: { n: '全軍操練', who: 'loot', icon: 'star', d: '每名守軍都多記 2 次擊倒，更快升老兵和晉階', ok: () => S.men.length > 2, now: () => S.men.forEach(m => { m.kills += 2; }) },
-  heal: { n: '神醫路過', who: 'loot', icon: 'hurt', d: '休養中的傷兵立刻全部歸隊', ok: () => S.hurt.length, now: () => healAll() },
+  heal: { n: '繃帶備足', who: 'men', icon: 'hurt', max: 3, d: '傷兵包紮快三成，再上場時體力多 15%' },
 };
 const spoils = () => 60 + S.wave * 15;
 export const lv = k => S.boons[k] || 0;

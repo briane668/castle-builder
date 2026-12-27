@@ -177,3 +177,25 @@ export function ride(o, dt) {
 export const where = o => o.zone !== 'in' ? null : o.z < -20 && o.z > -30.6 && abs(o.x) < 5 ? 'keep' : abs(o.x) < 12 && o.z > -9.4 && o.z < .6 ? 'gate' : 'corner';
 /** 走在塔裡的樓梯上：頭頂有石頭蓋著，畫面要一起看穿。 */
 export const covered = o => o.zone === 'in' || LAY.city && abs(o.y - CITY.h) < .5 && ctowers().some(t => t[4] && hypot(o.x - t[1], o.z - t[2]) < t[3] - SHELL + .1) || !!o.lift && !o.lift.l.open || IN.steps.some(({ a, b }) => { const ux = b[0] - a[0], uz = b[2] - a[2], t = ((o.x - a[0]) * ux + (o.z - a[2]) * uz) / (ux * ux + uz * uz); return t > .1 && t < .95 && hypot(o.x - a[0] - ux * t, o.z - a[2] - uz * t) < .7 && abs(a[1] + (b[1] - a[1]) * t - o.y) < 1; });
+
+// ---- 剖面：每座建築有哪幾層 ----
+/** 會被剖開的建築：[中心 x, z, 半寬, 半深（0 代表圓形，半寬當半徑）, 各層地板…]。最後一個值是 null 代表再往上就完整保留。模型和人物都讀這裡。 */
+export function storeys() {
+  const st = LAY.stage, o = [], K = LAY.keep, G = LAY.gate; if (!st) return [[K.x, K.z, 3.6, 5.2, .06]];
+  o.push([K.x, (K.back + K.gal) / 2, K.w + 2.8, (K.gal - K.back) / 2 + .9, ...KEEPF.slice(0, min3(st))]);
+  if (st > 1) for (const s of [-1, 1]) o.push([s * G.tx, G.tz, G.r + .3, 0, BASE, LEVEL]);
+  if (LAY.barb >= 2) for (const s of [-1, 1]) { o.push([s * BARB.tx, BARB.tz, BARB.tr + .3, 0, BASE, null], [s * BARB.x, 4.6, 1.1, 3.6, BASE, null]); }
+  o.push([0, -3.75, st > 1 ? 11.4 : 5.8, 5.85, 0, LEVEL]); // 圓塔和外堡先比，剩下的都算城門樓
+  if (st < 3) return o; const X = LAY.wallOut, z = (LAY.wallZ + LAY.back) / 2, d = (LAY.wallZ - LAY.back) / 2;
+  for (const s of [-1, 1]) o.push([s * X, LAY.wallZ, LAY.cr + .4, 0, BASE, LEVEL], [s * X, LAY.back, LAY.cr * .86 + .4, 0, BASE, LEVEL], [s * X, z, 1.7, d, BASE, null], [s * X / 2 + s * 5, LAY.wallZ, X / 2 - 5, 1.7, BASE, null]);
+  o.push([0, LAY.back, X, 1.7, BASE, null]); if (!LAY.city) return o;
+  const C = CITY, m = (C.z + C.back) / 2, q = (C.z - C.back) / 2; for (const [, x, z, r, roof] of ctowers()) o.push([x, z, r + .3, 0, CLOW, roof ? C.h : null]);
+  for (const s of [-1, 1]) o.push([s * C.x, m, 1.3, q, CLOW, null], [s * C.x / 2, C.z, C.x / 2, 1.3, CLOW, null]); o.push([0, C.back, C.x, 1.3, CLOW, null]); return o;
+}
+const min3 = v => Math.min(3, v);
+/** 剖面可以選幾層。 */
+export const levels = () => storeys().reduce((a, r) => Math.max(a, r.slice(4).filter(v => v !== null).length), 1);
+/** 這座建築打開第 n 層時的地板高度；null 是不剖。沒有那麼高就停在最高的房間。 */
+export const floorAt = (r, n) => r[Math.min(r.length - 1, 4 + n)];
+/** (x, z) 在哪座建築裡。 */
+export const within = (L, x, z) => L.find(r => r[3] ? abs(x - r[0]) < r[2] && abs(z - r[1]) < r[3] : hypot(x - r[0], z - r[1]) < r[2]);

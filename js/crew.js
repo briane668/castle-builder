@@ -148,7 +148,7 @@ export function work(m, dt) {
   let f = null, fd = sword ? 1.9 : 1.4; for (const q of G.foes) if (alive(q) && !q.team && abs(q.y - m.y) < 1.2) { const d = hypot(q.x - m.x, q.z - m.z); if (d < fd) { fd = d; f = q; } } // 有人擋路先打
   if (f && f.zone !== 'climb' && f.zone !== 'field' && !(m.zone === 'B' && !sword && !m.job)) { // 正在撤出外堡的弓弩手不停下來打
     m.mv = 0; m.act = 'melee'; m.guard = sword ? .9 : 0; m.yaw = turn(m.yaw, atan2(f.x - m.x, f.z - m.z), dt * 9); if (m.cd < 0) { m.cd = 1; blow(m, 2, () => { if (!alive(f) || hypot(f.x - m.x, f.z - m.z) > 2.3) return; hooks.sfx('sword', m); if (sword && m.cls) return X.cleave(m, f); gash(f, f.x, f.y + 1.6, f.z, sin(m.yaw), cos(m.yaw)); X.hurtFoe(f, (sword ? 21 : 9) * (f.armor ? .6 : 1), m); if (f.dead && sword) slash(f, 0, sin(m.yaw), cos(m.yaw)); }); } return true; }
-  const j = m.job; if (!j) { const p = X.postOf(m); if (travel(m, p, dt)) { m.away = 0; m.y = p.y; m.zone = p.zone; } return true; }
+  const j = m.job; if (!j) { const p = m.door || X.postOf(m); if (travel(m, p, dt)) { m.away = 0; if (m.door) { m.door = null; X.place(m); return true; } m.y = p.y; m.zone = p.zone; } return true; }
   if (j.k === 'fight') { let b = null, d = 1e9; for (const q of G.foes) if (alive(q) && (q.zone === j.zone || j.zone === 'yard' && q.zone === 'stairs')) { const s = hypot(q.x - m.x, q.z - m.z) + (S.men.some(o => o !== m && o.hunt === q) ? 4 : 0); if (s < d) { d = s; b = q; } } m.hunt = b; if (b) Object.assign(j, meet(b)); } // 各找各的對手，不全擠在同一個人身上
   if (!travel(m, j, dt, j.k === 'fight' ? 1.2 : j.k === 'push' ? .5 : .15)) return true;
   if (j.k !== 'fight') m.yaw = turn(m.yaw, isSide(m.zone) ? Math.sign(m.x) * Math.PI / 2 : 0, dt * 9);

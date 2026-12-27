@@ -1,6 +1,6 @@
 // 倖存者幹活用的東西、糧食堆，和敵將掉在地上的戰利品。規則在 realm.js、food.js、loot.js。
 import * as T from '../lib/three.module.min.js';
-import { S, G } from './game.js';
+import { S, G, cap } from './game.js';
 import { ROLE } from './realm.js';
 import { LOOT } from './loot.js';
 import { partOf } from './armoury.js';
@@ -18,10 +18,10 @@ const GEAR = {
 };
 export function makeSettlers(scene, mats) {
   let g = null, key = null; const M4 = new T.Matrix4(), sack = new T.InstancedMesh(new T.LatheGeometry([[0, 0], [.24, .02], [.33, .16], [.31, .36], [.2, .5], [.08, .55], [.14, .66], [.02, .62]].map(p => new T.Vector2(...p)), 12), new T.MeshStandardMaterial({ roughness: 1 }), 18); sack.castShadow = sack.receiveShadow = true; sack.frustumCulled = false; scene.add(sack);
-  for (let i = 0; i < 18; i++) { const r = i < 8 ? 0 : i < 14 ? 1 : 2, c = i - [0, 8, 14][r], w = [4, 3, 2][r]; sack.setMatrixAt(i, M4.makeRotationY(i * 1.7).setPosition(2.7 + (c % w) * .66 + r * .33, r * .5, -18.9 + (c / w | 0) * .62 + r * .2)); sack.setColorAt(i, SACKS[i % 3]); } // 糧食堆：一袋約八份，看得出還剩多少
+  for (let i = 0; i < 18; i++) { const r = i < 8 ? 0 : i < 14 ? 1 : 2, c = i - [0, 8, 14][r], w = [4, 3, 2][r]; sack.setMatrixAt(i, M4.makeRotationY(i * 1.7).setPosition(2.7 + (c % w) * .66 + r * .33, r * .5, -18.9 + (c / w | 0) * .62 + r * .2)); sack.setColorAt(i, SACKS[i % 3]); } // 糧食堆：一袋養五個人，看得出養得起多少人
   return (crowd, shown, day) => {
     const k = S.folks.map(c => c.r).join(); if (k !== key) { key = k; if (g) { scene.remove(g); g.traverse(m => m.geometry && m.geometry.dispose()); } g = null; if (k) { const B = new Batch(); for (const c of S.folks) GEAR[c.r](B, ...ROLE[c.r].at); g = B.build(mats); scene.add(g); } }
-    if (g) g.visible = shown; sack.visible = shown; sack.count = Math.min(18, Math.ceil(Math.max(0, S.food) / 8)); if (!shown) return;
+    if (g) g.visible = shown; sack.visible = shown; sack.count = Math.min(18, Math.ceil(cap() / 5)); if (!shown) return;
     if (day) for (const m of [...G.folks, ...G.comers]) crowd.person(m);
     for (const o of G.loot) { const q = LOOT[o.k], c = new T.Color(q.hue), y = o.y + .02; if (q.arm === 'bow') crowd.seg('bow', o.x, y + .85, o.z, o.x + .25, y + 1.85, o.z, 0, 0, 1, c, 1.25, .2, 1.5); else if (q.arm === 'axe' || q.arm === 'hammer') crowd.seg(partOf(q.arm), o.x, y + .3, o.z, o.x + .12, y + 1.3, o.z, 1, 0, 0, c, 1.25, 1.25, 1); else if (q.arm) crowd.seg(partOf(q.arm), o.x, y + 1.35, o.z, o.x + .18, y + .37, o.z, 0, 0, 1, c, 1.25, 1.25, 1); else if (q.wear === 'boots') for (const s of [-1, 1]) crowd.seg('sabaton', o.x + s * .18, y + .12, o.z, o.x + s * .18, y + .22, o.z, s * .2, 0, 1, c, 1.7, 1.7, 1.7); else if (q.wear === 'cape') crowd.seg('cape', o.x, y + .25, o.z, o.x, y + 1.25, o.z, 0, 0, -1, c, 1.4); else if (q.wear === 'quiver') crowd.seg('quiver', o.x, y + .45, o.z, o.x + .3, y + 1.4, o.z, 0, 0, 1, c, 1.7, 1.7, 1.7); else crowd.seg('pauldron', o.x, y - .5, o.z, o.x, y + .5, o.z, 0, 0, 1, c, 1.5); }
   };

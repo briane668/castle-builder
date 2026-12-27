@@ -1,16 +1,16 @@
 // 內院房屋的用途：白天的選擇，和它們對下一場仗的影響。純規則，不碰畫面。
-import { S, G, UP, save, tradeDiscount } from './game.js';
+import { S, G, UP, save, tradeDiscount, force, cap } from './game.js';
 import { fit } from './layout.js';
 import { wardersKills } from './gate.js';
 import { pose } from './pose.js';
-import { vigor } from './food.js';
+import { grain } from './food.js';
 import { helpers } from './realm.js';
 
 /** 每棟房子最多一個選擇，寫在它的面板裡，每個白天都能改。第一項是預設。 */
 export const USES = {
   farm: {
     sell: { n: '賣糧', d: '守住這一波後收成換成金幣。' },
-    store: { n: '留糧', d: '這一波不賣糧。每級多存 10 份糧，守軍吃飽上陣，體力每級多 10%。' }
+    store: { n: '留糧', d: '不賣錢，留給守軍吃。每級多養得起 3 名守軍。' }
   },
   smithy: {
     arrow: { n: '破甲箭', d: '你和弓箭手的箭更能射穿重甲，每級都更痛。' },
@@ -24,19 +24,13 @@ export const GUESTS = {
 };
 export const freshUse = () => ({ farm: 'sell', smithy: 'arrow' });
 export const using = (k, v) => S.up[k] > 0 && S.use[k] === v;
-const manFresh = m => { const hp = foodHp(); m.max = m.max / (m.fed || 1) * hp; m.hp = m.max; m.fed = hp; };
 
 export function choose(k, v) {
-  if (!G.day || !S.up[k] || !USES[k] || !Object.hasOwn(USES[k], v)) return false;
-  S.use[k] = v; feed(); save(); return true;
+  if (!G.day || !S.up[k] || !USES[k] || !Object.hasOwn(USES[k], v) || k === 'farm' && v === 'sell' && fedOnly()) return false;
+  S.use[k] = v; save(); return true;
 }
-/** 糧食改變守軍的體力。拆穀倉、換選擇和開戰前都重算一次。 */
-export const feed = () => S.men.forEach(manFresh);
-
-/** 留糧時的體力倍率。磨坊把麥子磨成麵包，效果多一半。 */
-export const foodHp = () => vigor() * (using('farm', 'store') ? 1 + .1 * S.up.farm * (S.up.mill ? 1.5 : 1) : 1);
-/** 有麵包吃的傷兵當晚就能歸隊。 */
-export const bread = () => using('farm', 'store') && S.up.mill > 0;
+/** 現在的守軍要靠穀倉的存糧才養得起，不能改成賣糧。 */
+export const fedOnly = () => grain() > 0 && force() > cap() - grain();
 /** 弓箭射中重甲時留下的傷害比例，沒有破甲箭是 0.32。 */
 export const pierce = () => .32 + (using('smithy', 'arrow') ? .2 * S.up.smithy : 0);
 /** 步兵受傷的倍率。 */
@@ -51,8 +45,7 @@ export const stoneK = () => 1 + .2 * S.up.quarry;
 export const tally = (k, n = 1) => { G.deeds[k] = (G.deeds[k] || 0) + n; };
 export function deeds() {
   const d = G.deeds, o = [], add = (k, n, t) => { if (S.up[k] && n >= 1) o.push([k, t(Math.floor(n))]); };
-  if (using('farm', 'store')) add('farm', S.men.filter(m => !m.merc && m.max - m.hp >= m.max / m.fed).length, n => `${n} 人靠吃飽多出的體力撐了下來`);
-  if (bread()) add('mill', G.bodies.filter(m => m.wound && !m.merc).length, n => `麵包讓 ${n} 名傷兵當晚歸隊`);
+  if (using('farm', 'store')) add('farm', Math.min(grain(), force() - cap() + grain()), n => `存糧多養了 ${n} 名守軍`);
   add('homes', d.aide, n => `村民抬回 ${n} 名傷兵`);
   add('smithy', d.pierce, n => `破甲箭射中重甲 ${n} 次`); add('smithy', d.shield, n => `加固盾牌擋下 ${n} 點傷害`);
   add('lumber', woodMax() - (G.wood ?? woodMax()) - 170, n => `多備的木料替城門補回 ${n} 點耐久`);

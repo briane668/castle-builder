@@ -7,14 +7,13 @@ import { buildKeep } from './donjon.js';
 import { hollow, leaf } from './hollow.js';
 import { buildInside, buildOutside, buildCorner } from './gatehouse.js';
 import { INNER } from './gate.js';
-import { IN, LEVEL } from './inside.js';
+import { IN } from './inside.js';
 import { buildBarbican, outerLeaf } from './barbican.js';
 import { buildCity, sideGrille, GRILLES } from './cityview.js';
 import { buildHoard } from './hoarding.js';
 import { CITY, BARB, bayList, BAYW, LAY, TOWERH, CORNERH, WATCHH, MACH, SLOTS, wallTop, MED } from './layout.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z), smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const CUT = .72; // 剖面朝向預設鏡頭的角度
 
 /** 依材質收集三角形，最後合併，減少繪製次數。 */
 export class Batch {
@@ -57,14 +56,11 @@ export function ring(B, k, kin, cx, cz, r0, r1, y0, topFn, a0 = 0, a1 = Math.PI 
   }
   if (!full) for (const [a, s] of [[a0, -1], [a1, 1]]) { const t = topFn(a); B.quad('rubble', P(a, r0, y0), P(a, r1, y0), P(a, r1, t), P(a, r0, t), V(Math.cos(a) * s, 0, -Math.sin(a) * s), [[r0, y0], [r1, y0], [r1, t], [r0, t]]); }
 }
-/** 圓形樓板，可缺一塊扇形，邊緣不規則。 */
-export function disc(B, k, cx, cz, r, y, th, a0 = 0, a1 = Math.PI * 2, jag = 0) {
-  const n = 40, full = a1 - a0 > 6.28, c0 = full ? V(cx, y, cz) : V(cx - Math.sin(CUT) * r * .12, y, cz - Math.cos(CUT) * r * .12), P = [], uv = p => [p.x, p.z], dn = p => V(p.x, y - th, p.z);
-  for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; P.push(V(cx + Math.sin(a) * r, y, cz + Math.cos(a) * r)); }
-  const edge = (p, q) => { const o = []; for (let i = 0; i <= 7; i++) { const v = p.clone().lerp(q, i / 7); if (i && i < 7) { v.x += (noise(i * 3.7 + y, 1) - .5) * jag; v.z += (noise(i * 3.7 + y, 9) - .5) * jag; } o.push(v); } return o; };
-  const pts = full ? P : [...edge(c0, P[0]).slice(0, -1), ...P, ...edge(P[n], c0).slice(1)], hub = full ? c0 : V(cx - Math.sin(CUT) * r * .5, y, cz - Math.cos(CUT) * r * .5);
-  for (let i = 0; i < pts.length - 1; i++) {
-    const a = pts[i], b = pts[i + 1];
+/** 圓形樓板。 */
+export function disc(B, k, cx, cz, r, y, th) {
+  const n = 40, uv = p => [p.x, p.z], dn = p => V(p.x, y - th, p.z), hub = V(cx, y, cz), P = Array.from({ length: n + 1 }, (_, i) => V(cx + Math.sin(i / n * Math.PI * 2) * r, y, cz + Math.cos(i / n * Math.PI * 2) * r));
+  for (let i = 0; i < n; i++) {
+    const a = P[i], b = P[i + 1];
     B.quad(k, hub, a, b, hub, V(0, 1, 0), [uv(hub), uv(a), uv(b), uv(hub)]); B.quad('dark', dn(hub), dn(a), dn(b), dn(hub), V(0, -1, 0), [uv(hub), uv(a), uv(b), uv(hub)]);
     B.quad('rubble', a, b, dn(b), dn(a), a.clone().add(b).multiplyScalar(.5).sub(hub), [[i * .5, th], [i * .5 + .5, th], [i * .5 + .5, 0], [i * .5, 0]]);
   }
@@ -87,34 +83,14 @@ function ringMerlons(B, cx, cz, r, y, skip) { // 垛口在 30° 的倍數，人�
 }
 export function slit(B, x, y, z, a) { const dx = Math.sin(a), dz = Math.cos(a); B.box('flag', x + dx * .01, y - .15, z + dz * .01, .62, 1.9, .12, a); B.box('black', x + dx * .06, y, z + dz * .06, .16, 1.55, .1, a); B.box('black', x + dx * .06, y + .72, z + dz * .06, .44, .16, .1, a); }
 
-function drum(B, cx, cz, r, h, cut, o = {}) { // 圓塔：厚牆、樓板、屋頂平台、垛口
-  const inCut = a => { let d = ((a - CUT) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI; return Math.abs(d); }, w = 1.3, ph = h + 1.1;
-  const low = a => { const d = inCut(a); return d > w ? ph : 1 + (ph - 1) * smooth(w - .3, w, d) + (noise(a * 9, 3) - .3) * .8; }, top = cut ? low : () => ph, r0 = r - 1.1;
-  ring(B, 'stone', 'rplaster', cx, cz, r0, r, -2.6, a => Math.min(top(a), h), 0, Math.PI * 2, 72);
-  ring(B, 'stone', 'stone', cx, cz, r - .58, r + .08, h - .1, a => top(a) < h || (o.gap && Math.abs(Math.sin((a - o.gap) / 2)) < .085) ? h - .1 : top(a), 0, Math.PI * 2, 72);
+function drum(B, cx, cz, r, h, o = {}) { // 圓塔：厚牆、樓板、屋頂平台、垛口
+  const ph = h + 1.1, r0 = r - 1.1;
+  ring(B, 'stone', 'rplaster', cx, cz, r0, r, -2.6, () => h, 0, Math.PI * 2, 72);
+  ring(B, 'stone', 'stone', cx, cz, r - .58, r + .08, h - .1, a => o.gap && Math.abs(Math.sin((a - o.gap) / 2)) < .085 ? h - .1 : ph, 0, Math.PI * 2, 72);
   ring(B, 'stone', 'stone', cx, cz, r - .1, r + .35, -2.6, a => .1 + .2 * noise(a * 4, 1), 0, Math.PI * 2, 48); // 斜腳
-  ringMerlons(B, cx, cz, r + .08, ph, cut && (a => inCut(a) < w + .12));
-  const s0 = CUT + w - .05, s1 = CUT + Math.PI * 2 - w + .05, F = o.floors || [LEVEL];
+  ringMerlons(B, cx, cz, r + .08, ph);
   disc(B, 'wood', cx, cz, r0 + .1, .16, .1);
-  for (const y of F) cut ? disc(B, 'wood', cx, cz, r0 + .1, y, .3, CUT + 1, CUT + Math.PI * 2 - 1, .8) : 0;
-  cut ? disc(B, 'flag', cx, cz, r - .5, h + .02, .36, s0, s1, .8) : disc(B, 'flag', cx, cz, r - .5, h + .02, .36); // 比牆頂高一點，兩片石面才不會疊在一起閃爍
-  for (const [a, y] of o.slits || []) if (!cut || inCut(a) > w) slit(B, cx + Math.sin(a) * r, y, cz + Math.cos(a) * r, a);
-  if (cut) {
-    const f = F[0], bx = Math.sin(CUT + Math.PI), bz = Math.cos(CUT + Math.PI), torch = (a, y) => { const x = cx + Math.sin(a) * (r0 - .18), z = cz + Math.cos(a) * (r0 - .18); B.box('dark', x, y, z, .1, .5, .1); B.box('glow', x, y + .5, z, .16, .24, .16); };
-    torch(CUT + 2.4, 2.2); torch(CUT - 2.3, 2.2); torch(CUT + 2.7, f + 1.9);
-    ladder(B, V(cx + bx * 1.1 - .9, f, cz + bz * 1.1), V(cx + bx * 2 - .9, h - .1, cz + bz * 2), .35);
-    if (o.guard) { // 守衛室：桌子、板凳、酒桶
-      B.cyl('wood', cx + .3, .9, cz + .4, 1, 1, .1, 14); B.cyl('dark', cx + .3, .16, cz + .4, .14, .14, .8); B.cyl('glow', cx + .3, 1, cz + .4, .05, .04, .22, 6);
-      for (const a of [0, 2.1, 4.2]) B.cyl('dark', cx + .3 + Math.sin(a) * 1.5, .16, cz + .4 + Math.cos(a) * 1.5, .24, .24, .5, 9);
-      barrel(B, cx - 2.4, .16, cz - 1.6); barrel(B, cx - 1.7, .16, cz - 2.4); B.box('dark', cx + 2.2, .16, cz - 2, 1, .7, .7, -.7);
-      for (let i = 0; i < 4; i++) B.box('dark', cx - 2.7 + i * .35, f, cz - 1.5 - i * .3, .06, 2.1, .06, 0, .1);
-    } else { // 儲藏與寢室
-      for (const [x, z] of [[-1.9, -1.8], [-1.1, -2.5], [-2.5, -.9]]) barrel(B, cx + x, .16, cz + z);
-      B.box('wood', cx + .6, .16, cz - 2.3, 1.1, .8, .9, .2); B.box('wood', cx + .7, .96, cz - 2.3, .8, .6, .7, -.2); B.cyl('straw', cx + 1.6, .16, cz - .6, .5, .4, .7);
-      B.box('dark', cx - 1.6, f, cz - 1.4, 1, .45, 2.1, .6); B.box('canvas', cx - 1.6, f + .45, cz - 1.4, .92, .14, 2, .6);
-      for (let i = 0; i < 5; i++) B.box('dark', cx + .4 + i * .3, f, cz - 2.7, .05, 1.6, .05, 0, .12);
-    }
-  }
+  disc(B, 'flag', cx, cz, r - .5, h + .02, .36); // 比牆頂高一點，兩片石面才不會疊在一起閃爍
 }
 export function barrel(B, x, y, z) { B.cyl('wood', x, y, z, .36, .44, .5, 12); B.cyl('wood', x, y + .5, z, .44, .36, .5, 12); B.cyl('iron', x, y + .2, z, .425, .43, .07, 12); B.cyl('iron', x, y + .75, z, .43, .42, .07, 12); }
 export function ladder(B, a, b, w = .4, k = 'log') {
@@ -146,16 +122,15 @@ function timber(B, x, z, h, w = 1.75, rail = true) {
 function tent(B, x, z, r, ry) { const s = Math.sin(ry), c = Math.cos(ry), P = (u, y, v) => V(x + u * c + v * s, y, z - u * s + v * c), l = r * 1.3; for (const k of [-1, 1]) B.quad('canvas', P(k * r, 0, -l), P(k * r, 0, l), P(0, r * 1.35, l), P(0, r * 1.35, -l), V(k * c, 1, -k * s), [[0, 0], [1, 0], [1, 1], [0, 1]]); B.beam('log', P(0, r * 1.35, -l - .3), P(0, r * 1.35, l + .3), .06); }
 
 /** 建出某一階段的城堡。up.stage 決定輪廓，其他升級加在上面。尺寸讀 LAY，要先 applyStage。 */
-export function buildCastle(mats, up, cut) {
-  const kc = cut; if (cut === 'keep') cut = false; // 只掀開主塔
+export function buildCastle(mats, up) {
   const B = new Batch(), G = LAY.gate, st = up.stage, zf = .55, zb = G.back, w = 2.35, H = G.roof;
   const O = B, Q = new Batch(), Up = new Batch(), Co = new Batch(), In = new Batch(); { const B = Q; // 城門樓的外殼另外收，敵人進通道時會變半透明
   if (st >= 2) {
-    drum(B, -G.tx, G.tz, G.r, TOWERH, cut, { guard: 1, gap: Math.PI / 2, slits: cut ? [[-.5, 5.6], [.45, 5.6], [-1.3, 3.2], [0, 2.4], [-.9, 8]] : [] });
-    drum(B, G.tx, G.tz, G.r, TOWERH, cut, { gap: -Math.PI / 2, slits: cut ? [[.5, 5.6], [-.45, 5.6], [1.3, 3.2], [0, 2.4], [.9, 8]] : [] });
+    drum(B, -G.tx, G.tz, G.r, TOWERH, { gap: Math.PI / 2 });
+    drum(B, G.tx, G.tz, G.r, TOWERH, { gap: -Math.PI / 2 });
   }
   }
-  if (!cut) buildWalk(B, up);
+  buildWalk(B, up);
   if (st === 0) {
     for (const s of [-1, 1]) { for (const z of [-3.1, -5]) B.beam('log', V(s * 2.3, -.8, z), V(s * 2.3, z > -4 ? 6 : 4.36, z), .26, 8); B.beam('log', V(s * 2.3, 2.8, -5), V(s * 1.2, 4.2, -5), .1); }
     B.box('wood', 0, 4.24, -4, 5.4, .16, 2.4); for (const y of [4.55, 4.95, 5.35]) B.box('wood', 0, y, -2.95, 5, .32, .12); B.beam('log', V(-2.6, 5.85, -3.1), V(2.6, 5.85, -3.1), .14); ladder(B, V(1.9, 0, -7), V(1.9, 5, -5.2), .35);
@@ -165,20 +140,17 @@ export function buildCastle(mats, up, cut) {
     if (st === 1) {
       for (const s of [-1, 1]) { B.box('stone', s * (w + hw) / 2, -2.6, (zf + zb) / 2, hw - w, H + 2.6, zf - zb - .8); for (const [a, b] of [[zb, -6.85], [-5.15, zf]]) B.box('stone', s * (hw - .25), H, (a + b) / 2, .5, 1.05, b - a); for (let i = 0; i < 4; i++) { if (i === 2) continue; B.box('stone', s * (hw - .25), H + 1.05, zf - .5 - i * 2.6, .56, 1, 1.1); B.box('flag', s * (hw - .25), H + 2.05, zf - .5 - i * 2.6, .7, .13, 1.2); } B.box('rubble', s * (hw - .5), -2.6, zf + .1, 1.4, 4, .5); }
       B.box('flag', 0, H - .55, (zf + zb) / 2, hw * 2 + .3, .25, zf - zb + .3);
-    } else for (const s of [-1, 1]) { B.box('stone', s * (w + .6), -2.6, (zf + zb) / 2 - .1, 1.2, (cut ? 5 : H) + 2.6, zf - zb - .2); B.box('stone', s * 5.2, 0, zb + .45, 4.4, cut ? 4.6 : H - 1.5, 1); }
-    const arch = (z, th, h, ragged) => {
+    } else for (const s of [-1, 1]) { B.box('stone', s * (w + .6), -2.6, (zf + zb) / 2 - .1, 1.2, H + 2.6, zf - zb - .2); B.box('stone', s * 5.2, 0, zb + .45, 4.4, H - 1.5, 1); }
+    const arch = (z, th, h) => {
       const s = new T.Shape(); s.moveTo(-hw, -2.6); s.lineTo(-hw, h);
-      if (ragged) for (let i = 1; i < 12; i++) s.lineTo(-hw + i * hw * 2 / 12, h + (noise(i * 2.3, z) - .4) * .7);
       s.lineTo(hw, h); s.lineTo(hw, -2.6); s.lineTo(1.95, -2.6); s.lineTo(1.95, 2.5); s.absarc(0, 2.5, 1.95, 0, Math.PI, false); s.lineTo(-1.95, -2.6); s.closePath();
       B.geo('stone', new T.ExtrudeGeometry(s, { depth: th, bevelEnabled: false, curveSegments: 10 }), new T.Matrix4().setPosition(0, 0, z));
     };
-    arch(zf - .8, .8, cut ? 5 : H, cut); arch(zb, .8, H);
+    arch(zf - .8, .8, H); arch(zb, .8, H);
     for (let i = 0; i < 9; i++) { const a = Math.PI * (i + .5) / 9; B.box('flag', Math.cos(a) * 2.2, 2.5 + Math.sin(a) * 2.2 - .3, zf + .04, .8, .6, .16, 0, 0, a - Math.PI / 2); }
     O.box('wood', 0, -.12, (zf + zb) / 2, 4.6, .14, zf - zb - .1);
     for (let i = 0; i < 8; i++) { const z = -1.7 - i * .82; if (up.murder && (i === 1 || i === 3 || i === 5)) { for (const x of [-1.75, 0, 1.75]) B.box('flag', x, 4.55, z, x ? 1.2 : .9, .3, .82); } else B.box('flag', 0, 4.55, z, 4.7, .3, .82); }
-    if (cut) {
-      B.box('flag', 0, H - .28, zb + 1.3, 4.7, .3, 2.5);
-    } else {
+    {
       B.box('flag', 0, H - .28, (zf + zb) / 2, st === 1 ? hw * 2 - .08 : 4.7, .3, zf - zb - .08); // 縮進牆面裡、比牆頂高一點，不和牆共用同一個平面
       B.box('stone', 0, H, zf - .25, st === 1 ? hw * 2 : 4.7, 1.1, .5);
       for (const [x, m] of st === 1 ? [[-4.95, .9], [-2.92, .95], [-.97, .95], [.97, .95], [2.92, .95], [4.95, .9]] : [[0, 1.1], [-2.15, .6], [2.15, .6]]) { B.box('stone', x, H + 1.1, zf - .25, m, 1.05, .6); B.box('flag', x, H + 2.15, zf - .25, m + .1, .13, .7); }
@@ -187,10 +159,10 @@ export function buildCastle(mats, up, cut) {
       } else { const y = H - 3.5; B.box('cloth', 0, y, zf + .06, 1.5, 2.7, .06); B.box('straw', 0, y + 1.1, zf + .1, .24, 1.1, .05); B.box('straw', 0, y + 1.55, zf + .1, .8, .22, .05); }
     }
     B.box('stone', 0, H, zb + .25, st === 1 ? hw * 2 : 4.7, .9, .4);
-    buildOutside(B, up); buildInside(O, Up, up, cut);
+    buildOutside(B, up); buildInside(O, Up, up);
   }
-  if (st > 2 && !cut) buildCorner(O, Up);
-  const Fr = new Batch(); buildBarbican(B, Fr, up); if (up.city && !cut) buildCity(B, up);
+  if (st > 2) buildCorner(O, Up);
+  const Fr = new Batch(); buildBarbican(B, Fr, up); if (up.city) buildCity(B, up);
   // 城牆
   const lv = st >= 3, h = wallTop();
   for (const s of [-1, 1]) {
@@ -210,7 +182,7 @@ export function buildCastle(mats, up, cut) {
     const xt = lv ? xo - 3.1 : xo, zt = lv ? z - 3.1 : z; // 石牆只接到角塔外緣，塔裡是空的房間
     s < 0 ? run(-xt, z, -xi, z, 1) : run(xi, z, xt, z, 1);
     const e = lv ? 2.85 : 0; s < 0 ? run(-xo, zB + e, -xo, zt) : run(xo, zt, xo, zB + e); s < 0 ? run(0, zB, -xo + e, zB) : run(xo - e, zB, 0, zB);
-    if (lv) { drum(cut ? B : Co, s * xo, z, LAY.cr, CORNERH, false, {}); drum(B, s * xo, zB, LAY.cr * .86, CORNERH * .92, false, {}); }
+    if (lv) { drum(Co, s * xo, z, LAY.cr, CORNERH); drum(B, s * xo, zB, LAY.cr * .86, CORNERH * .92); }
     else { if (watch) timber(B, s * xo, z, WATCHH); else timber(B, s * xo, z, h, 1.2, false); timber(B, s * xo, zB, h + (st ? 2.3 : 0), 1.3, st > 0); }
     if (up.volley >= 2) {
       // 角塔外緣掛雙尾旗，旗杆旁放備用箭束。
@@ -245,12 +217,12 @@ export function buildCastle(mats, up, cut) {
     barrel(B, 13.7, 0, -17.4); B.box('wood', 13.6, 0, -16, .7, .55, .9, .1); for (let i = 0; i < 3; i++) B.cyl('canvas', 13.45 + i * .16, .55, -16.25 + i * .22, .07, .07, .2, 8);
   }
   if (st === 0) { house(B, LAY.keep.x, LAY.keep.z, 5.5, 8, 2.9, 0, 'wood', 'straw', 1); lodge(In); tent(B, -16.5, -16, 1.5, -.3); B.cyl('rubble', -6, 0, -17, .9, .8, .25, 9); B.cyl('glow', -6, .2, -17, .35, .05, .8, 6); }
-  const Kp = new Batch(); buildKeep(Kp, st, up.rooms, kc, up);
+  const Kp = new Batch(); buildKeep(Kp, st, up.rooms, up);
   if (up.barracks) { const bx = LAY.barrX; house(B, bx, -11.3, 4.6, 6, 3.3, 1.55); B.box('dark', bx + 3.9, 0, -13.5, .12, 1.3, 2.4); for (let i = 0; i < 5; i++) B.box('dark', bx + 4.1, 0, -14.4 + i * .45, .05, 2.4, .05, 0, 0, .12); }
   ring(B, 'rubble', 'rubble', 7.5, -14, .8, 1.15, 0, () => .95, 0, Math.PI * 2, 20); disc(B, 'black', 7.5, -14, .85, .5, .1); for (const s of [-1, 1]) B.box('dark', 7.5 + s, .9, -14, .16, 1.6, .16); B.beam('log', V(6.3, 2.4, -14), V(8.7, 2.4, -14), .12);
   for (const [x, z, r] of [[10.5, -17, 1], [11.6, -16.3, .75]]) B.cyl('straw', x, 0, z, r, r * .55, r * 1.3, 10);
   for (const [x, z] of [[-8.6, -11.2], [-7.8, -11], [8.7, -14.9]]) barrel(B, x, 0, z);
-  if (!cut) hollow({ O, Q, Co, Kp: kc ? new Batch() : Kp, Fr, Up, In }, up);
+  hollow({ O, Q, Co, Kp, Fr, Up, In }, up);
   const g = B.build(mats), shell = Q.build(mats).children.slice(); const front = Fr.build(mats).children.slice(); const extra = (q, k) => { const L = q.build(mats).children.slice(); if (L.length) g.add(...L); g[k] = L; }; extra(Up, 'high'); extra(In, 'in'); for (const m of g.in) m.userData.whole = 1; extra(Co, 'corner'); extra(Kp, 'keep'); if (shell.length) g.add(...shell); if (front.length) g.add(...front); g.shell = shell; g.front = front; for (const s of [-1, 1]) if (up.live) g.add(g[s] = buildCrest(mats, s, up.scars, up.hoard)); else g.add(...buildCrest(mats, s, [], up.hoard).children); return g;
 }
 
@@ -298,17 +270,6 @@ export function buildGate(mats, up) {
   const doors = [-1, 1].map(s => { const d = new T.Group(); d.position.set(s * 1.95, 0, LAY.doorZ); g.add(d); return d; });
   const setDoor = (lv, boards) => doors.forEach((d, i) => { d.children.slice().forEach(m => { d.remove(m); m.geometry.dispose(); }); const B = new Batch(); doorLeaf(B, i ? 1 : -1, up, dh, lv, boards); d.add(...B.build(mats).children); }); setDoor(0, 0);
   const F = LAY.flag; part(B => { B.cyl('rubble', F.x, 0, F.z, 1.5, 1.2, .6, 10); B.beam('log', V(F.x, .4, F.z), V(F.x, 10, F.z), .12); });
-  if (up.fallen) part(B => {
-    // 在旗座上加銘牌與花環，保持原有走道。
-    B.box('stone', F.x, .55, F.z + .68, 1.55, 1, .28);
-    B.box('iron', F.x, .67, F.z + .84, 1.34, .76, .06);
-    for (let i = 0; i < Math.min(12, up.fallen); i++)
-      B.box('straw', F.x - .49 + i % 6 * .195, .84 - Math.floor(i / 6) * .29, F.z + .89, .11, .14, .03);
-    for (let i = 0; i < 18; i++) {
-      const a = i * .35;
-      B.box(i % 3 ? 'green' : 'red', F.x + Math.sin(a) * .64, 1.09, F.z + Math.cos(a) * .38, .26, .13, .23, a);
-    }
-  });
   const fg = new T.PlaneGeometry(3.4, 2, 12, 4); fg.translate(1.7, 0, 0); const flag = new T.Mesh(fg, mats.standard); flag.position.set(F.x, 8.9, F.z); flag.castShadow = true; g.add(flag);
   const outer = up.barb && up.stage ? [-1, 1].map(s => part(B => outerLeaf(B, s, up.barb), s * 1.7, 0, BARB.gate)) : [];
   const city = up.city ? [-1, 1].map(s => part(B => outerLeaf(B, s, up.cgate ? 3 : 1), s * 1.7, 0, CITY.z)) : [], grilles = up.city ? GRILLES.map(([x, z, w]) => part(B => sideGrille(B, w), x, 0, z)) : [];

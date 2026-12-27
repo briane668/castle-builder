@@ -11,18 +11,17 @@ export function setupLedger(onSave, onFocus) {
     <input type="radio" name="banner" value="${i}"><span>${b.sign} ${b.name}</span></label>`).join('');
   function records() {
     const active = [...S.men].sort((a,b) => b.kills - a.kills);
-    const rows = [...active, ...S.hurt, ...S.memorial.slice().reverse()];
-    get('.counts').textContent = `在役 ${active.length}　休養 ${S.hurt.length}　住民 ${S.folks.length}　陣亡 ${S.memorial.length}`;
+    const rows = active;
+    get('.counts').textContent = `在役 ${active.length}　住民 ${S.folks.length}`;
     list.replaceChildren();
     for (const m of rows) {
       const row = document.createElement('div'), info = document.createElement('div');
       const captain = isCaptain(m), serving = S.men.includes(m);
-      const status = m.wave ? `第 ${m.wave} 波陣亡` : serving ? cls(m).n : '休養中';
+      const status = cls(m).n;
       const title = document.createElement('b');
       title.textContent = (captain ? '★ 隊長 ' : '') + m.name + ' · ' + RANK[rank(m)];
-      info.append(title, document.createElement('br'), `${m.from ? m.from + '逃來的' : ''}${status}　出戰 ${m.served || 0} 波　擊倒 ${m.kills} 人`);
+      info.append(title, document.createElement('br'), `${m.from ? m.from + '逃來的' : ''}${status}　出戰 ${m.served || 0} 波　擊倒 ${m.kills} 人${m.downs ? `　倒下 ${m.downs} 次` : ''}`);
       row.innerHTML = badge(m.cls || m.kind, cls(m).lv); row.append(info);
-      if (m.wave) row.className = 'fallen';
       function action(text, fn) {
         const b = document.createElement('button');
         b.type = 'button'; b.textContent = text; b.onclick = fn; row.append(b);

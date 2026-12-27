@@ -3,7 +3,6 @@ import { S, G, hooks, enlist, force, cap, save, lastWave } from './game.js';
 import { LAY, CITY } from './layout.js';
 import { NAMES } from './troops.js';
 import { pose } from './pose.js';
-import { feed } from './estate.js';
 const { random, hypot, atan2, min, max, PI, sin } = Math;
 
 export const foe = () => S.orcs ? '獸人' : '敵軍';
@@ -21,8 +20,8 @@ export const ROLE = {
   hunter: { n: '獵戶', icon: 'hunter', kind: 'archer', cls: () => S.wave > 6 ? 'sniper' : 'hunter', d: '搭箭很快的弓手。直接加入守軍。' },
   guard: { n: '弩衛', icon: 'pavise', kind: 'xbow', cls: () => S.wave > 6 ? 'bulwark' : 'pavise', d: '背著大盾逃出來。直接加入守軍。' },
   smith: { n: '鐵匠', icon: 'smithy', at: [-5.2, -13.4], act: 'melee', d: '每天替你磨武器，你的武器熟得快一半。' },
-  healer: { n: '醫婆', icon: 'hurt', w: 1, at: [12.6, -14.6], act: 'tend', d: '每守住一波，救回一名原本會陣亡的守軍。' },
-  farmer: { n: '農婦和孩子', icon: 'farm', w: 1, at: [-13.3, -17.3], act: 'tend', d: '開一塊菜園，每天多 8 份糧。' },
+  healer: { n: '醫婆', icon: 'hurt', w: 1, at: [12.6, -14.6], act: 'tend', d: '傷兵包紮快一倍，起身時體力也多兩成。' },
+  farmer: { n: '農婦和孩子', icon: 'farm', w: 1, at: [-13.3, -17.3], act: 'tend', d: '開一塊菜園，多養得起 4 名守軍。' },
   mason: { n: '石匠', icon: 'mason', at: [-6.2, -11], act: 'melee', d: '替你補強大門，城門耐久多 120。' },
   trader: { n: '行商', icon: 'trade', at: [6.6, -18], act: 'idle', d: '還知道哪條路走得通，每守住一波多 30 金。' },
   scout: { n: '斥候', icon: 'scout', at: [5, -11.4], act: 'idle', d: '夜裡摸進敵營動手腳，每波少一架雲梯。' },
@@ -35,7 +34,7 @@ const pick = L => L.splice(random() * L.length | 0, 1)[0];
 export function knock() {
   S.callers = []; if (!(S.wave % 2) || S.wave >= lastWave()) return; const all = Object.keys(ROLE), war = all.filter(r => ROLE[r].cls), work = all.filter(r => !ROLE[r].cls && !lives(r)), L = [], room = force() < cap();
   if (room) L.push(pick(war)); while (L.length < 3 && work.length) L.push(pick(work)); while (room && L.length < 3) L.push(pick(war));
-  const used = new Set([...S.men, ...S.hurt, ...S.folks].map(m => m.name)); for (const r of L) { const from = (ROLE[r].w ? WOMEN : NAMES).filter(n => !used.has(n)), name = pick(from) || '無名氏'; used.add(name); S.callers.push({ r, name, seed: random(), from: townOf(S.wave - (random() * 2 | 0)) }); }
+  const used = new Set([...S.men, ...S.folks].map(m => m.name)); for (const r of L) { const from = (ROLE[r].w ? WOMEN : NAMES).filter(n => !used.has(n)), name = pick(from) || '無名氏'; used.add(name); S.callers.push({ r, name, seed: random(), from: townOf(S.wave - (random() * 2 | 0)) }); }
 }
 
 // ---- 看得到的人 ----
@@ -54,7 +53,7 @@ export function admit(i) {
   const c = S.callers[i]; if (!G.day || !c) return null; const q = ROLE[c.r], g = G.comers.find(m => m.r === c.r && !m.kid && m.seed === c.seed) || { x: 0, z: front() }, rest = G.comers.filter(m => m !== g && m.kid !== g), kid = G.comers.find(m => m.kid === g); S.callers = []; let m;
   if (q.cls) { const cls = q.cls(); m = enlist(q.kind, { cls, name: c.name + (cls === 'knight' ? '爵士' : ''), seed: c.seed, served: 6, from: c.from }); m.arrive = [[0, g.z - 3], [0, -10.6], [m.x, m.z]]; m.x = g.x; m.z = g.z; m.y = 0; }
   else { S.folks.push({ ...c, wave: S.wave }); const [x, z] = q.at; m = Object.assign(g, { home: { x, y: 0, z }, arrive: [[0, g.z - 3], [0, -10.6], [x, z]] }); G.folks.push(m); if (kid) G.folks.push(kid); }
-  rest.forEach(o => { if (!o.kid) o.arrive = [[o.x * 1.5, front() + 12], [o.x * 2, front() + 38]]; o.leave = 1; }); G.comers = rest; feed(); save(); return { c, m };
+  rest.forEach(o => { if (!o.kid) o.arrive = [[o.x * 1.5, front() + 12], [o.x * 2, front() + 38]]; o.leave = 1; }); G.comers = rest; save(); return { c, m };
 }
 const turn = (a, b, k) => a + ((((b - a) % (2 * PI)) + 3 * PI) % (2 * PI) - PI) * min(1, k);
 /** 沿著路點走，走完回傳 true。 */
@@ -73,7 +72,5 @@ export function step(dt) {
 }
 /** 開戰後住在城裡的大人都去抬傷兵。 */
 export const helpers = () => G.folks.filter(m => !m.kid).map(m => body({ r: m.r, seed: m.seed, name: m.name }, { ...m.home, yaw: 0, home: m.home, zone: 'yard', wait: 0, folk: 1 }));
-/** 醫婆：救回戰績最好的那一位。要在點名之前呼叫。 */
-export function mercy() { if (!lives('healer')) return null; const m = G.bodies.filter(b => b.dead && !b.wound && !b.merc).sort((a, b) => b.kills - a.kills)[0]; if (!m) return null; m.wound = { t: 1, by: null, bed: -1, lay: 0, tend: 0, done: 1 }; return m.name; }
 /** 敵人會繞開住戶幹活的地方。 */
 export const props = () => S.folks.map(c => ROLE[c.r].at);
