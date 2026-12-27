@@ -21,6 +21,12 @@ export function setupLedger(onSave, onFocus) {
       const title = document.createElement('b');
       title.textContent = (captain ? '★ 隊長 ' : '') + m.name + ' · ' + RANK[rank(m)];
       info.append(title, document.createElement('br'), `${m.from ? m.from + '逃來的' : ''}${status}　出戰 ${m.served || 0} 波　擊倒 ${m.kills} 人${m.downs ? `　倒下 ${m.downs} 次` : ''}`);
+      for (const {wave,note} of m.memories || []) {
+        const memory = document.createElement('small');
+        memory.textContent = '第 ' + wave + ' 波 · ' + note;
+        memory.style.display = 'block';
+        info.append(memory);
+      }
       row.innerHTML = badge(m.cls || m.kind, cls(m).lv); row.append(info);
       function action(text, fn) {
         const b = document.createElement('button');

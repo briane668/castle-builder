@@ -88,6 +88,11 @@ function strikeFoes(h) { // 一劍掃過面前的人，一劍比一劍重；連�
   for (const f of G.foes) {
     if (!alive(f) || f.team || dist(h, f) > R || abs(f.y - h.y) > 1.8 || n >= many) continue; const dx = f.x - h.x, dz = f.z - h.z, d = hypot(dx, dz) || 1; if (!wh && d > .7 && (dx * sin(h.yaw) + dz * cos(h.yaw)) / d < .1) continue; if (stab && abs(dx * cos(h.yaw) - dz * sin(h.yaw)) > 1.1) continue; n++;
     const split = big || K === 'axe', block = f.shield && !split; gash(f, f.x - (block ? dx / d * .4 : 0), f.y + 1.6, f.z - (block ? dz / d * .4 : 0), dx / d * (1 + w * .6), dz / d * (1 + w * .6), block, { by: h, arm: K, big }); if (big && f.armor) hooks.fx('blood', f.x, f.y + 1.6, f.z, dx / d, dz / d); if (f.armor) hard = 1; else if (f.shield) wood = 1; const wall = f.zone === 'L' || f.zone === 'R' || isSide(f.zone) || f.zone === 'climb', out = isSide(f.zone) ? (f.zone === 'sL' ? -1 : 1) : f.zone === 'climb' && f.lad ? f.lad.fs || 0 : 0;
+    // 只在第一個接觸點迸出碎片，橫掃不重複堆疊粒子。
+    if (n === 1) {
+      if (block || f.armor) hooks.fx(block ? 'chip' : 'spark', f.x-dx/d*.36, f.y+1.55, f.z-dz/d*.36, -dx/d, -dz/d);
+      if (big && f.zone !== 'climb') hooks.fx('dust', f.x, f.y+.07, f.z, dx/d, dz/d);
+    }
     X.hurtFoe(f, W.dmg[i] * AR.power(K) * fury * (1 + S.up.bow * .2) * (f.armor ? W.armor : f.shield && !split ? W.wood : 1), h); if (f.dead) { dead++; const c = slash(f, big ? 2 : 1, dx / d, dz / d, K); if (c === 'half' || c === 'head' || c === 'pop') { if (!cut++) hooks.say({ x: f.x, y: f.y + .5, z: f.z }, { half: '腰斬！', head: '斬首！', pop: '砸爆！' }[c], 'hot'); } } else beat(f, .2);
     if (wall && (f.dead || (big && !f.boss && (!f.armor || f.hp < 70)))) { if (!f.dead) X.killFoe(f, h); f.falling = 1; f.vy = 3.4; if (out) f.vx = out * 5.6; else f.vz = 5.6; f.fallDir = -1; f.y += .3; off ||= f; offs++; h.kicks = (h.kicks || 0) + 1; }
     else if (split && f.shield && !f.dead) { splitShield(f, dx / d * 3, dz / d * 3); f.stag = .7; hooks.say(f, '盾牌劈開！', 'hot'); }

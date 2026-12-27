@@ -1,4 +1,5 @@
 // 把骨架畫成人。每種部件一個 InstancedMesh，百人同場也只有二十幾次繪製。
+import { miniature, carveMen } from './miniature.js';
 import { heroParts, lordParts, partOf } from './armoury.js';
 import { held, rank } from './arms.js';
 import { relic, has, LOOT } from './loot.js';
@@ -105,7 +106,8 @@ export class Crowd {
   /** fine：最多幾個人用精細的身體（figure.js），0 是都不用。
    *  still：畫不會再動的屍體，只往後加，不夠就變大。far：用簡化的模型。 */
   constructor(scene, cap = CAP, { still = false, far = false, fine: people = 0 } = {}) {
-    this.scene = scene; this.dirt = 0; this.still = still; this.w = NONE; this.wn = 0; this.wounds = { value: null }; this.room(still ? 64 : 24); if (!base) { base = geos(); for (const k in base) if (k !== 'xr' && !base[k].attributes.color) base[k] = paint(base[k], () => C(0xffffff)); } if (far && !rough) { rough = {}; for (const k in base) rough[k] = coarse(base[k], LAYER.unit.has(k) || k.startsWith('orc')); }
+    this.scene = scene; this.dirt = 0; this.still = still; this.w = NONE; this.wn = 0; this.wounds = { value: null }; this.room(still ? 64 : 24); if (!base) { base = geos(); if (miniature) carveMen(base,{merge,lathe,at,tint,box,paint}); for (const k in base) if (k !== 'xr' && !base[k].attributes.color) base[k] = paint(base[k], () => C(0xffffff)); } if (far && !rough) { rough = {}; for (const k in base) rough[k] = coarse(base[k], LAYER.unit.has(k) || k.startsWith('orc')); }
+    if (miniature) people = 0;
     if (people && !fine) fine = figureParts({ merge, lathe, at, tint, box, paint }); this.people = people; this.eye = null; this.fine = false;
     this.p = {}; const g = {}, all = people ? { ...base, ...fine } : base; for (const k in all) { const o = far ? rough[k] : all[k], c = g[k] = new T.BufferGeometry(); for (const a in o.attributes) c.setAttribute(a, o.attributes[a]); if (o.index) c.setIndex(o.index); }
     const std = new T.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: T.DoubleSide }), env = skyEnv(), metal = new T.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .45 }), steel = new T.MeshStandardMaterial({ vertexColors: true, roughness: .27, metalness: .88, envMap: env, envMapIntensity: 1.25, side: T.DoubleSide }), rings = mailMaterial(env), rag = new T.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: T.DoubleSide }), meat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .34, side: T.DoubleSide }); const cloth = std.clone(), skin = std.clone(), locks = std.clone(), rag2 = rag.clone(); skin.roughness = .56; torn(cloth, this.wounds, 1, 0, 0, 'cloth'); torn(skin, this.wounds, 1, 0, 0, 'skin'); torn(rag2, this.wounds, 1, 0, 1, 'cloth'); locks.roughness = .6; torn(locks, this.wounds, 1, 0, 0, 'hair'); const SKINNY = /_b$|head|orc|gob|hand|claw/; torn(std, this.wounds, 1); torn(rag, this.wounds, 1, 0, 1); torn(metal, this.wounds, .84, 0, 0, people ? 'metal' : ''); torn(steel, this.wounds, .84, 0, 0, people ? 'metal' : ''); torn(rings, this.wounds, .92); torn(meat, this.wounds, .6, 1);
@@ -199,7 +201,7 @@ export class Crowd {
     if (!plated) { this.bare = this.fine && L.nude[1]; sg('arm', 3, 5, L.sleeve, armWidth); sg('arm', 4, 6, L.sleeve, armWidth); sg('fore', 5, 7, L.sleeve, armWidth); sg('fore', 6, 8, L.sleeve, armWidth); this.bare = false; if (this.fine) this.hands(A, L, on, s, c, mailed, armWidth); sg('thigh', 9, 11, L.leg); sg('thigh', 10, 12, L.leg); sg('shin', 11, 13, L.leg); sg('shin', 12, 14, L.leg); }
     if (L.wrap) sg('wrap', L.wrap, L.wrap + 2, WHITE, armWidth * 1.02); if (L.drum && trunk && A.goal !== 'gate') { const q = [pel[0] + fx * .34 + U[0] * .14, pel[1] + fy * .34 + U[1] * .14, pel[2] + fz * .34 + U[2] * .14]; this.seg('wardrum', ...q, q[0] + U[0], q[1] + U[1], q[2] + U[2], fx, fy, fz, WHITE, S, S, S); if (A.orc) this.seg('dskulls', ...q, q[0] + U[0], q[1] + U[1], q[2] + U[2], fx, fy, fz, WHITE, S, S, S); if (!A.dead) for (const h of [7, 8]) { const v = P(h); this.seg('stick', ...v, v[0] + fx * .8, v[1] + .3, v[2] + fz * .8, 0, 1, 0, WHITE, S, S, S); } }
     for (const i of [13, 14]) if (on(i)) { const [x, y, z] = P(i); this.seg(L.boots || plated && !this.lite ? 'sabaton' : A.orc && !L.plate ? 'claw' : 'foot', x, y, z, x + U[0] * .1 * Z, y + U[1] * .1 * Z, z + U[2] * .1 * Z, fx, fy, fz, L.boots || (plated && !this.lite ? L.steel : A.orc && !L.plate ? L.foot || WHITE : WHITE), S, S, S); }
-    const top = (k, col, q = S) => { if (!on(2)) return; cut(2); this.seg(k, ...hd, hd[0] + U[0] * Z, hd[1] + U[1] * Z, hd[2] + U[2] * Z, fx, fy, fz, col, q, q, q); this.w = NONE; }; top(L.face || 'head', L.skin); if (L.helm && !A.bare) top(L.helm, L.hc); else if (!A.orc) top('hair', L.hair);
+    const top = (k, col, q = S) => { if (miniature) q *= A.orc ? 1.29 : 1.64; if (!on(2)) return; cut(2); this.seg(k, ...hd, hd[0] + U[0] * Z, hd[1] + U[1] * Z, hd[2] + U[2] * Z, fx, fy, fz, col, q, q, q); this.w = NONE; }; top(L.face || 'head', L.skin); if (L.helm && !A.bare) top(L.helm, L.hc); else if (!A.orc) top('hair', L.hair);
     if (L.av && !A.bare) top('aventail', LINK); if (L.ostrich && !A.bare) top('ostrich', WHITE, S);
     if (!trunk) { /* 肩甲留在身體上 */ } else if (L.cuir || L.coat && L.mail) tor('gpaul', L.mail && L.plate || L.steel, S * L.bulk * .97);
     else if (L.mail) { tor('pauldron', L.plate, S * L.bulk * 1.06); if (L.mail > 1) tor('chest', L.mail > 2 ? PLATE[2] : L.plate, S * L.bulk * 1.05); }
@@ -251,7 +253,12 @@ const DRESS = {
 /** 城主從敵將身上拿到的東西。 */
 function spoils() { const r = relic(held()), o = {}; if (r) o.edge = C(r.hue); if (has('plates')) Object.assign(o, { mail: 1, plate: C(LOOT.plates.hue) }); if (has('mantle')) o.warcape = C(LOOT.mantle.hue); if (has('quiver')) o.qc = C(LOOT.quiver.hue); if (has('boots')) o.boots = C(LOOT.boots.hue); return o; }
 function look(A) {
-  const o = suit(A); if (A.boss) { const c = C(A.boss.flag); return Object.assign(o, { boss: c, cape: c, big: 1.3, bulk: o.bulk * 1.12, sh: A.orc ? WHITE : c }, A.orc ? { helm: 'scrap' } : { helm: 'visored', hc: C(0xd8b04a), mail: 2, plate: C(0x656c76) }); }
+  const o = suit(A);
+  if (miniature && A.mine && !A.folk && !A.hero && !A.merc) {
+    o.top = C(({sword:0x1a386e, archer:0x1f5556, xbow:0x423661})[A.kind] || 0x315b91);
+    if (!A.tier) o.sleeve = C(0xc0a377);
+  }
+   if (A.boss) { const c = C(A.boss.flag); return Object.assign(o, { boss: c, cape: c, big: 1.3, bulk: o.bulk * 1.12, sh: A.orc ? WHITE : c }, A.orc ? { helm: 'scrap' } : { helm: 'visored', hc: C(0xd8b04a), mail: 2, plate: C(0x656c76) }); }
   const D = A.mine && !A.hero && !A.folk && DRESS[A.cls]; if (D) { const sh = using('smithy', 'shield') ? o.sh : D.sh || o.sh; Object.assign(o, D, { sh }); } if (!A.mine || A.hero || A.folk || !SAVE.up) return o;
   const { karm = 0, kmail = 0 } = SAVE.up; if (karm) Object.assign(o, { edge: EDGE[karm], big: (o.big || 1) + karm * .1, wood: BOW[karm], bow: o.bow + karm * .05 });
   return Object.assign(o, { mail: Math.max(o.mail || 0, kmail), plate: kmail ? PLATE[kmail] : o.plate });
@@ -261,7 +268,7 @@ function suit(A) {
   const tier = A.tier || 0, mail = C(0x8a8d91), plate = C(0xaeb3b8);
   if (A.garb) return { ...o, arm: 'axe', helm: null, robe: .7, ...GARB[A.garb] };
   if (A.folk) return { ...o, top: pick([0x7a6242, 0x5f6b46, 0x8c4a34, 0x8a7a58, 0x4f5f6e, 0xa08a5c], 2), sleeve: pick([0xc9bd9c, 0xb8a888, 0xd6ccb4], 3), leg: pick([0x5b4a36, 0x6a5a44, 0x4a4238], 4), helm: A.hat ? 'kettle' : r(6) > .55 ? 'hood' : null, hc: A.hat ? C(0xd8b868) : pick([0x6a5236, 0x54603c, 0x7a3f30], 8), arm: 'axe', robe: r(9) > .5 ? 1.05 : .7 };
-  if (A.hero) { const g = A.gear || 0, n = SAVE.taken || 0, rich = n < 2 || g > 1 ? {} : { mail: n < 5 ? 1 : 2, plate: PLATE[n < 5 ? 1 : n < 8 ? 2 : 3] }; return { ...o, bulk: 1.04, top: IVORY, sleeve: C(0xa8895a), leg: C(0x3e3a44), hair: C(0x4a3018), robe: .82, cape: C(0x2a4f9e), ...LORD[g], ...rich, lord: g + 1, fur: g > 0 || n > 4, arm: partOf(held()), ...spoils(), quiver: 1, bow: 1.05 + g * .08, wood: relic('bow') ? C(relic('bow').hue) : C([0x8a5a2c, 0xb07a35, 0x5a2a1a, 0xe0b040][g]) }; }
+  if (A.hero) { const g = A.gear || 0, n = SAVE.taken || 0, rich = n < 2 || g > 1 ? {} : { mail: n < 5 ? 1 : 2, plate: PLATE[n < 5 ? 1 : n < 8 ? 2 : 3] }; return { ...o, bulk: 1.04, top: IVORY, sleeve: C(0xa8895a), leg: C(0x3e3a44), hair: C(0x4a3018), robe: .82, cape: C(miniature ? 0x153d89 : 0x2a4f9e), ...LORD[g], ...rich, lord: g + 1, fur: g > 0 || n > 4, arm: partOf(held()), ...spoils(), quiver: 1, bow: 1.05 + g * .08, wood: relic('bow') ? C(relic('bow').hue) : C([0x8a5a2c, 0xb07a35, 0x5a2a1a, 0xe0b040][g]) }; }
   if (A.mine && !A.hero && (A.merc || using('smithy', 'shield') && A.kind === 'sword' && !A.iron)) { // 傭兵穿赭色皮衣；加固的盾牌釘滿鐵皮
     const L = suit({ ...A, merc: 0, iron: 1 }); if (A.merc) Object.assign(L, { top: C(0x8a4f1e), sleeve: C(0x5a4632), helm: 'kettle', hc: C(0x6d6a64), sh: C(0x8a4f1e) });
     if (A.kind === 'sword' && using('smithy', 'shield')) L.sh = C(0xc3c8cc); return L;

@@ -185,7 +185,7 @@ export function muster() { for (const m of S.men) if (m.raw) { const p = POSTS.f
 export const maxPort = () => S.stage < 1 ? 0 : 200 + 200 * S.up.port, maxDoor = () => 150 + 60 * S.stage + 130 * S.up.door + 100 * pathLevel('gate') + (R.lives('mason') ? 120 : 0);
 export const postOpen = p => (p.st || 0) <= S.stage && (!p.only || p.only === S.stage) && (!p.need || S.up[p.need] > 0 || (p.id[0] === 'T' && S.stage > 2));
 
-export function save() { try { localStorage.setItem(KEY, JSON.stringify({ ...S, men: S.men.map(m => ({ at: m.at, raw: m.raw, vet: m.vet, kind: m.kind, cls: m.cls, name: m.name, from: m.from, served: m.served, kills: m.kills, shots: m.shots, hits: m.hits, downs: m.downs, seed: m.seed })) })); } catch (_) { } }
+export function save() { try { localStorage.setItem(KEY, JSON.stringify({ ...S, men: S.men.map(m => ({ at: m.at, raw: m.raw, vet: m.vet, kind: m.kind, cls: m.cls, name: m.name, from: m.from, served: m.served, kills: m.kills, shots: m.shots, hits: m.hits, downs: m.downs, memories: m.memories, seed: m.seed })) })); } catch (_) { } }
 /** 開局的六個人：城門兩名、東西牆各一名弓箭手，內院兩名步兵。 */
 const START = ['C1', 'Y1', 'WL2', 'WR2', 'C2', 'Y2'];
 export function load(reset) {
@@ -239,12 +239,24 @@ export function protectedByCaptain(m) {
   return S.men.some(c => isCaptain(c) && hypot(c.x - m.x, c.y - m.y, c.z - m.z) <= 6);
 }
 function rollCall() {
-  const promoted = [];
+  const promoted = [], stories = [];
   for (const m of [...S.men, ...G.bodies]) {
     m.served = (m.served || 0) + 1;
+    const kills = m.kills - m.beforeKills, fell = (m.downs || 0) - m.beforeDowns;
+    const moments = [];
+    if (kills && !m.beforeKills) moments.push('第一次擊倒敵人');
+    else if (kills >= 3) moments.push('一戰擊倒 ' + kills + ' 人');
+    if (fell) moments.push(fell > 1 ? '負傷倒下 ' + fell + ' 次' : '在崗位上負傷');
+    if (rank(m) > m.beforeRank) moments.push('升為' + RANK[rank(m)]);
+    if (!moments.length && m.served === 1) moments.push('第一次守住城牆');
+    if (moments.length) {
+      const note = moments.join('，');
+      m.memories = [{ wave: S.wave, note }, ...(m.memories || [])].slice(0,3);
+      stories.push({ name:m.name, note, weight:moments.length*10 + (fell ? 5 : 0) + kills });
+    }
     if (rank(m) > m.beforeRank) promoted.push(m.name + '升為' + RANK[rank(m)]);
   }
-  return { promoted };
+  return { promoted, story: stories.sort((a,b)=>b.weight-a.weight)[0] };
 }
 
 
@@ -318,7 +330,7 @@ const WIDE = 25, RUNGS = [16.5, 19.6, 14, 18.1, 15.2]; // 敵人散開的寬度�
 /** 找一個沒有人在用的架梯位置，這面牆滿了就換另一面。 */
 function rung(side) { for (const s of [side, side === 'L' ? 'R' : 'L']) for (const a of LAY.bays.length ? GAPS : RUNGS) { const x = s === 'L' ? -a : a; if (!G.ladders.some(l => !l.gone && l.x === x) && !G.teams.some(t => t.wx === x)) return { side: s, wx: a }; } return null; }
 export function startWave() {
-  if (!G.day || S.wave >= lastWave()) return; finish(); save(); hireMercs(); E.muster(); D.garrison(); G.innerHp = W.maxInner(); G.barbHp = O.maxBarb(); G.cityHp = LAY.city ? C.maxCity() : 0; G.arch = [0, 0]; G.towned = 0; G.trapped = 0; { const at = G.warders; W.warders(); G.warders.forEach((o, i) => at[i] && Object.assign(o, { x: at[i].x, z: at[i].z, yaw: at[i].yaw })); } for (const m of S.men) { if (m.arrive) place(m); m.band = 0; m.beforeRank = rank(m); m.swing = 0; } G.day = false; const w = waveOf(S.wave), q = G.spawn, rush = w.tactic === 'rush', flank = w.tactic === 'flank'; G.t0 = G.t; G.waveKills = 0;
+  if (!G.day || S.wave >= lastWave()) return; finish(); save(); hireMercs(); E.muster(); D.garrison(); G.innerHp = W.maxInner(); G.barbHp = O.maxBarb(); G.cityHp = LAY.city ? C.maxCity() : 0; G.arch = [0, 0]; G.towned = 0; G.trapped = 0; { const at = G.warders; W.warders(); G.warders.forEach((o, i) => at[i] && Object.assign(o, { x: at[i].x, z: at[i].z, yaw: at[i].yaw })); } for (const m of S.men) { if (m.arrive) place(m); m.band = 0; m.beforeRank = rank(m); m.beforeKills = m.kills; m.beforeDowns = m.downs || 0; m.swing = 0; } G.day = false; const w = waveOf(S.wave), q = G.spawn, rush = w.tactic === 'rush', flank = w.tactic === 'flank'; G.t0 = G.t; G.waveKills = 0;
   const put = (kind, n, t0, gap) => { for (let i = 0; i < n; i++) q.push({ t: max(.5, t0 + (i / 4 + rnd(-.9, .9)) * gap * max(.2, .5 - S.wave * .0275)), kind, x: rnd(-WIDE, WIDE), z: LAY.spawnZ + rnd(-3, 7) }); };
   put('shield', w.shields, 1, 5); put('militia', w.militia, rush || !w.s ? 1 : 4, rush ? 3 : 5.5); put('bow', w.bows, 3, 5); put('knight', w.knights, 13, 6);
   if (w.chief) q.push({ t: 12, kind: w.chief.kind, boss: w.chief, x: rnd(-6, 6), z: LAY.spawnZ }); // 等第一架雲梯先走，登城者才有梯子可爬

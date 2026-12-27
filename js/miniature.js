@@ -1,0 +1,122 @@
+// 微縮版沿用骨架與碰撞範圍；網址加 ?classic=1 可回到細節版。
+import * as T from '../lib/three.module.min.js';
+export const miniature = new URLSearchParams(globalThis.location?.search).get('classic') !== '1';
+
+export function carveMen(parts, {merge, lathe, at, tint, box, paint}) {
+  // 木雕的切面和顏色直接烘在共用幾何上。
+  const carved = g => {
+    if (g.index) g = g.toNonIndexed();
+    g.computeVertexNormals();
+    return g;
+  };
+  const bead = (w,h,d,x,y,z,color) => tint(at(new T.IcosahedronGeometry(1,1).scale(w,h,d),x,y,z),color);
+  const face = lathe([[0,-.116],[.066,-.109],[.094,-.078],[.104,-.032],[.103,.048],[.082,.093],[0,.112]],12);
+  parts.head = merge([
+    paint(carved(face),(x,y)=>new T.Color(y<-.09?0xc68255:0xd8a177)),
+    tint(at(new T.ConeGeometry(.014,.022,4),0,-.032,.108,Math.PI/2),0xd88f5e),
+    ...[-1,1].flatMap(s=>[
+      bead(.017,.026,.019,s*.1,-.032,0,0xdb925f),
+      bead(.009,.018,.007,s*.042,-.017,.094,0x241822),
+      tint(at(box(.034,.007,.006),s*.041,.009,.096,0,s*.4,s*.29),0x35211c)
+    ])
+  ]);
+  const cap = lathe([[.09,-.015],[.113,.004],[.114,.054],[.088,.1],[.048,.12],[0,.125]],12);
+  const p = cap.attributes.position;
+  for(let i=0;i<p.count;i++) {
+    const x=p.getX(i), z=p.getZ(i), y=p.getY(i);
+    p.setY(i,y+Math.min(1,Math.max(0,1-y/.09))*(.65*z-.017+.19*x));
+  }
+  parts.hair = merge([carved(cap),...[-1,1].map(s=>bead(.012,.034,.027,s*.098,.006,.038,0xece1ce))]);
+  parts.foot = merge([tint(carved(lathe([[0,-.04],[.058,-.04],[.061,-.005],[.051,.026],[0,.043]],8).scale(1,1,2.16).translate(0,0,.06)),0x533226),
+    tint(at(new T.CylinderGeometry(.059,.05,.096,8),0,.064,0),0x6c4028)]);
+  // 肩、袖口與靴子加厚，盔甲連同徽章一起向外移。
+  for(const key of 'torso skirt mtorso mskirt cuirass fauld chest coat coatFar gpaul pauldron h_belt h_crest0 h_crest1 lmantle cape lcape harness plates'.split(' '))
+    parts[key]?.scale(1.23,1,1.24);
+  for(const key of 'arm fore thigh shin rarm rfore rthigh rshin mlimb'.split(' '))
+    parts[key]?.scale(1.37,1,1.37);
+  for(const key of ['torso','arm','thigh','skirt','shin']) parts[key]=carved(parts[key]);
+  parts.skirt = paint(parts.skirt,(x,y)=>new T.Color(y>.96?0xc1ac91:0xffffff));
+}
+
+export function paintTown(mats) {
+  // 保留石牆原有的潮痕和苔蘚，讓屋瓦和木料帶出日曬色差。
+  for(const m of Object.values(mats)) if(m?.bumpMap) m.bumpMap=null;
+  for (const key of ['stone','flag','rubble']) {
+    const m=mats[key];
+
+    m.color.setHex(key==='flag' ? 0xb3bcc3 : 0xbdcee1);
+  }
+  for(const key of ['wood','dark','log','pale']) mats[key].color.setHex(0xc2b6ad);
+  mats.glow.color.setRGB(4,1.35,.13);
+  for(const [key,color] of Object.entries({
+    roof:0x9e4640,shingle:0x844337,slate:0x314156,thatch:0xb18a4e,
+    plaster:0xd7c39a,canvas:0xd9c49e,cloth:0x183669,green:0x445128,
+    cabbage:0x75804a,dirt:0x775235,grit:0x978372
+  })) {
+    const m=mats[key]; if (key==='roof' || key==='shingle' || key==='thatch') {
+      m.color.setHex(key==='thatch'?0xd2c3ae:0xd49184);
+    } else { m.map=null; m.color.setHex(color); } m.flatShading=true;
+  }
+}
+
+// 火盆位置同時供城門模型與光暈使用。
+export function beacon(stage) {
+  return stage ? [2.89, 3.9, .96] : [2.3, 3.1, -2.38];
+}
+
+// 共用柔邊貼圖，避免為每支火把加入逐像素光源。
+export function siegeLight(scene, sky, sun, renderer) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 96;
+  const ctx = canvas.getContext('2d'), brush = ctx.createRadialGradient(48,48,0,48,48,48);
+  for (const [r,a] of [[0,1],[.1,.8],[.36,.32],[.68,.09],[1,0]])
+    brush.addColorStop(r,'rgba(255,255,255,'+a+')');
+  ctx.fillStyle = brush;
+  ctx.fillRect(0,0,96,96);
+  const map = new T.CanvasTexture(canvas);
+  function halo(color, blend) {
+    const sprite = new T.Sprite(new T.SpriteMaterial({map,color,blending:blend,depthWrite:false,toneMapped:false}));
+    scene.add(sprite);
+    return sprite;
+  }
+  const fires = [-1,1].map(sign=>({sign,glow:halo(0xff942b,T.AdditiveBlending)}));
+  const smoke = Array.from({length:10},()=>halo(0x262729,T.NormalBlending));
+  const dawn = new T.Color(0xc9b496), ash = new T.Color(0x687581);
+  const gold = new T.Color(0xffdfa8), steel = new T.Color(0xb9d4ff);
+  const rim = new T.DirectionalLight(0xffddb5,.36);
+  rim.position.set(5,2,-4);
+  scene.add(rim);
+  sky.color.setHex(0xb6cced);
+  sky.groundColor.setHex(0x876c60);
+  let time = 0;
+  return (dt, battle, distance, stage, spawnZ, hidden) => {
+    time += dt;
+    const fog = scene.fog;
+    fog.color.copy(dawn).lerp(ash,battle);
+    scene.background.copy(fog.color);
+    fog.near = Math.max(4,distance*.88);
+    fog.far = distance+95-32*battle;
+    sun.position.y = sun.target.position.y + 46 + 13*battle;
+    sun.color.copy(gold).lerp(steel,battle);
+    sun.intensity = 3.45 - 1.67*battle;
+    rim.intensity = .36 + .56*battle;
+    sky.intensity = 1.52 + .28*battle;
+    renderer.toneMappingExposure = .98 - .045*battle;
+    const [x,y,z] = beacon(stage);
+    for (const {sign,glow} of fires) {
+      const flicker = Math.sin(11*time+sign)*.11 + Math.sin(16*time)*.055;
+      glow.visible = !hidden;
+      glow.position.set(sign*x,y+.27,z+.18);
+      glow.scale.setScalar(3.7+flicker+1.4*battle);
+      glow.material.opacity = .72 + .15*battle + flicker;
+    }
+    smoke.forEach((p,i)=>{
+      p.visible = !hidden && battle>.04;
+      if(!p.visible) return;
+      const u = (time*.09+i*.2)%1;
+      p.position.set((i<5?-15:18)+u*8,1+u*17,spawnZ-5);
+      p.scale.setScalar(9+u*19);
+      p.material.opacity = battle*.62*Math.sin(u*Math.PI);
+    });
+  };
+}

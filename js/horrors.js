@@ -6,7 +6,7 @@ const { sin, cos, PI, abs } = Math, hash = (x, y = 0, z = 0) => { const q = sin(
 /** sculpt 給的話，臉用 figure.js 雕好的一整片皮，不用小零件拼。 */
 export function horrorParts({ merge, lathe, at, tint, box, paint, sculpt }) {
   const C = (h, k = 1) => new T.Color(h).multiplyScalar(k), P = {}, ball = (r, x, y, z, sx = 1, sy = 1, sz = 1, a = 9, b = 7) => at(new T.SphereGeometry(r, a, b).scale(sx, sy, sz), x, y, z), cone = (r, h, x, y, z, rx = 0, rz = 0, n = 5) => at(new T.ConeGeometry(r, h, n), x, y, z, rx, 0, rz);
-  const BONE = 0xb9a77c, OLD = 0x7d6c46, HOLE = 0x070505, EYE = new T.Color(2.6, 1.15, .12);
+  const BONE = 0xb9a77c, OLD = 0x7d6c46, HOLE = 0x070505, EYE = new T.Color(4.1, .66, .045);
   // 皮膚：深淺不均，摺縫發黑，幾塊潰爛的地方
   const hide = c => g => paint(g, (x, y, z) => { const n = sin(x * 71 + y * 43) * sin(z * 67 - y * 29), q = hash(Math.round(x * 38), Math.round(y * 38), Math.round(z * 38)); return q > .93 ? C(0x5c2a22) : C(c, .72 + .26 * n + q * .24); });
   const carved = (g, c) => { if (g.index) g = g.toNonIndexed(); const k = g.attributes.color.array.slice(), o = hide(c)(g), a = o.attributes.color.array; for (let i = 0; i < a.length; i++) a[i] *= k[i]; return o; };
@@ -17,7 +17,7 @@ export function horrorParts({ merge, lathe, at, tint, box, paint, sculpt }) {
     for (const s of [-1, 1]) {
       const blind = i === 3 && s > 0; L.push(tint(ball(sculpt ? .025 : .031, s * .05, .02, sculpt ? .09 : .088, 1.15, .8, .7), HOLE)); if (blind) for (const k of [-1, 0, 1]) L.push(tint(at(box(.006, .05, .008), .05 + k * .016, .02, .114, 0, 0, .3), 0x8c7a5a)); else L.push(eye(s * .048, .017, .106));
       L.push(skin(at(new T.ConeGeometry(.042, s > 0 && i % 2 ? .1 : .19, 4), s * .15, .02, -.03, -.5, 0, -s * 1.12)), ...sculpt ? [] : [skin(at(box(.1, .03, .05), s * .052, .046, .1, 0, 0, s * .42))]);
-      L.push(tint(cone(.017, i === 1 && s > 0 ? .035 : .1, s * .066, -.04, .142, .1, s * .22, 6), OLD)); // 獠牙，有的斷了
+      L.push(tint(cone(.019, i === 1 && s > 0 ? .04 : .123, s * .066, -.04, .142, .1, s * .22, 6), BONE)); // 獠牙，有的斷了
     }
     for (let k = 0; k < 9; k++) { const x = (k - 4) * .0165, up = k % 2, h = .022 + hash(k, i) * .026; if (hash(k * 3, i + 5) > .18) L.push(tint(cone(.0075, h, x, up ? -.05 : -.074, .139, up ? PI : 0, (hash(k, i + 2) - .5) * .7, 4), [BONE, OLD, 0x4d3c22][k % 3])); }
     L.push(tint(at(box(.011, .15, .012), [-.05, .04, .062, -.03][i], .02, .113, -.1, 0, [.5, -.4, .2, -.7][i]), 0x5e1a14)); for (const k of [-1, 0, 1]) L.push(tint(at(box(.036, .005, .01), [-.05, .04, .062, -.03][i] + k * .012, .03 + k * .035, .117, 0, 0, .3), 0x14100c)); // 縫起來的刀疤

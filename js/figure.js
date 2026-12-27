@@ -68,33 +68,81 @@ export function figureParts({ merge, lathe, at, tint, box, paint }) {
   // 眼睛在頭的正中間，鼻底和嘴往下排，成年人的比例。四張臉：方正、瘦長帶疤、歪鼻樑、年長
   const mix = (a, b, t) => C(a).lerp(C(b), max(0, min(1, t))), line = (x, y, x0, y0, x1, y1, w) => { const dx = x1 - x0, dy = y1 - y0, t = max(0, min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy))); return near(hypot(x - x0 - dx * t, y - y0 - dy * t), w * (1.15 - t * .5)); };
   const FACE = [{ w: .09, jaw: .008, chin: .017, hollow: .005, nose: 1, bend: 0, brow: 1, age: .45, hair: 0x33231a }, { w: .084, jaw: .003, chin: .02, hollow: .011, nose: 1.12, bend: 0, brow: 1.1, age: .75, scar: 1, hair: 0x2a1e18 }, { w: .093, jaw: .011, chin: .014, hollow: .004, nose: 1.18, bend: .006, brow: 1.3, age: .6, hair: 0x3a281a }, { w: .087, jaw: .005, chin: .016, hollow: .01, nose: 1.1, bend: -.002, brow: 1.05, age: 1.25, hair: 0x5a5048 }];
+  const browY = x => .026 + .15*(x-.012) - 11*max(0,x-.032)**2;
   FACE.forEach((q, i) => {
-    const N = q.nose, b = q.bend, rows = [.02, .25, .5, .72, .9, 1.04, 1.14, ...range(1.2, 2.32, 34), 2.42, 2.54, 2.7, 2.9, PI - .02];
-    const sk = skull(52, rows, [q.w, [.126, .131, .123, .129][i], .1], [
-      [.031, .01, .094, -.0125, .0155], [.026, .029, .096, .0095 * q.brow, .012], [.044, .027, .084, .009 * q.brow, .014], [0, .026, .099, .004, .012], [.076, .042, .045, -.007, .028],
+    const N = q.nose, b = q.bend, rows = [.02, .25, .5, .72, .9, 1.04, 1.14, ...range(1.2, 1.96, 23), ...range(1.98, 2.16, 10), ...range(2.19, 2.32, 4), 2.42, 2.54, 2.7, 2.9, PI - .02];
+    const sk = skull(56, rows, [q.w, [.126, .131, .123, .129][i], .1], [
+      [.031, .01, .094, -.0085, .0155], [.026, .029, .096, .005 * q.brow, .012], [.044, .027, .084, .004 * q.brow, .014], [0, .026, .099, .004, .012], [.076, .042, .045, -.007, .028],
       [b * .3, .013, .1, .012 * N, .0085, 1], [b, .001, .106, .013 * N, .008, 1], [b, -.01, .112, .0165 * N, .008, 1], [b * .8, -.0205, .117, .0205 * N, .0082, 1], [b * .4, -.0305, .12, .0205 * N, .0092, 1], [.0115, -.0335, .1, .0085 * N, .0068], [.0065, -.041, .108, -.005, .0046],
-      [.055, -.008, .068, .009, .018], [.049, -.05, .068, -q.hollow * .62, .023], [.061, -.07, .03, q.jaw, .028], [0, -.104, .076, q.chin, .02], [.024, -.1, .068, q.chin * .6, .02], [0, -.082, .088, -.0055, .0085],
+      [.055, -.008, .068, .004, .023], [.049, -.05, .068, -q.hollow * .32, .023], [.061, -.07, .03, q.jaw, .028], [0, -.104, .076, q.chin * .55, .028], [.024, -.1, .068, q.chin * .52, .026], [0, -.082, .088, -.0055, .0085],
       [0, -.057, .094, .0026, .01], [.013, -.0585, .091, .002, .009], [0, -.069, .092, .0034, .009], [.012, -.0685, .089, .002, .009], [.03, -.07, .082, -.0035, .008], [0, -.05, .1, -.0018, .005],
-      [.021, -.043, .096, -.0028 * q.age, .006], [.0275, -.054, .089, -.0034 * q.age, .007], [.031, -.0065, .089, .0028 * q.age, .007], [.031, -.0145, .087, -.003 * q.age, .006]], (y, z) => [y < 0 ? 1 - .29 * (-y) ** 1.9 : 1 - .03 * y, y < -.35 && z < 0 ? 1 - .3 * (-y - .35) : 1 + .3 * step(.45, .92, -y)], (x, y, z) => {
+      [.021, -.043, .096, -.0028 * q.age, .006], [.0275, -.054, .089, -.0034 * q.age, .007], [.031, -.0065, .089, .0028 * q.age, .007], [.031, -.0145, .087, -.003 * q.age, .006]], (y, z) => [y < 0 ? 1 - .18 * (-y) ** 1.9 : 1 - .03 * y, y < -.35 && z < 0 ? 1 - .3 * (-y - .35) : 1 + .3 * step(.45, .92, -y)], (x, y, z) => {
       const m = abs(x), F = step(.045, .07, z); let k = 1, c = C(SKIN); const a = q.age;
       c = mix(c, 0xb9705a, F * (.5 * near(hypot(x - b * .5, (y + .029)), .014) + .16 * near(hypot(m - .05, y + .02), .022))); c = mix(c, 0x8a5c4a, F * (.42 + .2 * a) * near(hypot((m - .031) / 1.5, y - .004), .0125)); // 鼻頭泛紅、眼周暗沉
       c = mix(c, 0x9c7a62, .28 * step(-.045, -.085, y) * step(.0, .05, z)); // 下巴比額頭暗
-      const lip = y + .0632 + m * m * 1.6 + .0012 * cos(x * 150), half = .026; if (m < half + .004 && F) { c = mix(c, 0x9c6351, .75 * step(half + .003, half - .008, m) * step(.0125, .0085, abs(lip) + m * .16)); c = mix(c, 0x35160f, 1 * near(lip, .0027) * step(half + .004, half - .002, m)); }
+      const lip = y + .062 - m * m * 2.1 + .0006 * cos(x * 150), half = .026; if (m < half + .004 && F) { c = mix(c, 0x9c6351, .75 * step(half + .003, half - .008, m) * step(.0125, .0085, abs(lip) + m * .16)); c = mix(c, 0x35160f, .92 * near(lip, .002) * step(half + .004, half - .002, m)); }
       k -= F * a * (.34 * line(m, y, .0165, -.036, .0335, -.066, .0032) + .26 * line(m, y, .021, -.0125, .043, -.011, .0028)); if (y > .046 && y < .085) k -= F * a * .17 * step(.06, .035, m) * max(0, sin((y - .046 + x * x * 1.5) * 2 * PI / .0125)) ** 3; // 法令紋、眼袋、抬頭紋
       k -= F * (.2 * line(m - b * .5, y, .0125, -.002, .0185, -.036, .004) + .7 * near(hypot(m - .0075, y + .0405), .0036)); // 鼻翼和鼻孔
       k -= F * .3 * a * line(m, y, .004, .024, .0065, .037, .0024); if (m > .047 && m < .068) k -= a * .22 * max(0, cos((y - .009) / (m - .036) * 11)) ** 4 * near(y - .009, .014); // 眉間、魚尾紋
-      const eb = y - (.0315 + .16 * (m - .012) - 5.2 * max(0, m - .032) ** 2 * 1), th = .0068 * (1 - .55 * step(.03, .056, m)); if (F && m > .009 && m < .058) c = mix(c, q.hair, .95 * step(th + .002, th - .0016, abs(eb)) * step(.009, .014, m) * (.82 + .18 * sin(x * 2600 + y * 1500))); // 眉毛
+      const eb = y - browY(m), th = .0058 * (1 - .55 * step(.03, .056, m)); if (F && m > .009 && m < .058) c = mix(c, q.hair, .42 * step(th + .002, th - .0016, abs(eb)) * step(.009, .014, m) * (.82 + .18 * sin(x * 2600 + y * 1500))); // 眉毛
       if (q.scar) { const e = line(x, y, .058, -.004, .03, -.06, .0032); c = mix(c, 0xc98a78, e * .9); k += e * .06 - .25 * line(x, y, .0605, -.005, .0325, -.061, .0016); }
-      if (y < -.108) k -= .18; return [k, c]; });
-    const eye = s => { const r = .0131, x = s * .031, y = .0095, z = .0785, ex = [x, y, z], tilt = s * .05; return [
-      paint(at(new T.SphereGeometry(r, 16, 14), 0, 0, 0, PI / 2), (X, Y, Z) => { const e = hypot(X, Y) / r; return Z < 0 ? C(0x3a2a22) : e < .2 ? C(0x060504) : e < .5 ? C([0x4a3a26, 0x47555a, 0x3f3322, 0x59646a][i], .7 + e) : e < .56 ? C(0x1d1712) : C(0xb8aa9a, Y > .003 ? .6 : .95 - e * .2); }).translate(...ex),
-      paint(at(new T.SphereGeometry(r * 1.1, 14, 7, 0, 2 * PI, 0, 1.31 + .07 * i % .1).scale(1.12, 1, 1), 0, 0, 0, .04, 0, tilt), (X, Y) => C(mix(SKIN, 0x8a5c4a, .45), Y < .0042 ? .5 : .95)).translate(...ex), // 上眼皮，邊緣是睫毛的暗線
-      paint(at(new T.SphereGeometry(r * 1.07, 14, 6, 0, 2 * PI, 0, 1.2).scale(1.12, 1, 1), 0, 0, 0, PI - .04, 0, tilt), (X, Y) => C(mix(SKIN, 0x9a6652, .5), Y > -.0058 ? .72 : .95)).translate(...ex)]; };
+      k -= .15 * step(-.097, -.12, y); return [k, c]; });
+    // 放寬下顎，減少橢球底部在正面形成的尖角。
+    const jaw = sk.attributes.position;
+    for (let j=0;j<jaw.count;j++) {
+      const y = jaw.getY(j);
+      jaw.setY(j,y + .014*step(-.093,-.13,y));
+    }
+    sk.computeVertexNormals();
+    // 眼白與眼皮連成一張曲面，兩端收尖並向眼窩內側退，虹膜朝正前方。
+    const surface = new T.Mesh(sk);
+    const ray = new T.Raycaster();
+    const eye = s => {
+      const positions = [], colors = [], indices = [], cols = 26;
+      const iris = [0x694322, 0x466478, 0x60452b, 0x68796e][i];
+      const bands = [-2.6,-1.6,-1.15,...range(-1,1,10),1.15,1.55,2.6];
+      bands.forEach((v,row) => {
+        for (let j=0;j<=cols;j++) {
+          const u = j*2/cols-1, dx = .016*u, arch = 1-u*u;
+          const dy = .001*u + arch*(v>0 ? .0053 : .0043)*v;
+          const depth = .093 - dx*.39 + .002*arch - .004*u*u - .006*max(0,abs(v)-1)*arch;
+          let col;
+          if (abs(v)>=1) {
+            col = C(v===1 ? 0x251710 : v===-1 ? 0x86503c : SKIN, v>1 ? .7 : .88);
+          } else {
+            const d = hypot(dx,dy-.00045);
+            col = d<.0034 ? C(0x181113) : d<.0062 ? C(iris,1-v*.55) : d<.007 ? C(0x342620) : C(0xe4d5bf,.75-.28*v-.38*u*u);
+            if (hypot(dx*s+.002,dy-.002)<.00125) col=C(0xfff2cd);
+          }
+          positions.push(s*(.031+dx),.009+dy,depth);
+          colors.push(col.r,col.g,col.b);
+          if (row && j) {
+            const a = row*(cols+1)+j, b = a-cols-1;
+            indices.push(...(s>0 ? [b-1,b,a,a,a-1,b-1] : [b-1,a,b,a,b-1,a-1]));
+          }
+        }
+      });
+      const g = new T.BufferGeometry();
+      g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+      g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+      g.setIndex(indices); g.computeVertexNormals();
+      // 在眉骨上取樣，讓眉尾順著每種臉型往後收。
+      const path = range(.012,.058,16).map(x => {
+        const y = browY(x);
+        ray.set(new T.Vector3(s*x,y,.16),new T.Vector3(0,0,-1));
+        return ray.intersectObject(surface,false)[0].point;
+      });
+      const brow = skinOf(6,path,(angle,p,j) => {
+        const t = j/(path.length-1), h = .0046*q.brow*(1-.75*t)*min(1,.25+j*.6)*(.95+.09*cos(j*4));
+        return [p.x,p.y+h*sin(angle),p.z+.0015*cos(angle)*s,.85+.45*t,q.hair];
+      });
+      return [g,brow];
+    };
     const ear = s => [skinOf(14, [0, .25, .5, .75, 1], (a, v) => { const w = [.0165, .018, .0145, .009, .001][v * 4], h = [.026, .0275, .023, .015, .001][v * 4], d = [0, .0075, .009, .0035, .002][v * 4], low = sin(a) < 0 ? .8 : 1; return [s * (d + .003), sin(a) * h * low, cos(a) * w * (sin(a) < -.3 ? .8 : 1), [.8, 1, .98, .78, .66][v * 4], 0xc98d70]; }).rotateX(-.16).rotateY(-s * .32).translate(s * (q.w - .003), -.008, -.006)];
     F['f_head' + (i || '')] = merge([neck(.054, SKIN), sk, ...eye(1), ...eye(-1), ...ear(1), ...ear(-1)]);
   });
   // 頭髮：一綹一綹，前短後長
-  F.f_hair = skinOf(56, [1, .985, .93, .86, .76, .64, .5, .35, .18, .02], (a, v, r) => { const f = cos(a), edge = f > .2 ? .93 + .72 * (1 - f) + .035 * sin(a * 7 + 1) + .05 * sin(a) : 1.48 - .75 * min(0, f) + .06 * sin(a * 13), th = edge * v, q = sin(a * 17 + sin(th * 5 + a * 3) * 1.6) * .7 + .3 * sin(a * 31), k = 1 + (r ? .02 + .022 * q * min(1, v * 2) : -.06); return [sin(th) * sin(a) * .1 * k, cos(th) * .134 * k, sin(th) * f * .108 * k - .006, .82 + q * .24]; });
+  F.f_hair = skinOf(56, [1, .985, .93, .86, .76, .64, .5, .35, .18, .02], (a, v, r) => { const f = cos(a), edge = f > .2 ? 1.03 + .57 * (1 - f) + .068 * sin(a * 5 + 1) + .028 * sin(a * 12) + .07 * sin(a) : 1.48 - .75 * min(0, f) + .06 * sin(a * 13), th = edge * v, q = sin(a * 17 + sin(th * 5 + a * 3) * 1.6) * .7 + .3 * sin(a * 31), k = 1 + (r ? .02 + .036 * q * min(1, v * 2) : -.06); return [sin(th) * sin(a) * .1 * k, cos(th) * .134 * k, sin(th) * f * .108 * k - .006, .82 + q * .24]; });
   // 兜帽：連著披肩的一整片布，前面留出臉
   { const R = curve([[-.29, .215], [-.2, .165], [-.12, .112], [-.05, .118], [.0, .1]]);
     F.f_hood = merge([skinOf(36, [-.29, -.282, -.25, -.2, -.16, -.12, -.09, -.06], (a, y) => { const f = near(y + .13, .05) * sin(y * 170 + sin(a * 3) * 2), h = step(-.12, -.27, y) * sin(a * 8 + sin(a * 3)), r = R(y) + f * .004 + h * .009; return [sin(a) * r, y - max(0, cos(a)) * .012 * (y > -.1), cos(a) * r * .97 - .01, .88 + f * .14 + h * .1]; }),
