@@ -1,4 +1,5 @@
 // 遊戲規則：建造、雇兵、守軍 AI、敵軍、箭矢。不碰畫面，畫面由 main.js 讀這裡的狀態。
+import { duty } from './daylife.js';
 import { CITY, SIDE, spurY, BARB, GAPS, bayList, bayOf, viaBay, PLOTS, PLOT_LIMIT, LAY, TOWERH, WATCHH, CORNERH, KEEPTOP, wallTop, POSTS, HERO, MACH, SLOTS, applyStage, groupOf, standAt, fit } from './layout.js';
 import { clamp, r2, turn } from './util.js';
 import { pose, hitActor, shieldOf } from './pose.js';
@@ -210,7 +211,7 @@ function mkMan(kind, at, o = {}) {
   const m = { kind, at, name: newName(), served: 0, kills: 0, shots: 0, hits: 0, seed: random(), ...o, mine: 1, act: kind === 'sword' ? 'melee' : kind === 'xbow' ? 'xbow' : 'bow', st: 'look', tm: random() * 2, t: random() * 9, bias: 0, cd: 0, phase: 0 }; arm(m);
   m.hp = m.max = manHp(m); m.tier = S.stage; place(m); pose(m); return m;
 }
-export function place(m) { m.spot = m.lift = m.arrive = null; m.rock = 0; const p = m.pt = spotOf(m.at); m.x = p.x; m.z = p.z; m.y = p.y; m.yaw = p.face; m.zone = p.zone; }
+export function place(m) { if (m.onDuty) { m.onDuty=false; m.mv=m.salute=0; } m.spot = m.lift = m.arrive = null; m.rock = 0; const p = m.pt = spotOf(m.at); m.x = p.x; m.z = p.z; m.y = p.y; m.yaw = p.face; m.zone = p.zone; }
 export const rank = m => m.kills >= 15 ? 2 : m.kills >= 5 || m.vet ? 1 : 0; // vet：軍械庫訓練出來的，一來就是老兵
 export const RANK = ['新兵', '老兵', '精銳'];
 export const banners = [
@@ -330,7 +331,7 @@ const WIDE = 25, RUNGS = [16.5, 19.6, 14, 18.1, 15.2]; // 敵人散開的寬度�
 /** 找一個沒有人在用的架梯位置，這面牆滿了就換另一面。 */
 function rung(side) { for (const s of [side, side === 'L' ? 'R' : 'L']) for (const a of LAY.bays.length ? GAPS : RUNGS) { const x = s === 'L' ? -a : a; if (!G.ladders.some(l => !l.gone && l.x === x) && !G.teams.some(t => t.wx === x)) return { side: s, wx: a }; } return null; }
 export function startWave() {
-  if (!G.day || S.wave >= lastWave()) return; finish(); save(); hireMercs(); E.muster(); D.garrison(); G.innerHp = W.maxInner(); G.barbHp = O.maxBarb(); G.cityHp = LAY.city ? C.maxCity() : 0; G.arch = [0, 0]; G.towned = 0; G.trapped = 0; { const at = G.warders; W.warders(); G.warders.forEach((o, i) => at[i] && Object.assign(o, { x: at[i].x, z: at[i].z, yaw: at[i].yaw })); } for (const m of S.men) { if (m.arrive) place(m); m.band = 0; m.beforeRank = rank(m); m.beforeKills = m.kills; m.beforeDowns = m.downs || 0; m.swing = 0; } G.day = false; const w = waveOf(S.wave), q = G.spawn, rush = w.tactic === 'rush', flank = w.tactic === 'flank'; G.t0 = G.t; G.waveKills = 0;
+  if (!G.day || S.wave >= lastWave()) return; finish(); save(); hireMercs(); E.muster(); D.garrison(); G.innerHp = W.maxInner(); G.barbHp = O.maxBarb(); G.cityHp = LAY.city ? C.maxCity() : 0; G.arch = [0, 0]; G.towned = 0; G.trapped = 0; { const at = G.warders; W.warders(); G.warders.forEach((o, i) => at[i] && Object.assign(o, { x: at[i].x, z: at[i].z, yaw: at[i].yaw })); } for (const m of S.men) { if (m.arrive || m.onDuty) { place(m); pose(m); } m.band = 0; m.beforeRank = rank(m); m.beforeKills = m.kills; m.beforeDowns = m.downs || 0; m.swing = 0; } G.day = false; const w = waveOf(S.wave), q = G.spawn, rush = w.tactic === 'rush', flank = w.tactic === 'flank'; G.t0 = G.t; G.waveKills = 0;
   const put = (kind, n, t0, gap) => { for (let i = 0; i < n; i++) q.push({ t: max(.5, t0 + (i / 4 + rnd(-.9, .9)) * gap * max(.2, .5 - S.wave * .0275)), kind, x: rnd(-WIDE, WIDE), z: LAY.spawnZ + rnd(-3, 7) }); };
   put('shield', w.shields, 1, 5); put('militia', w.militia, rush || !w.s ? 1 : 4, rush ? 3 : 5.5); put('bow', w.bows, 3, 5); put('knight', w.knights, 13, 6);
   if (w.chief) q.push({ t: 12, kind: w.chief.kind, boss: w.chief, x: rnd(-6, 6), z: LAY.spawnZ }); // 等第一架雲梯先走，登城者才有梯子可爬
@@ -712,7 +713,7 @@ export function step(dt) {
       const was = m.swing; m.swing = phase < 1.6 ? (phase % .8) / .8 : 0; if (m.swing < was || !m.move) nextMove(m); m.poise = phase < 3 ? 1 : 0; // 白天操練
     } else if (m.kind === 'sword') footman(m, dt);
     else shooter(m, dt * D.haste() * C.supplied(m));
-    if (!G.day) skirt(m); pose(m); }
+    if (!G.day) skirt(m); else duty(m,S.men,G.hero,G.t,dt,S.scars.wall); pose(m); }
   if (!G.day) D.loops(dt); W.wardersStep(dt); H.wallStep(dt); O.portersStep(dt); C.townStep(dt);
   for (const m of G.aides) skirt(m, 1); for (const m of [...G.bodies]) { m.deadT += dt; if (!M.patient(m, dt)) ragdoll(m, dt); } stepProps(dt); gibsStep(dt); deadStep(dt);
   if (G.day) return mend(dt); watchDoor(); const wt = G.t - G.t0;

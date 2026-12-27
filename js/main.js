@@ -35,7 +35,7 @@ import { makeGear, fx, drawBits, stainMesh } from './props.js';
 import { trebs } from './camp.js';
 import { makeShoulder } from './shoulder.js';
 import { makeCamp, campTags } from './campview.js';
-import { pose } from './pose.js';
+import { pose, HIT } from './pose.js';
 import { PLOTS, PLOT_LIMIT, LAY, MACH, SLOTS, wallTop, applyStage, floors, stands, tiles } from './layout.js';
 import * as X from './game.js';
 import { start, inp } from './lord.js';
@@ -90,14 +90,32 @@ function fade(dt) { enter(dt); const hall = !G.day && !eye.on && W.hall().length
 function rebuild() { layLand(); terr.trample?.(S.wave); paintFlag(); drop(castle); if (gate) drop(gate.g); engs.forEach(drop); engs = G.eng.map(e => { const g = buildEngine(mats, e); g.e = e; scene.add(g); return g; }); castle = buildCastle(mats, ups()); gate = buildGate(mats, ups()); shellVeil.reset(); frontVeil.reset(); scarKey.length = 0; scene.add(castle, gate.g); G.hero.gear = S.up.bow; G.hero.look = null; vill.rebuild(ups()); }
 
 // ---- 戰鬥痕跡：有變化才重建那一塊；白天有工人在修 ----
-const crew = new Map(); let keepScar = null, keepHurt = 0;
+const masonry = new T.Color(0xaaa394), crew = new Map(); let keepScar = null, keepHurt = 0;
 function scarTick(dt) {
   if (cine) { for (const [, c] of crew) drop(c.g); crew.clear(); return; } const lv = doorLv(), k = lv + '/' + S.scars.boards; if (k !== scarKey[0]) { scarKey[0] = k; gate.setDoor(lv, S.scars.boards); }
   [-1, 1].forEach((s, i) => { const k = S.scars.wall.filter(g => g.x * s > 0).map(g => `${g.x},${g.n},${g.fix * 12 | 0}`).join(); if (k === scarKey[i + 1]) return; scarKey[i + 1] = k; const o = castle[s]; castle.remove(o); o.traverse(m => m.geometry && m.geometry.dispose()); castle.add(castle[s] = buildCrest(mats, s, S.scars.wall, S.up.hoard)); });
   const kl = D.keepLv(); if (kl !== keepHurt) { keepHurt = kl; drop(keepScar); scene.add(keepScar = buildKeepScar(mats, S.stage, kl)); }
   const L = G.day && !blue && cut === false ? sites() : []; for (const [k, c] of crew) if (!L.includes(k)) { drop(c.g); crew.delete(k); }
-  for (const k of L) { let c = crew.get(k); if (!c) { const door = k === 'door', pile = k.pile, g = door || pile ? null : buildTrestle(mats, k.x); if (g) scene.add(g); const m = (x, y, z, yaw, i) => ({ x, y, z, yaw, act: 'melee', mine: 1, kind: 'archer', seed: (i * .37 + .11) % 1, t: i, swing: 0 }); c = { g, knock: 0, at: door ? [0, 1.5, LAY.doorZ] : pile ? [k.x + (k.fs || 0) * k.run, .5, k.z + (k.fs ? 0 : k.run)] : [k.x, wallTop() + .6, LAY.wallZ + .9], men: pile ? [-1, 1].map(e => m(k.x + (k.fs ? k.fs * (k.run + .7) : e), 0, k.z + (k.fs ? e : k.run + .7), k.fs ? -k.fs * PI / 2 : PI, e + 6)) : door ? [m(-1, 0, LAY.doorZ - 1.5, -PI / 2, 1), m(1, 0, LAY.doorZ - 1.6, PI / 2, 2)] : [m(k.x - .6, g.y, g.z, PI, 3), m(k.x + .7, g.y, g.z, PI, 4)] }; crew.set(k, c); }
-    for (const m of c.men) { m.t += dt; m.swing = m.t * 1.4 % 1; pose(m); crowd.person(m); } c.knock -= dt; if (c.knock < 0 && !document.hidden) { c.knock = 1.1; hooks.fx('chip', ...c.at); if (!tour) play('hammer'); } }
+  for (const k of L) { let c = crew.get(k); if (!c) { const door = k === 'door', pile = k.pile, g = door || pile ? null : buildTrestle(mats, k.x); if (g) scene.add(g); const m = (x, y, z, yaw, i) => ({ x, y, z, yaw, act: 'melee', mine: 1, folk: 1, repair: true, move:'chop', kind: 'archer', seed: (i * .37 + .11) % 1, t: i, swing: 0 }); c = { g, knock: 0, at: door ? [0, 1.5, LAY.doorZ] : pile ? [k.x + (k.fs || 0) * k.run, .5, k.z + (k.fs ? 0 : k.run)] : [k.x, wallTop() + .6, LAY.wallZ + .9], men: pile ? [-1, 1].map(e => m(k.x + (k.fs ? k.fs * (k.run + .7) : e), 0, k.z + (k.fs ? e : k.run + .7), k.fs ? -k.fs * PI / 2 : PI, e + 6)) : door ? [m(-1, 0, LAY.doorZ - 1, 0, 1), m(1, 0, LAY.doorZ - 1, 0, 2)] : [m(k.x - .6, g.y, g.z, PI, 3), m(k.x + .7, g.y, g.z, PI, 4)] }; crew.set(k, c); }
+    if (c.g && LAY.stage > 2) {
+      // 石牆修繕時，搬運工沿牆外走到梯腳，卸石後空手折返。
+      const a=c.porter ??= {folk:1,mine:1,unarmed:1,kind:'archer',seed:.42,t:0,y:0,phase:0};
+      a.t+=dt;
+      const t=a.t%6, loaded=t<3;
+      a.x=k.x+1.9; a.z=c.g.z+1.65+Math.abs(t-3)*1.35;
+      a.yaw=loaded?PI:0; a.mv=.9; a.phase+=dt*4.6; a.act=loaded?'carry':'idle';
+      pose(a); crowd.person(a);
+      if (loaded) {
+        const j=a.j;
+        crowd.bit((j[21]+j[24])/2,(j[22]+j[25])/2-.08,(j[23]+j[26])/2,.52,masonry);
+      }
+    }
+    c.knock -= dt;
+    for (const m of c.men) {
+      const prev=m.swing; m.t += dt; m.swing = m.t * 1.4 % 1; pose(m); crowd.person(m);
+      if (prev < HIT && m.swing >= HIT && c.knock <= 0 && !document.hidden) { c.knock = 1.1; hooks.fx('chip', ...c.at); if (!tour) play('hammer'); }
+    }
+  }
 }
 hooks.mended = () => { X.save(); hooks.alert('城牆和城門都修好了'); };
 
@@ -534,7 +552,7 @@ const HOT = new T.Color(4, 5, 5), INNER = new T.Color(.6, 14, 34); let night = 0
   chase(); if (tour) to.a += dt * .16; keyCam(dt); camera(dt); if (G.heroHurt) { G.heroHurt = 0; shakeT = .5; const h = $('#hurt'); h.style.opacity = 1; setTimeout(() => h.style.opacity = 0, 120); }
   night += ((G.day ? 0 : 1) - night) * min(1, dt * .8); const sx = G.day ? min(48, max(0, Math.round(C.x / 12) * 12)) : 0, sz = G.day && sx ? 9 - Math.round(sx / 12) * 8 : 9; sun.target.position.set(sx, 0, sz); sun.position.set(sx - 46 - night * 12, 74 - night * 16, sz + 46); sun.color.setRGB(1, .9 - night * .08, .74 - night * .16); sky.intensity = 2.1;
   if (lightSiege) lightSiege(dt,night,C.d*fit(),S.stage,LAY.spawnZ,!!inner || cut!==false);
-  fade(dt); updateGate(gate, G, G.t); drawGear(); crowd.lite = far() > 62; crowd.eye = cam.position; crowd.view = sight.setFromProjectionMatrix(sightM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); crowd.zoom = Math.tan(cam.fov * Math.PI / 360); crowd.begin(); drawRack(crowd); drawSettlers(crowd, !cine && !blue, G.day && cut !== 'keep'); /* 拉遠就省掉護肘、護膝這些小件 */ if (cine) cineTick(dt); scarTick(dt); vill.draw(dt, crowd, G.day && !cine && !blue); foeCamp.draw(dt, crowd, !cine && !blue && cut === false);
+  fade(dt); updateGate(gate, G, G.t); drawGear(); crowd.lite = far() > 62; crowd.eye = cam.position; crowd.view = sight.setFromProjectionMatrix(sightM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); crowd.zoom = Math.tan(cam.fov * Math.PI / 360); crowd.begin(); drawRack(crowd); drawSettlers(crowd, !cine && !blue, G.day && cut !== 'keep'); /* 拉遠就省掉護肘、護膝這些小件 */ if (cine) cineTick(dt); scarTick(dt); vill.draw(dt, crowd, G.day && !cine && !blue, fx); foeCamp.draw(dt, crowd, !cine && !blue && cut === false);
   for (const g of engs) aimEngine(g.head, g.e); if (!cine && !blue) { for (const m of S.men) if (shown(m, cut)) { crowd.person(m, X.isCaptain(m)); if (m.zone === 'in' && G.day && cut === false) crowd.xray(m, INNER); if (m.rock) held(m); } if (cut === false || cut !== 'keep' && shown(G.hero, cut)) war.hero(crowd); for (const g of lodgers()) if (shown(g, cut)) { g.t += dt; pose(g); crowd.person(g); } } if (!cine && !blue && (glass > 0 || eye.on || cut !== false)) for (const o of G.warders) if (shown(o, cut)) { pose(o); crowd.person(o); if (o.rock) held(o); } if (!cine && !blue && cut !== 'keep') for (const o of G.porters) if (!o.gone && shown(o, cut)) { pose(o); crowd.person(o); } if (!cine && !blue && cut !== 'keep') for (const o of [...G.towners, ...G.watch, ...G.masons, ...G.bowmen]) if (!o.gone && shown(o, cut)) { pose(o); crowd.person(o); if (o.rock) held(o); if (o.load) { const j = o.j, c = Math.cos(o.yaw), q = Math.sin(o.yaw); for (let i = 0; i < 5; i++) crowd.arrow((j[21] + j[24]) / 2 + c * .7, (j[22] + j[25]) / 2 + (i % 3) * .08, (j[23] + j[26]) / 2 - q * .7 + (i >> 1) * .07, c, .04 * (i - 2), -q, 1.7); } } for (const m of G.bodies) crowd.person(m); for (const m of G.aides) crowd.person(m);
   for (const f of G.foes) if (f.y > -3) {
     // 保留鏡頭邊界的長兵器、投影與城門透視。只略過畫面外的繪製，照常模擬。

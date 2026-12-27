@@ -115,6 +115,11 @@ export function pose(A) {
       haL[2] += .075*brace;
     }
   }
+  if (A.salute && !fall) {
+    haR=L(haR,[.08,sc[1]-.055,sc[2]+.2],A.salute);
+    poleR=[-.65,-.48,0];
+  }
+  if (A.meal) haR=L(haR,[-.04,head[1]-.09,head[2]+.19],A.meal);
   if (act === 'lie') { const b = .05 * sin((A.t || 0) * 1.6); haL = [.16, 1.12, .2 + b]; haR = [-.3, .82, .08]; foL = [.13, .06, .04]; foR = [-.15, A.seed > .5 ? .2 : .06, .02]; }
   else if (fall) { const f = fall; haL = L(haL, [.5, sc[1] + .22, .1], f * .8); haR = L(haR, [-.42, sc[1] - .1, .16], f * .8); foL = L(foL, [.24, .1, .05], f); foR = L(foR, [-.13, .16, .12], f); }
   const hiL = [.1, pel[1], lz], hiR = [-.1, pel[1], lz], kn = sit ? [0, 1, .3] : [0, .1, 1];

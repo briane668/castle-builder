@@ -3,7 +3,7 @@ import { PLOTS, PLOT_LIMIT } from './layout.js';
 import * as T from '../lib/three.module.min.js';
 import { rand, noise } from './tex.js';
 import { Batch, house, barrel } from './castle.js';
-import { pose } from './pose.js';
+import { pose, HIT } from './pose.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z), { sin, cos, PI, hypot, atan2, max, min } = Math;
 /** 每項設施的中心，鏡頭和點選都用這裡。[x, y, z, 鏡頭距離] */
@@ -55,7 +55,10 @@ function courtyard(B, up, smoke, man) {
         const [u,v] = z < -25 ? [-3,-16] : [x,z+3.5];
         B.box('glow',u,.05,v,.7,.14,.7); B.cyl('iron',u,.3,v,.62,.5,.6,12); B.cyl('straw',u,.86,v,.5,.5,.06,12);
         smoke.push([u,1.2,v,.7]);
-        man(u-1.25,v+.2,1.6,'idle'); man(u+1.2,v+.4,-1.7,'idle'); man(u+.1,v+1.3,PI,'idle');
+        for(const s of [-1,1]) {
+          B.box('wood',u+s*1.42,0,v+.28,.74,.53,.8);
+          man(u+s*1.42,v+.28,-s*PI/2,'sit',{diner:true});
+        } man(u+.1,v+1.3,PI,'idle');
       }
     } else if (k === 'market') {
       stall(B,x,z-.9,0,'red',['canvas','cabbage']);
@@ -107,7 +110,7 @@ function courtyard(B, up, smoke, man) {
         B.box('stone',x+1.5,1.3,z+2.4,.6+level*.2,.8,.7+level*.2,.3);
       }
       if (level > 1) barrel(B,x+1.55,0,z+1.5);
-      man(x+.68,z+1.5,PI,'melee',{axe:1});
+      man(x+.68,z+1.5,PI,'melee',{axe:1, forge:k==='smithy'?[x+.55,1.08,z+.52]:null,move:'chop'});
     }
   }
   return sails;
@@ -121,7 +124,7 @@ export function buildVillage(mats, up, onlyInside = false) {
   const wheat = []; for (let l = 0; l < up.farm; l++) { const [x, z] = FIELDS[l]; B.box('soil', x, 0, z, FW, .08, FD); const cut = l % 2 ? .3 : .22; for (let i = 0; i < 15; i++) { const q = z - FD / 2 + .45 + i * .55, w = FW * (1 - cut) - .4, a = x + FW / 2 - w / 2 - .2; B.box('stubble', a, .06, q, w, .3, .3); for (let j = 0; j < w / .3; j++) wheat.push([a - w / 2 + j * .3 + R() * .12, .05, q + (R() - .5) * .22, R() * 6, .8 + R() * .35]); }
     for (let i = 0; i < 4; i++) { const sx = x - FW / 2 + 1.3 + (i % 2) * 1.3, sz = z - 3 + i * 1.8; B.cyl('straw', sx, .05, sz, .42, .2, .75, 9); B.cyl('straw', sx, .8, sz, .2, .42, .4, 9); }
     fence(B, [[x - FW / 2 - .4, z - FD / 2 - .4], [x + FW / 2 + .4, z - FD / 2 - .4], [x + FW / 2 + .4, z + FD / 2 + .4], [x - FW / 2 - .4, z + FD / 2 + .4]]); man(x - FW / 2 + FW * cut + .1, z - 2 + l, PI / 2, 'tend', { hat: 1 }); man(x - FW / 2 + FW * cut + .1, z + 2.2 - l * .5, PI / 2, 'tend', { hat: 1 }); if (l) man(x - 5.8, z + 3, 2, 'idle', { hat: 1 }); }
-  if (up.farm) { cart(B, 55, -20, .2, (at) => { at('straw', 0, .95, 0, 1.3, .75, 2.3); at('straw', 0, 1.7, 0, .9, .4, 1.7); }); }
+
   if (up.farm > 1) { house(B, 55, -28.5, 5, 6.5, 3.6, -PI / 2, 'wood', 'thatch'); patch(B, 'dirt', 51.8, -28.5, 2.4, 3.4); }
   if (up.farm > 2) for (const [x, z, r] of [[55.3, -36, 1.6], [54.8, -40.3, 1.35]]) { B.cyl('straw', x, 0, z, r, r * 1.15, 1.7, 14); B.cyl('straw', x, 1.7, z, r * 1.2, .1, 1.7, 14); B.beam('log', V(x, 3, z), V(x, 4, z), .06, 5); }
   // 伐木場
@@ -156,18 +159,43 @@ export function makeVillage(scene, mats) {
       if (now.sails) { sails = now.sails.build(mats); const [x, y, z, a] = now.sails.at; sails.position.set(x, y, z); sails.rotation.set(0, a, 0, 'YXZ'); g.add(sails); }
       if (now.wheat.length) { const I = new T.InstancedMesh(ear, mats.wheat, now.wheat.length), c = new T.Color(); now.wheat.forEach(([x, y, z, r, s], i) => { I.setMatrixAt(i, M.compose(V(x, y, z), Q.setFromAxisAngle(V(0, 1, 0), r), V(s, s, s))); I.setColorAt(i, c.setHSL(.115 + r * .003, .62, .5 + s * .1)); }); I.receiveShadow = true; I.frustumCulled = false; g.add(I); }
       scene.add(g); folk.length = 0; now.men.forEach((m, i) => folk.push({ ...m, y: 0, x0: m.x, mine: 1, folk: 1, kind: 'archer', seed: (i * .618 + .13) % 1, t: i * 1.7, phase: 0, unarmed: m.axe ? 0 : 1, mv: 0 }));
-      const L = ['farm','lumber','quarry'].filter(q => up[q]), T2 = { farm: 5, lumber: 6, quarry: 6 }; L.forEach((q, i) => { const s = SITE[q], w = [[0, -11], [0, 9], ...ROAD.slice(1, T2[q] + 1), [s[0] + (q === 'quarry' ? -3 : q === 'farm' ? -8.2 : 0), s[2] + (q === 'farm' ? 0 : 6)]]; let n = 0; const D = [0]; for (let j = 1; j < w.length; j++) D.push(n += hypot(w[j][0] - w[j - 1][0], w[j][1] - w[j - 1][1])); folk.push({ way: w, D, len: n, at: (i * .37 % 1) * n * 2, side: (i % 3 - 1) * .5, x: 0, y: 0, z: 0, yaw: 0, act: 'carry', mine: 1, folk: 1, kind: 'archer', seed: (i * .41 + .27) % 1, t: i, phase: 0, unarmed: 1, mv: 1 }); });
+      const L = ['farm','lumber','quarry'].filter(q => up[q]), T2 = { farm: 5, lumber: 6, quarry: 6 }; L.forEach((q, i) => { const s = SITE[q], w = [[0, -11], [0, 9], ...ROAD.slice(1, T2[q] + 1), [s[0] + (q === 'quarry' ? -3 : q === 'farm' ? -8.2 : 0), s[2] + (q === 'farm' ? 0 : 6)]]; let n = 0; const D = [0]; for (let j = 1; j < w.length; j++) D.push(n += hypot(w[j][0] - w[j - 1][0], w[j][1] - w[j - 1][1])); folk.push({ grain:q==='farm', way: w, D, len: n, at: q==='farm' ? n+1 : (i * .37 % 1) * n * 2, side: (i % 3 - 1) * .5, x: 0, y: 0, z: 0, yaw: 0, act: 'carry', mine: 1, folk: 1, kind: 'archer', seed: (i * .41 + .27) % 1, t: i, phase: 0, unarmed: 1, mv: 1 }); });
+      now.driver=folk.find(m=>m.grain);
+      if (now.driver) {
+        const body=new Batch(), hay=new Batch();
+        cart(body,0,0,0);
+        hay.box('straw',0,.88,0,1.29,.68,2.23);
+        for(const z of [-.72,0,.72]) hay.cyl('straw',0,1.56,z,.45,.42,.52,8);
+        now.wagon=body.build(mats); now.load=hay.build(mats);
+        now.wagon.add(now.load); g.add(now.wagon);
+      }
     },
     get folk() { return folk; }, get g() { return g; },
-    draw(dt, crowd, day) {
+    draw(dt, crowd, day, fx) {
       if (!now) return; const t = performance.now() / 1000; if (sails) sails.rotation.z -= dt * .7;
       let n = 0; for (const [i, [x, y, z, k = 1]] of now.smoke.entries()) for (let j = 0; j < 6; j++) { const a = (t * .11 + j / 6 + i * .13) % 1, s = (.18 + a * .85) * k * min(1, a * 8) * (1 - a * a * a); puff.setMatrixAt(n++, M.makeScale(s, s, s).setPosition(x + a * 2.4 + sin(t + j + i) * .15, y + a * 4.5 * k, z - a * .8)); } puff.count = n; puff.instanceMatrix.needsUpdate = true;
+      if (now.wagon) now.wagon.visible=day;
       if (!day) return; // 開戰後村民都躲起來了
       for (const m of folk) { m.t += dt;
-        if (m.way) { m.at = (m.at + dt * 1.7) % (m.len * 2); const back = m.at < m.len, d = back ? m.at : m.len * 2 - m.at; let j = 1; while (j < m.D.length - 1 && m.D[j] < d) j++; const [a, b] = m.way[j - 1], [c, e] = m.way[j], q = (d - m.D[j - 1]) / (m.D[j] - m.D[j - 1]), yaw = atan2(c - a, e - b) + (back ? 0 : PI); let w = (yaw - m.yaw) % (PI * 2); if (w > PI) w -= PI * 2; if (w < -PI) w += PI * 2; m.yaw += w * min(1, dt * 5); m.x = a + (c - a) * q + cos(m.yaw) * (.55 + m.side * .3); m.z = b + (e - b) * q - sin(m.yaw) * (.55 + m.side * .3); m.phase += dt * 4.4; m.act = back ? 'idle' : 'carry'; m.sack = !back; }
-        else if (m.act === 'melee') m.swing = (m.t * .8) % 1.35 < 1 ? (m.t * .8) % 1.35 : 0;
+        if (m.way) { m.at = (m.at + dt * 1.7) % (m.len * 2); const back = m.at < m.len, d = back ? m.at : m.len * 2 - m.at; let j = 1; while (j < m.D.length - 1 && m.D[j] < d) j++; const [a, b] = m.way[j - 1], [c, e] = m.way[j], q = (d - m.D[j - 1]) / (m.D[j] - m.D[j - 1]), yaw = atan2(c - a, e - b) + (back ? 0 : PI); let w = (yaw - m.yaw) % (PI * 2); if (w > PI) w -= PI * 2; if (w < -PI) w += PI * 2; m.yaw += w * min(1, dt * 5); m.x = a + (c - a) * q + cos(m.yaw) * (.55 + m.side * .3); m.z = b + (e - b) * q - sin(m.yaw) * (.55 + m.side * .3); m.phase += dt * 4.4; m.act = back ? 'idle' : 'carry'; m.sack = !back && !m.grain;
+          if (m.grain) {
+            now.wagon.position.set(m.x-sin(m.yaw)*2.34,0,m.z-cos(m.yaw)*2.34);
+            now.wagon.rotation.y=m.yaw;
+            now.load.visible=!back;
+            m.act='idle';
+          }
+        }
+        else if (m.act === 'melee') {
+          const prev=m.swing||0, w=m.t*.8%1.35;
+          m.swing=w<1?w:0;
+          if (m.forge && prev<HIT && m.swing>=HIT) fx?.('spark',...m.forge);
+        }
+        else if (m.act==='tend') { m.crouch=.32+.29*sin(m.t*2.5); m.yaw=PI/2+.35*cos(m.t*2.5); }
+        else if (m.diner) m.meal=Math.max(0,sin(m.t*1.65))**2;
         else if (m.act === 'idle' && !m.sack) m.yaw += sin(m.t * .5 + m.seed * 9) * dt * .12;
-        pose(m); crowd.person(m); if (m.sack) { const h = m.j; crowd.bit((h[21] + h[24]) / 2, (h[22] + h[25]) / 2 - .05, (h[23] + h[26]) / 2, .62, SACK); } }
+        pose(m); crowd.person(m);
+        if (m.diner) crowd.bit(m.j[24],m.j[25]+.055,m.j[26],.23,SACK);
+        if (m.sack) { const h = m.j; crowd.bit((h[21] + h[24]) / 2, (h[22] + h[25]) / 2 - .05, (h[23] + h[26]) / 2, .62, SACK); } }
     },
   }; return V2;
 }

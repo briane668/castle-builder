@@ -185,3 +185,6 @@
 
 ## 檢查
 `node tools/check.js` 跑十三部分（`range` 是射程、高低差和敵人上牆；`realm` 是倖存者、糧食和戰利品；`arms` 是城主的武器；`flank` 是左右側牆；`foes` 是哥布林、座狼、戰鼓手、狂戰士、巨漢和挖牆工兵；`inside` 是城堡內部和重疊面；`city` 是王城；`touch` 是圖鑑和手機觸控，和 `web` 分開跑），整局拆成多個 `play` 子程序，最多四個同時跑：`rules` 各階段的走動、機械和守軍；`games` 十二波整局；`idle` 城主不動的整局，局數多才不會被運氣誤判；`web` 真實點擊、鍵盤和觸控。整局由 `tools/bot.js` 用真的搖桿輸入玩。手機實機的效能、手感和聲音尚未驗證。
+
+### 白天勤務
+`game.step` 在白天呼叫 `daylife.duty`，只調整角色座標與姿勢。部署仍以 `m.at` 為準，開戰用 `place` 歸位。`village.js` 依農場、留糧與鐵匠鋪安排居民，沿用送貨路徑，糧車不另外結算收入。`main.scarTick` 依 `sites()` 建立及撤走工班，敲擊以 `pose.HIT` 判定。短測用 `node tools/daylife.mjs`。
