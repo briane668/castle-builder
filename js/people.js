@@ -7,6 +7,7 @@ import { SCALE, shieldOf, PARTS } from './pose.js';
 import { armourParts, STEEL_PARTS, MAIL_PARTS, mailMaterial, skyEnv } from './armour.js';
 import { using } from './estate.js';
 import { S as SAVE } from './game.js';
+import { fleshParts, torn, coarse, LAYER } from './flesh.js';
 
 const HIDE = [0x74844c, 0x687357, 0x889458, 0x52664a];
 const CAP = 700, C = (h, g, b) => g === undefined ? new T.Color(h) : new T.Color(h, g, b);
@@ -95,7 +96,7 @@ function geos() {
   const glove = tint(new T.SphereGeometry(.047, 7, 6).scale(1, .7 / .29 * .5, 1).translate(0, 1.05, 0), skin);
   const bow = new T.TubeGeometry(new T.CatmullRomCurve3([[-.02, -.5], [.03, -.42], [.02, -.25], [0, 0], [.02, .25], [.03, .42], [-.02, .5]].map(([z, y]) => new T.Vector3(0, y, z > .01 ? -z * 9 : z < -.01 ? -.36 : -z * 9)).map((v, i) => { v.z = [-1, -.72, -.22, 0, -.22, -.72, -1][i]; return v; })), 18, .013, 5); // z 方向 -1..0，繪製時縮放成弓臂深度
   return {
-    ...orcParts(), ...heroParts({ merge, at, tint, box }), ...lordParts({ merge, at, tint, box }), ...armourParts({ merge, lathe, at, tint, box, paint }), head, torso: merge([torso, belt]), skirt: lathe([[.15, 0], [.2, .5], [.235, 1]], 12), arm: limb(.058, .046, .04), fore: merge([limb(.047, .036, .033), glove]), thigh: limb(.085, .06, .055),
+    ...fleshParts({ merge, lathe, at, tint, box, paint }), ...orcParts(), ...heroParts({ merge, at, tint, box }), ...lordParts({ merge, at, tint, box }), ...armourParts({ merge, lathe, at, tint, box, paint }), head, torso: merge([torso, belt]), skirt: lathe([[.15, 0], [.2, .5], [.235, 1]], 12), arm: limb(.058, .046, .04), fore: merge([limb(.047, .036, .033), glove]), thigh: limb(.085, .06, .055),
     shin: paint(limb(.06, .043, .046), (x, y) => C(y > .3 ? 0x4a3322 : W)), foot: tint(box(.09, .075, .25, 0, 0, .06), 0x3c2918),
     hair: tint(at(new T.SphereGeometry(.115, 10, 6, 0, 6.3, 0, 1.75), 0, .012, -.012, -.25), W),
     kettle: merge([at(new T.SphereGeometry(.122, 12, 6, 0, 6.3, 0, 1.6), 0, .035, 0), at(new T.CylinderGeometry(.115, .2, .045, 14), 0, .04, 0)]),
@@ -113,19 +114,36 @@ function geos() {
   };
 }
 
+/** 還沒畫過傷口的人都指到這裡。 */
+const NONE = [0, 0], WIDE = 240; let base = null, rough = null;
 export class Crowd {
-  constructor(scene, cap = CAP) {
-    this.p = {}; const g = geos(), std = new T.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: T.DoubleSide }), env = skyEnv(), metal = new T.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .45 }), steel = new T.MeshStandardMaterial({ vertexColors: true, roughness: .27, metalness: .88, envMap: env, envMapIntensity: 1.25, side: T.DoubleSide }), rings = mailMaterial(env);
-    for (const k in g) { const xr = k === 'xr', m = new T.InstancedMesh(g[k].attributes.color || xr ? g[k] : paint(g[k], () => C(0xffffff)), xr ? new T.MeshBasicMaterial({ color: 0x2e0906, blending: T.AdditiveBlending, depthFunc: T.GreaterDepth, depthWrite: false }) : MAIL_PARTS.includes(k) ? rings : STEEL_PARTS.includes(k) || ['kettle', 'great', 'halberd'].includes(k) ? steel : k.startsWith('h_') || ['sword', 'pauldron', 'chest'].includes(k) ? metal : std, k === 'bit' ? 2200 : k === 'arrow' ? 900 : k.startsWith('h_') ? 6 : cap); m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3); m.frustumCulled = false; m.castShadow = !xr && k !== 'string'; m.receiveShadow = !xr; m.renderOrder = xr ? 1 : 2; m.count = 0; scene.add(m); this.p[k] = { m, a: m.instanceMatrix.array, c: m.instanceColor.array, n: 0, cap: m.instanceMatrix.count }; }
+  /** still：畫不會再動的屍體，只往後加，不夠就變大。far：用簡化的模型。 */
+  constructor(scene, cap = CAP, { still = false, far = false } = {}) {
+    this.scene = scene; this.still = still; this.w = NONE; this.wn = 0; this.wounds = { value: null }; this.room(still ? 64 : 24); if (!base) { base = geos(); for (const k in base) if (k !== 'xr' && !base[k].attributes.color) base[k] = paint(base[k], () => C(0xffffff)); } if (far && !rough) { rough = {}; for (const k in base) rough[k] = coarse(base[k], LAYER.unit.has(k) || k.startsWith('orc')); }
+    this.p = {}; const g = {}; for (const k in base) { const o = far ? rough[k] : base[k], c = g[k] = new T.BufferGeometry(); for (const a in o.attributes) c.setAttribute(a, o.attributes[a]); if (o.index) c.setIndex(o.index); }
+    const std = new T.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: T.DoubleSide }), env = skyEnv(), metal = new T.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .45 }), steel = new T.MeshStandardMaterial({ vertexColors: true, roughness: .27, metalness: .88, envMap: env, envMapIntensity: 1.25, side: T.DoubleSide }), rings = mailMaterial(env), meat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .34, side: T.DoubleSide }); torn(std, this.wounds, 1); torn(metal, this.wounds, .84); torn(steel, this.wounds, .84); torn(rings, this.wounds, .92); torn(meat, this.wounds, .6, 1);
+    for (const k in g) { const xr = k === 'xr', m = new T.InstancedMesh(g[k], xr ? new T.MeshBasicMaterial({ color: 0x2e0906, blending: T.AdditiveBlending, depthFunc: T.GreaterDepth, depthWrite: false }) : LAYER.meat.has(k) ? meat : MAIL_PARTS.includes(k) ? rings : STEEL_PARTS.includes(k) || ['kettle', 'great', 'halberd'].includes(k) ? steel : k.startsWith('h_') || ['sword', 'pauldron', 'chest'].includes(k) ? metal : std, k === 'bit' ? 2200 : k === 'arrow' ? 900 : k.startsWith('h_') ? 6 : cap); m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3); g[k].setAttribute('gash', new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 2), 2)); m.frustumCulled = false; m.castShadow = !xr && k !== 'string'; m.receiveShadow = !xr; m.renderOrder = xr ? 1 : 2; m.count = 0; scene.add(m); this.p[k] = { m, a: m.instanceMatrix.array, c: m.instanceColor.array, g: g[k].attributes.gash.array, n: 0, was: 0, cap: m.instanceMatrix.count }; }
   }
   WHITE = WHITE;
-  begin() { for (const k in this.p) this.p[k].n = 0; }
-  end() { for (const k in this.p) { const q = this.p[k]; q.m.count = q.n; q.m.instanceMatrix.needsUpdate = q.m.instanceColor.needsUpdate = true; } }
+  begin() { for (const k in this.p) this.p[k].n = this.p[k].was = 0; this.wn = 0; this.wsent = 0; }
+  /** 只上傳這次有寫到的那一段。 */
+  end() {
+    for (const k in this.p) { const q = this.p[k], a = this.still ? q.was : 0, n = q.n - a; q.m.count = q.n; q.was = q.n; if (n <= 0) continue; for (const [b, s] of [[q.m.instanceMatrix, 16], [q.m.instanceColor, 3], [q.m.geometry.attributes.gash, 2]]) { if (!this.still) b.clearUpdateRanges(); b.addUpdateRange(a * s, n * s); b.needsUpdate = true; } }
+    if (this.wn > (this.wsent || 0)) { this.wounds.value.needsUpdate = true; this.wsent = this.wn; }
+  }
+  room(rows) { const old = this.wounds.value, t = new T.DataTexture(new Float32Array(WIDE * rows * 4), WIDE, rows, T.RGBAFormat, T.FloatType); if (old) { t.image.data.set(old.image.data); old.dispose(); } t.needsUpdate = true; this.wounds.value = t; }
+  /** 把一個部位的傷口寫進貼圖，回傳 [從第幾格開始, 幾道]。 */
+  tear(L) { const at = this.wn; if (at + L.length * 2 > WIDE * this.wounds.value.image.height) this.room(this.wounds.value.image.height * 2); const d = this.wounds.value.image.data; L.forEach((q, i) => d.set(q, (at + i * 2) * 4)); this.wn += L.length * 2; return [at, L.length]; }
+  grow(k) {
+    const q = this.p[k], o = q.m, n = q.cap * 2, g = new T.BufferGeometry(); for (const a in o.geometry.attributes) if (a !== 'gash') g.setAttribute(a, o.geometry.attributes[a]); if (o.geometry.index) g.setIndex(o.geometry.index);
+    const m = new T.InstancedMesh(g, o.material, n); m.instanceMatrix.array.set(q.a); m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); m.instanceColor.array.set(q.c); g.setAttribute('gash', new T.InstancedBufferAttribute(new Float32Array(n * 2), 2)); g.attributes.gash.array.set(q.g);
+    for (const f of ['frustumCulled', 'castShadow', 'receiveShadow', 'renderOrder', 'visible']) m[f] = o[f]; this.scene.remove(o); o.geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(3), 3)); o.dispose(); this.scene.add(m); Object.assign(q, { m, a: m.instanceMatrix.array, c: m.instanceColor.array, g: g.attributes.gash.array, cap: n, was: 0 });
+  }
   /** 部件從 a 延伸到 b（y 軸），ref 決定正面。len 省略時用兩點距離。 */
   seg(k, ax, ay, az, bx, by, bz, rx, ry, rz, col, w = SCALE, d = w, len = 0) {
-    const q = this.p[k]; if (q.n >= q.cap) return; let ux = bx - ax, uy = by - ay, uz = bz - az, l = Math.hypot(ux, uy, uz) || 1e-4; ux /= l; uy /= l; uz /= l; const h = len || l, o = rx * ux + ry * uy + rz * uz; rx -= ux * o; ry -= uy * o; rz -= uz * o; let n = Math.hypot(rx, ry, rz); if (n < 1e-3) { rx = -uy; ry = ux; rz = 0; n = Math.hypot(rx, ry) || 1; if (n < 1e-3) { rx = 1; n = 1; } } rx /= n; ry /= n; rz /= n;
+    const q = this.p[k]; if (q.skip) return; if (q.n >= q.cap) { if (!this.still) return; this.grow(k); } let ux = bx - ax, uy = by - ay, uz = bz - az, l = Math.hypot(ux, uy, uz) || 1e-4; ux /= l; uy /= l; uz /= l; const h = len || l, o = rx * ux + ry * uy + rz * uz; rx -= ux * o; ry -= uy * o; rz -= uz * o; let n = Math.hypot(rx, ry, rz); if (n < 1e-3) { rx = -uy; ry = ux; rz = 0; n = Math.hypot(rx, ry) || 1; if (n < 1e-3) { rx = 1; n = 1; } } rx /= n; ry /= n; rz /= n;
     const e = q.a, i = q.n * 16; e[i] = (uy * rz - uz * ry) * w; e[i + 1] = (uz * rx - ux * rz) * w; e[i + 2] = (ux * ry - uy * rx) * w; e[i + 3] = 0; e[i + 4] = ux * h; e[i + 5] = uy * h; e[i + 6] = uz * h; e[i + 7] = 0; e[i + 8] = rx * d; e[i + 9] = ry * d; e[i + 10] = rz * d; e[i + 11] = 0; e[i + 12] = ax; e[i + 13] = ay; e[i + 14] = az; e[i + 15] = 1;
-    const c = q.n * 3; const g = this.glow || 0, m = 1 + g * 1.6, p = g * .55; q.c[c] = col.r * m + p; q.c[c + 1] = col.g * m + p * .9; q.c[c + 2] = col.b * m + p * .75; q.n++;
+    const c = q.n * 3; const g = this.glow || 0, m = 1 + g * 1.6, p = g * .55; q.c[c] = col.r * m + p; q.c[c + 1] = col.g * m + p * .9; q.c[c + 2] = col.b * m + p * .75; q.g[q.n * 2] = this.w[0]; q.g[q.n * 2 + 1] = this.w[1]; q.n++;
   }
   bit(x, y, z, r, col) { const s = r * .7; this.seg('bit', x, y, z, x + .01, y + s, z + .02, 1, 0, .3, col, s, s, s); }
   /** 飛在空中的血滴，順著飛的方向拉長。 */
@@ -142,23 +160,30 @@ export class Crowd {
   /** 剛被打中的人會亮一下。 */
   person(A, captain = false) { this.glow = (A.flash || 0) * .4; this.body(A, captain); this.glow = 0; }
   /** 斷口：一團紅肉，中間露出骨頭。 */
-  stumps(A) { const j = A.j, S = SCALE * (A.size || 1); for (const [a, b] of A.stumps) { const i = a * 3, k = b * 3, dx = j[i] - j[k], dy = j[i + 1] - j[k + 1], dz = j[i + 2] - j[k + 2], l = Math.hypot(dx, dy, dz) || 1, r = a === 0 ? .2 : a > 8 ? .125 : .09, o = [dx / l, dy / l, dz / l], x = j[i], y = j[i + 1], z = j[i + 2]; this.seg('bit', x, y, z, x + o[0], y + o[1], z + o[2], o[2], 0, -o[0], FLESH, r * S, r * S * (a === 0 ? .72 : 1), r * .6); this.seg('bit', x + o[0] * .05, y + o[1] * .05, z + o[2] * .05, x + o[0], y + o[1], z + o[2], o[2], 0, -o[0], BONEC, r * .4, r * .4, r * .75); } }
+  stumps(A) { const j = A.j, S = SCALE * (A.size || 1); for (const [a, b] of A.stumps) { const i = a * 3, k = b * 3, dx = j[i] - j[k], dy = j[i + 1] - j[k + 1], dz = j[i + 2] - j[k + 2], l = Math.hypot(dx, dy, dz) || 1, r = a === 0 ? .2 : a > 8 ? .125 : .09, o = [dx / l, dy / l, dz / l], x = j[i], y = j[i + 1], z = j[i + 2]; this.seg(a === 0 ? 'mwaist' : 'mstump', x - o[0] * .06, y - o[1] * .06, z - o[2] * .06, x + o[0], y + o[1], z + o[2], o[2], 0, -o[0], WHITE, r * S, r * S * (a === 0 ? .74 : 1), r * S); } }
   /** 下半身自己躺著時，借髖和膝的方向補出看不見的上身，裙甲才有依據。 */
   prop0(j) { const m = k => [(j[27 + k] + j[30 + k]) / 2, (j[33 + k] + j[36 + k]) / 2], u = [0, 1, 2].map(k => m(k)[0] - m(k)[1]), n = Math.hypot(...u) || 1, h = [0, 1, 2].map(k => j[27 + k] - j[30 + k]), q = Math.hypot(...h) || 1; for (let k = 0; k < 3; k++) { j[3 + k] = j[k] + u[k] / n * .7; j[6 + k] = j[k] + u[k] / n; j[9 + k] = j[3 + k] + h[k] / q * .25; j[12 + k] = j[3 + k] - h[k] / q * .25; } }
+  /** 皮開肉綻後看得到的裡面：肌肉、肋骨、內臟、頭骨。只畫有傷口的部位。 */
+  inside(A, L, W, on, trunk, pel, nk, hd, tf, f, U, sg, cut) {
+    const Z = A.size || 1, S = SCALE * Z; if (trunk && W[1]) { cut(1); this.seg('mbody', ...pel, ...nk, ...tf, WHITE, S * L.bulk); this.w = NONE; this.seg('mribs', ...pel, ...nk, ...tf, WHITE, S * L.bulk); }
+    if (on(2) && W[2]) { const q = [hd[0] + U[0] * Z, hd[1] + U[1] * Z, hd[2] + U[2] * Z]; cut(2); this.seg('mskull', ...hd, ...q, ...f, WHITE, S, S, S); this.w = NONE; this.seg('mbrain', ...hd, ...q, ...f, WHITE, S, S, S); }
+    const arm = A.orc ? L.bulk * 1.12 : 1; for (const [a, b, w] of [[3, 5, arm], [4, 6, arm], [5, 7, .82 * arm], [6, 8, .82 * arm], [9, 11, 1.42], [10, 12, 1.42], [11, 13, 1.02], [12, 14, 1.02]]) if (W[b]) { sg('mflesh', a, b, WHITE, S * w); const was = W[b]; W[b] = null; sg('mbone', a, b, WHITE, S); W[b] = was; }
+  }
   body(A, captain) {
     const lv = A.live, on = i => !lv || lv[i], trunk = !A.piece, hips = trunk ? on(9) && on(10) || on(9) !== on(10) : A.piece === 'half'; if (A.stumps) { if (A.piece === 'half') this.prop0(A.j); else if (A.piece) { const q = A.j, [a, b] = { head: [1, 2], armL: [7, 3], armR: [8, 4], legL: [13, 9], legR: [14, 10] }[A.piece]; for (let i = 0; i < 3; i++) if (a === 1) q[i] = 2 * q[3 + i] - q[6 + i]; else { q[i] = q[a * 3 + i]; q[3 + i] = q[b * 3 + i]; } } this.stumps(A); } // 斷肢自己的上下方向
     if (lv) { const q = A.j; for (const [k, h] of [[11, 9], [12, 10]]) if (!lv[k]) for (let i = 0; i < 3; i++) q[k * 3 + i] = q[h * 3 + i] - (q[3 + i] - q[i]) * .4; } // 斷腿那側的裙擺跟著身體
-    const j = A.j, L = A.look || (A.look = look(A)), s = Math.sin(A.yaw), c = Math.cos(A.yaw), Z = A.size || 1, S = SCALE * Z, P = i => [j[i * 3], j[i * 3 + 1], j[i * 3 + 2]], sg = (k, a, b, col, w = S) => on(a) && on(b) && this.seg(k, j[a * 3], j[a * 3 + 1], j[a * 3 + 2], j[b * 3], j[b * 3 + 1], j[b * 3 + 2], s, 0, c, col, w);
+    const j = A.j, L = A.look || (A.look = look(A)), s = Math.sin(A.yaw), c = Math.cos(A.yaw), Z = A.size || 1, S = SCALE * Z, P = i => [j[i * 3], j[i * 3 + 1], j[i * 3 + 2]], W = A.wounds, hurt = {}, cut = k => { this.w = W && W[k] ? hurt[k] ||= this.tear(W[k]) : NONE; }, sg = (k, a, b, col, w = S) => { if (!on(a) || !on(b)) return; cut(b); this.seg(k, j[a * 3], j[a * 3 + 1], j[a * 3 + 2], j[b * 3], j[b * 3 + 1], j[b * 3 + 2], s, 0, c, col, w); this.w = NONE; };
     const pel = P(0), nk = P(1), hd = P(2), ux = nk[0] - pel[0], uy = nk[1] - pel[1], uz = nk[2] - pel[2], ul = Math.hypot(ux, uy, uz) || 1, U = [ux / ul, uy / ul, uz / ul];
     let fx = s, fy = 0, fz = c; const dt = fx * U[0] + fz * U[2]; fx -= U[0] * dt; fy = -U[1] * dt; fz -= U[2] * dt; if (Math.hypot(fx, fy, fz) < .3) { fx = 0; fy = A.fallDir > 0 ? -1 : 1; fz = 0; }
     if (A.rag) { const a = j[9] - j[12], b = j[10] - j[13], e = j[11] - j[14]; fx = b * U[2] - e * U[1]; fy = e * U[0] - a * U[2]; fz = a * U[1] - b * U[0]; const n = Math.hypot(fx, fy, fz) || 1; fx /= n; fy /= n; fz /= n; } // 躺著時由肩線決定正面
     const sx = j[9] - j[12], sy = j[10] - j[13], sz = j[11] - j[14], tf = [sy * U[2] - sz * U[1], sz * U[0] - sx * U[2], sx * U[1] - sy * U[0]].map(v => -v); // 胸口跟著肩線轉
     if (tf[0] * fx + tf[1] * fy + tf[2] * fz < 0) for (let i = 0; i < 3; i++) tf[i] *= -1;
-    if (trunk) this.seg('torso', ...pel, ...nk, ...tf, L.top, S * L.bulk); const kx = (j[33] + j[36]) / 2, ky = (j[34] + j[37]) / 2, kz = (j[35] + j[38]) / 2, m = L.robe; if (hips) this.seg(A.orc ? 'tatters' : 'skirt', pel[0] + U[0] * .06, pel[1] + U[1] * .06, pel[2] + U[2] * .06, pel[0] + (kx - pel[0]) * m, pel[1] + (ky - pel[1]) * m, pel[2] + (kz - pel[2]) * m, fx, fy, fz, L.kilt || L.top, S * L.bulk * .95, S * (.8 + (A.mv || 0) * .3));
-    if (A.orc && trunk) this.seg('harness', ...pel, ...nk, ...tf, WHITE, S * L.bulk);
-    if (A.orc && A.armor && trunk) this.seg('plates', ...pel, ...nk, ...tf, WHITE, S * L.bulk);
+    const tor = (k, col, w) => { cut(1); this.seg(k, ...pel, ...nk, ...tf, col, w); this.w = NONE; };
+    if (trunk) tor('torso', L.top, S * L.bulk); if (W) this.inside(A, L, W, on, trunk, pel, nk, hd, tf, [fx, fy, fz], U, sg, cut); const kx = (j[33] + j[36]) / 2, ky = (j[34] + j[37]) / 2, kz = (j[35] + j[38]) / 2, m = L.robe; if (hips) this.seg(A.orc ? 'tatters' : 'skirt', pel[0] + U[0] * .06, pel[1] + U[1] * .06, pel[2] + U[2] * .06, pel[0] + (kx - pel[0]) * m, pel[1] + (ky - pel[1]) * m, pel[2] + (kz - pel[2]) * m, fx, fy, fz, L.kilt || L.top, S * L.bulk * .95, S * (.8 + (A.mv || 0) * .3));
+    if (A.orc && trunk) tor('harness', WHITE, S * L.bulk);
+    if (A.orc && A.armor && trunk) tor('plates', WHITE, S * L.bulk);
     const plated = L.limb === 'plate', mailed = L.limb === 'mail';
-    if (!trunk) { /* 斷下來的部位沒有軀幹 */ } else if (L.mt && !L.tabard) this.seg('mtorso', ...pel, ...nk, ...tf, LINK, S * L.bulk); if (L.coat && trunk) this.seg(this.lite ? 'coatFar' : 'coat', ...pel, ...nk, ...tf, L.coat, S * L.bulk); if (L.cuir && trunk) this.seg('cuirass', ...pel, ...nk, ...tf, L.steel, S * L.bulk);
+    if (!trunk) { /* 斷下來的部位沒有軀幹 */ } else if (L.mt && !L.tabard) tor('mtorso', LINK, S * L.bulk); if (L.coat && trunk) tor(this.lite ? 'coatFar' : 'coat', L.coat, S * L.bulk); if (L.cuir && trunk) tor('cuirass', L.steel, S * L.bulk);
     if (hips && (L.cuir || L.ms || L.mt)) { const n = L.cuir ? .56 : .66, d = [kx - pel[0], ky - pel[1], kz - pel[2]]; this.seg(L.cuir ? 'fauld' : 'mskirt', pel[0] + U[0] * .06, pel[1] + U[1] * .06, pel[2] + U[2] * .06, pel[0] + d[0] * n, pel[1] + d[1] * n, pel[2] + d[2] * n, fx, fy, fz, L.cuir ? L.steel : LINK, S * L.bulk * (L.tabard ? .9 : 1), S * (.86 + (A.mv || 0) * .3) * (L.tabard ? .9 : 1)); }
     if (plated) { const st = L.steel, joint = (k, i, to, ref) => { if (!on(to) || !on(i)) return; const a = P(i), b = P(to); let q = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; const n = Math.hypot(...q) || 1; this.seg(k, ...a, a[0] + q[0] / n, a[1] + q[1] / n, a[2] + q[2] / n, ...ref, st, S, S, S); };
       sg('rarm', 3, 5, st, S); sg('rarm', 4, 6, st, S); sg('rfore', 5, 7, st, S); sg('rfore', 6, 8, st, S); sg('rthigh', 9, 11, st); sg('rthigh', 10, 12, st); sg('rshin', 11, 13, st); sg('rshin', 12, 14, st); if (!this.lite) { joint('couter', 5, 7, [sx, sy, sz]); joint('couter', 6, 8, [-sx, -sy, -sz]); joint('poleyn', 11, 13, [fx, fy, fz]); joint('poleyn', 12, 14, [fx, fy, fz]); } }
@@ -166,10 +191,10 @@ export class Crowd {
     const armWidth = A.orc ? S * L.bulk * 1.12 : S;
     if (!plated) { sg('arm', 3, 5, L.sleeve, armWidth); sg('arm', 4, 6, L.sleeve, armWidth); sg('fore', 5, 7, L.sleeve, armWidth); sg('fore', 6, 8, L.sleeve, armWidth); sg('thigh', 9, 11, L.leg); sg('thigh', 10, 12, L.leg); sg('shin', 11, 13, L.leg); sg('shin', 12, 14, L.leg); }
     for (const i of [13, 14]) if (on(i)) { const [x, y, z] = P(i); this.seg(L.boots || plated && !this.lite ? 'sabaton' : 'foot', x, y, z, x + U[0] * .1 * Z, y + U[1] * .1 * Z, z + U[2] * .1 * Z, fx, fy, fz, L.boots || (plated && !this.lite ? L.steel : WHITE), S, S, S); }
-    const top = (k, col, q = S) => on(2) && this.seg(k, ...hd, hd[0] + U[0] * Z, hd[1] + U[1] * Z, hd[2] + U[2] * Z, fx, fy, fz, col, q, q, q); top(L.face || 'head', L.skin); if (L.helm && !A.bare) top(L.helm, L.hc); else if (!A.orc) top('hair', L.hair);
+    const top = (k, col, q = S) => { if (!on(2)) return; cut(2); this.seg(k, ...hd, hd[0] + U[0] * Z, hd[1] + U[1] * Z, hd[2] + U[2] * Z, fx, fy, fz, col, q, q, q); this.w = NONE; }; top(L.face || 'head', L.skin); if (L.helm && !A.bare) top(L.helm, L.hc); else if (!A.orc) top('hair', L.hair);
     if (L.av && !A.bare) top('aventail', LINK); if (L.ostrich && !A.bare) top('ostrich', WHITE, S);
-    if (!trunk) { /* 肩甲留在身體上 */ } else if (L.cuir || L.coat && L.mail) this.seg('gpaul', ...pel, ...nk, ...tf, L.mail && L.plate || L.steel, S * L.bulk * .97);
-    else if (L.mail) { this.seg('pauldron', ...pel, ...nk, ...tf, L.plate, S * L.bulk * 1.06); if (L.mail > 1) this.seg('chest', ...pel, ...nk, ...tf, L.mail > 2 ? PLATE[2] : L.plate, S * L.bulk * 1.05); }
+    if (!trunk) { /* 肩甲留在身體上 */ } else if (L.cuir || L.coat && L.mail) tor('gpaul', L.mail && L.plate || L.steel, S * L.bulk * .97);
+    else if (L.mail) { tor('pauldron', L.plate, S * L.bulk * 1.06); if (L.mail > 1) tor('chest', L.mail > 2 ? PLATE[2] : L.plate, S * L.bulk * 1.05); }
     if (A.piece) { if (A.arrows) this.stuckIn(A, fx, fy, fz, U, sx, sy, sz); return; }
     if (captain) this.seg('sash', ...pel, ...nk, ...tf, GOLD, S * L.bulk * 1.14);
     if (L.band) top('band', L.band);
@@ -194,7 +219,7 @@ export class Crowd {
     else if (A.arrows) for (const q of A.arrows) { const [, a, b] = PARTS[q.b], x = j[a * 3] + (j[b * 3] - j[a * 3]) * q.t, y = j[a * 3 + 1] + (j[b * 3 + 1] - j[a * 3 + 1]) * q.t, z = j[a * 3 + 2] + (j[b * 3 + 2] - j[a * 3 + 2]) * q.t, dx = q.d[0] * c + q.d[2] * s, dz = -q.d[0] * s + q.d[2] * c, f = A.fall || 0, e = A.fallDir || 1; let dy = q.d[1] * (1 - f), fz2 = f * e * q.d[1]; this.arrow(x + dx * .1, y + dy * .1, z + dz * .1, dx + s * fz2, dy - f * Math.max(0, .5), dz + c * fz2); }
   }
 }
-const FLESH = C(0x8e1410), BONEC = C(0xe6dcc4), GOLD = C(0xffcb42), WHITE = C(0xffffff), STR = C(0xe9e0c8), LINEN = C(0xf1ead8);
+const GOLD = C(0xffcb42), WHITE = C(0xffffff), STR = C(0xe9e0c8), LINEN = C(0xf1ead8);
 /** 主塔的強化也看得到：兵器換新、肩甲和胸甲。 */
 const EDGE = [null, C(0xd9e4ee), C(1.25, 1.3, 1.4), C(1.5, 1.32, .8)], BOW = [null, C(0x9a5a28), C(0x6e2a1c), C(0xe0b040)], PLATE = [null, C(0x9aa0a6), C(0xc4cad0), C(0xe2b64c)];
 /** 晉階兵種的裝束，遠遠就認得出來。甲冑的模型在 armour.js。 */

@@ -26,6 +26,7 @@ import { section, shown, bare, levelOf } from './section.js';
 import { USES, GUESTS, choose, invite, guestFee, mercs, using, fedOnly } from './estate.js';
 import { doorLv, sites } from './scars.js';
 import { Crowd } from './people.js';
+import { makeGrave } from './grave.js';
 import { makeTrail } from './trail.js';
 import { makeGear, fx, drawBits, stainMesh } from './props.js';
 import { trebs } from './camp.js';
@@ -62,7 +63,7 @@ function paintFlag() {
   mats.standard.map.needsUpdate = true;
   currentBanner = S.banner;
 }
-let terr = null, terrKey = null; const lands = {}, layLand = () => { const k = LAY.city ? 1 : 0; if (k === terrKey) return; if (terr) scene.remove(terr); terrKey = k; scene.add(terr = lands[k] ||= buildTerrain(mats)); }; layLand(); const vill = makeVillage(scene, mats); let gate = null; const crowd = new Crowd(scene);
+let terr = null, terrKey = null; const lands = {}, layLand = () => { const k = LAY.city ? 1 : 0; if (k === terrKey) return; if (terr) scene.remove(terr); terrKey = k; scene.add(terr = lands[k] ||= buildTerrain(mats)); }; layLand(); const vill = makeVillage(scene, mats); let gate = null; const crowd = new Crowd(scene), drawDead = makeGrave(scene);
 R.localClippingEnabled = true; const drop = o => { if (!o) return; scene.remove(o); o.traverse(m => m.geometry && m.geometry.dispose()); }, ups = (n = S.stage) => ({ ...S.up, plots: S.plots, use: S.use, guest: S.guest, rooms: S.rooms, screen: X.pathLevel('gate'), volley: X.pathLevel('arrow'), trade: X.pathLevel('trade'), eng: S.eng, scars: S.scars.wall, live: n === S.stage, stage: min(n, 3), city: n > 3 ? 1 : 0 });
 const scarKey = []; let castle = null, cut = false, engs = []; /** cut：false 合上，數字是打開第幾層，'keep' 是掀開主塔看房間。 */ 
 /** 城門樓和外堡正面的透明度：敵人在裡面或看圖鑑時看穿。 */
@@ -517,7 +518,7 @@ const HOT = new T.Color(4, 5, 5), INNER = new T.Color(.6, 14, 34); let night = 0
   fade(dt); updateGate(gate, G, G.t); drawGear(); crowd.lite = far() > 62; crowd.begin(); drawRack(crowd); drawSettlers(crowd, !cine && !blue, G.day && cut !== 'keep'); /* 拉遠就省掉護肘、護膝這些小件 */ if (cine) cineTick(dt); scarTick(dt); vill.draw(dt, crowd, G.day && !cine && !blue); foeCamp.draw(dt, crowd, !cine && !blue && cut === false);
   for (const g of engs) aimEngine(g.head, g.e); if (!cine && !blue) { for (const m of S.men) if (shown(m, cut)) { crowd.person(m, X.isCaptain(m)); if (m.zone === 'in' && G.day && cut === false) crowd.xray(m, INNER); if (m.rock) held(m); } if (cut === false || cut !== 'keep' && shown(G.hero, cut)) war.hero(crowd); for (const g of lodgers()) if (shown(g, cut)) { g.t += dt; pose(g); crowd.person(g); } } if (!cine && !blue && (glass > 0 || eye.on || cut !== false)) for (const o of G.warders) if (shown(o, cut)) { pose(o); crowd.person(o); if (o.rock) held(o); } if (!cine && !blue && cut !== 'keep') for (const o of G.porters) if (!o.gone && shown(o, cut)) { pose(o); crowd.person(o); } if (!cine && !blue && cut !== 'keep') for (const o of [...G.towners, ...G.watch, ...G.masons, ...G.bowmen]) if (!o.gone && shown(o, cut)) { pose(o); crowd.person(o); if (o.rock) held(o); if (o.load) { const j = o.j, c = Math.cos(o.yaw), q = Math.sin(o.yaw); for (let i = 0; i < 5; i++) crowd.arrow((j[21] + j[24]) / 2 + c * .7, (j[22] + j[25]) / 2 + (i % 3) * .08, (j[23] + j[26]) / 2 - q * .7 + (i >> 1) * .07, c, .04 * (i - 2), -q, 1.7); } } for (const m of G.bodies) crowd.person(m); for (const m of G.aides) crowd.person(m);
   for (const f of G.foes) if (f.y > -3) { crowd.person(f); if (!eye.on && !f.dead && f.z < .5 && !(glass > .5 && W.inHall(f))) crowd.xray(f, Math.abs(f.x) < 2.3 && f.z < 1 ? HOT : undefined); }
-  if (!blue) for (const f of G.gibs) if (f.y > -3) crowd.person(f);
+  if (!blue) for (const f of G.gibs) if (f.y > -3) crowd.person(f); drawDead(crowd, dt, cut, !!blue);
   for (const a of G.arrows) { const l = hypot(a.vx, a.vy, a.vz); crowd.arrow(a.x, a.y, a.z, a.vx / l, a.vy / l, a.vz / l, a.big ? 2.8 : 1.9, a.by.mine && !a.pierce && using('smithy', 'arrow') ? STEEL : undefined); } streak(dt); for (const a of G.stuck) crowd.arrow(a.x + a.dx * .15, a.y + a.dy * .15, a.z + a.dz * .15, a.dx, a.dy, a.dz, a.big ? 2.1 : 1);
   if (!cine && !blue) drawTrail([[G.hero, .8, AR.rank(AR.held()) > 2 ? GLOW.gold : GLOW.me], ...S.men.map(m => [m, .4, GLOW.our]), ...G.foes.map(f => [f, .3, GLOW.foe])]);
   for (const p of G.props) crowd.prop(p); drawBits(crowd, dt, far()); crowd.end(); war.draw(dt); markMen();
@@ -527,5 +528,5 @@ const HOT = new T.Color(4, 5, 5), INNER = new T.Color(.6, 14, 34); let night = 0
 }
 const war = makeWar({ scene, to, keys, touchy, proj, unlock, eye, pick: (x, y) => { const h = G.hero, at = where(h); return scan(x, y, floors, f => at ? f[0] < h.y + 1 && (f[1] === 'in' ? true : f[1] === 'yard') : f[1] !== 'in' && f[2] !== 'hT' && (f[2][0] !== 'k' || S.stage > 2)); } }); start(); X.load(); rebuild(); Object.assign(to, VIEW.day()); Object.assign(C, to); panel(); hud(); setInterval(hud, 200); let last = performance.now(); const loop = n => { const dt = max(0, min(.1, (n - last) / 1000)); /* 第一格的時間可能比載入完成還早 */ last = n; if (!window.FORT.hold) frame(dt); requestAnimationFrame(loop); };
 // 給 tools/check.js 用
-window.FORT = { proj, eye, cam, IN, X, S, G, to, frame, vill, inp, get pv() { return pv; }, get front() { return castle.front; }, get glass() { return glass; }, get cut() { return cut; }, get inner() { return inner; }, get castle() { return castle; }, get cine() { return cine; }, view: o => { Object.assign(to, o); Object.assign(C, o); } }; requestAnimationFrame(loop); setTimeout(() => warm(mats, scene, cam, R), 400);
+window.FORT = { scene, proj, eye, cam, IN, X, S, G, to, frame, vill, inp, get pv() { return pv; }, get front() { return castle.front; }, get glass() { return glass; }, get cut() { return cut; }, get inner() { return inner; }, get castle() { return castle; }, get cine() { return cine; }, view: o => { Object.assign(to, o); Object.assign(C, o); } }; requestAnimationFrame(loop); setTimeout(() => warm(mats, scene, cam, R), 400);
 let first = true; try { first = !localStorage.getItem('castle2Seen'); localStorage.setItem('castle2Seen', '1'); } catch (_) { } if (first) dialog(helpT + '<button class="pri">守住木寨</button>'); else asks();

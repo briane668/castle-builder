@@ -41,17 +41,17 @@ return drawGear;
 }
 
 // ---- 粒子 ----
-const bits = [], col = h => new T.Color(h), RED = [col(0xb3201a), col(0x7d120f), col(0x5c0b0a)], PC = { gore: RED, blood: RED, spurt: RED, drip: RED, meat: [col(0x9a1d18), col(0x6e1210), col(0xb5443a)], bone: [col(0xe6dcc4), col(0xd2c3a0)], chip: [col(0xb9a27c), col(0x8f8063)], chips: [col(0x7a5634), col(0x4a3220)], dust: [col(0xa8987a), col(0x94866a)], spark: [new T.Color(5, 3.6, 1.4), new T.Color(4, 2, .5)] };
+const bits = [], col = h => new T.Color(h), RED = [col(0xb3201a), col(0x7d120f), col(0x5c0b0a)], PC = { gore: RED, blood: RED, spurt: RED, drip: RED, meat: [col(0x5e0e0b), col(0x480a08), col(0x7a261f)], bone: [col(0xe6dcc4), col(0xd2c3a0)], lump: [col(0x5e0e0b), col(0x480a08), col(0x7a261f)], shard: [col(0x9aa0a6), col(0x6d7278), col(0x7d120f), col(0xb4babf)], chip: [col(0xb9a27c), col(0x8f8063)], chips: [col(0x7a5634), col(0x4a3220)], dust: [col(0xa8987a), col(0x94866a)], spark: [new T.Color(5, 3.6, 1.4), new T.Color(4, 2, .5)] };
 let zoom = 1; /** 鏡頭拉遠時，血花和火花跟著放大，才看得見。 */
-const N = { gore: 58, blood: 24, spurt: 8, drip: 2, meat: 9, bone: 5, chip: 6, chips: 26, dust: 6, spark: 9 }, SPD = { chips: 5, dust: 1.2, spark: 4, gore: 4.6, spurt: 1.5, drip: 1, meat: 5, bone: 5.5 }, BIG = { dust: .16, chips: .13, spark: .045, gore: .03, spurt: .026, meat: .085, bone: .05 }, LIFE = { dust: .5, spark: .38, meat: 14, bone: 14, gore: 1.6, blood: 1.6, spurt: 1.6, drip: 1.4 }, WET = new Set(['gore', 'blood', 'spurt', 'drip', 'meat']);
+const N = { gore: 58, blood: 24, spurt: 8, drip: 2, meat: 10, bone: 5, lump: 4, shard: 6, chip: 6, chips: 26, dust: 6, spark: 9 }, SPD = { chips: 5, dust: 1.2, spark: 4, gore: 4.6, spurt: 1.5, drip: 1, meat: 5, bone: 5.5, lump: 3, shard: 4.4 }, BIG = { dust: .16, chips: .13, spark: .045, gore: .03, spurt: .026, meat: .07, bone: .05, lump: .05, shard: .036 }, LIFE = { dust: .5, spark: .38, meat: 14, bone: 14, lump: 14, shard: 14, gore: 1.6, blood: 1.6, spurt: 1.6, drip: 1.4 }, WET = new Set(['gore', 'blood', 'spurt', 'drip', 'meat', 'lump']);
 export const fx = (k, x, y, z, dx = 0, dz = 0) => {
   if (k === 'pool') return void splat(x, floorY(x, y + .3, z), z, .55 * dx + Math.random() * .3, 1); if (k === 'pop') { fx('gore', x, y, z, dx, dz); fx('gore', x, y, z, 0, 0); fx('meat', x, y, z, dx, dz); return fx('bone', x, y, z, dx, dz); }
-  const near = k === 'dust' || k === 'chips' || k === 'meat' || k === 'bone' ? 1 : zoom, far = Math.sqrt(near), wet = WET.has(k), up = k === 'spurt' ? 2.6 : k === 'meat' || k === 'bone' ? 1.5 : 0, s = (SPD[k] || 2.6) * far, push = k === 'spurt' ? 1.5 : 2.4;
+  const near = LIFE[k] > 9 || k === 'dust' || k === 'chips' ? 1 : zoom, far = Math.sqrt(near), wet = WET.has(k), up = k === 'spurt' ? 2.6 : LIFE[k] > 9 ? 1.5 : 0, s = (SPD[k] || 2.6) * far, push = k === 'spurt' ? 1.5 : 2.4;
   for (let i = 0; i < N[k] && bits.length < 1600; i++) bits.push({ x, y, z, g: y, wet, solid: LIFE[k] > 9, vx: (Math.random() - .5) * s + dx * push * far, vy: up + Math.random() * s * (k === 'dust' ? .5 : 1), vz: (Math.random() - .5) * s + dz * push * far, r: (BIG[k] || .024) * near * (.6 + Math.random()), t: LIFE[k] || .8, c: PC[k][i % PC[k].length] });
 };
-// 血跡：血滴落地和屍體躺下的地方各留一塊，下一波開打才清掉
-const STAINS = 1400, stains = []; let mesh = null, next = 0, wave = 0, fresh = 0; const M = new T.Matrix4(), Q = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), TINT = [col(0x560b08), col(0x6b100b), col(0x420806)];
-function splat(x, y, z, r, grow = 0) { stains[next] = { x, y: y + .03 + (next % 40) * .0006, z, r, k: grow ? .25 : 1, a: Math.random() * 6.3, e: .65 + Math.random() * .5, c: TINT[next % 3], n: 1 }; next = (next + 1) % STAINS; }
+// 血跡：血滴落地和屍體躺下的地方各留一塊，和屍體一樣一直留著
+const STAINS = 3000, stains = []; let mesh = null, next = 0, swept = 0, fresh = 0; const M = new T.Matrix4(), Q = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), TINT = [col(0x560b08), col(0x6b100b), col(0x420806)];
+function splat(x, y, z, r, grow = 0) { stains[next] = { x, y: y + .03 + (next % 40) * .0006, g: y, z, r, k: grow ? .25 : 1, a: Math.random() * 6.3, e: .65 + Math.random() * .5, c: TINT[next % 3], n: 1 }; next = (next + 1) % STAINS; }
 export function stainMesh(scene) {
   // 四種噴濺圖樣畫在一張圖上：中間一灘，外圍甩出去的小點
   const c = document.createElement('canvas'), n = 256; c.width = c.height = n * 2; const x = c.getContext('2d'); let seed = 7; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -59,10 +59,17 @@ export function stainMesh(scene) {
   for (let k = 0; k < 4; k++) { const cx = (k % 2 + .5) * n, cy = ((k >> 1) + .5) * n; x.save(); x.beginPath(); x.rect(cx - n / 2 + 2, cy - n / 2 + 2, n - 4, n - 4); x.clip(); x.fillStyle = '#fff'; x.filter = 'blur(1.6px)'; dot(cx, cy, 48, .85); for (let i = 0; i < 22; i++) { const a = R() * 6.3, d = 26 + R() * 34; dot(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 9 + R() * 17, .6 + R() * .4); } for (let i = 0; i < 46; i++) { const a = R() * 6.3, d = 70 + R() * R() * 52; dot(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 1.5 + R() * 5 * (1.2 - d / 125), .5 + R() * .5); } x.restore(); }
   const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; const g = new T.PlaneGeometry(2.6, 2.6).rotateX(-PI / 2), kind = new Float32Array(STAINS * 2); for (let i = 0; i < STAINS; i++) { kind[i * 2] = i % 2 * .5; kind[i * 2 + 1] = (i >> 1) % 2 * .5; } g.setAttribute('kind', new T.InstancedBufferAttribute(kind, 2));
   const mat = new T.MeshStandardMaterial({ map, roughness: .5, transparent: true, opacity: .84, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); mat.onBeforeCompile = q => { q.vertexShader = 'attribute vec2 kind;\n' + q.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = uv * .5 + kind;'); };
-  mesh = new T.InstancedMesh(g, mat, STAINS); mesh.setColorAt(0, TINT[0]); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.renderOrder = 1; mesh.count = 0; scene.add(mesh);
+  mesh = new T.InstancedMesh(g, mat, STAINS); mesh.setColorAt(0, TINT[0]); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.renderOrder = 1; mesh.count = 0; scene.add(mesh); pile = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), new T.MeshStandardMaterial({ roughness: .55 }), LUMPS); pile.setColorAt(0, TINT[0]); pile.frustumCulled = false; pile.receiveShadow = true; pile.count = 0; scene.add(pile);
 }
+// 落地的碎肉、碎骨、甲片：留在原地，只在新增時上傳
+const LUMPS = 1600, lumps = []; let pile = null, nl = 0, lumpN = 0;
+function settle(b) { if (!pile) return; lumps[nl] = { x: b.x, y: b.y, z: b.z, g: b.y - .04 }; put(nl, b.x, b.y, b.z, b.r, b.c); nl = (nl + 1) % LUMPS; }
+function put(i, x, y, z, r, c) { M.compose(new T.Vector3(x, y - r * .2, z), Q.setFromAxisAngle(UP, i * 2.4), new T.Vector3(r * (1 + i % 3 * .3), r * .6, r * (1 + i % 2 * .5))); pile.setMatrixAt(i, M); pile.setColorAt(i, c); lumpN = 1; }
+/** 城堡改建後，懸空的血跡和碎塊收掉；重新開始就全部清空。 */
+function sweep() { const gone = o => G.wiped || Math.abs(floorY(o.x, o.g + .3, o.z) - o.g) > .3; const keep = stains.filter(s => !gone(s)); keep.forEach(s => s.n = 1); stains.length = 0; stains.push(...keep); next = keep.length % STAINS; fresh = -1; lumps.forEach((o, i) => { if (gone(o)) { M.makeScale(0, 0, 0); pile.setMatrixAt(i, M); lumpN = 1; } }); if (G.wiped) { lumps.length = nl = 0; lumpN = 1; bits.length = 0; } }
 function drawStains(dt) {
-  if (!mesh) return; if (G.t0 !== wave) { wave = G.t0; stains.length = 0; next = 0; } let dirty = fresh !== stains.length; fresh = stains.length; mesh.count = stains.length;
+  if (pile && lumpN) { lumpN = 0; pile.count = lumps.length; pile.instanceMatrix.needsUpdate = pile.instanceColor.needsUpdate = true; }
+  if (!mesh) return; if ((G.swept || 0) !== swept) { swept = G.swept; sweep(); } let dirty = fresh !== stains.length; fresh = stains.length; mesh.count = stains.length;
   stains.forEach((s, i) => { if (s.k < 1) { s.k = min(1, s.k + dt * .28); s.n = 1; } if (!s.n) return; s.n = 0; dirty = true; M.compose(new T.Vector3(s.x, s.y, s.z), Q.setFromAxisAngle(UP, s.a), new T.Vector3(s.r * s.k, 1, s.r * s.k * s.e)); mesh.setMatrixAt(i, M); mesh.setColorAt(i, s.c); }); if (dirty) mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
 }
 export function drawBits(crowd, dt, dist = 40) {
@@ -70,6 +77,6 @@ export function drawBits(crowd, dt, dist = 40) {
   for (let i = bits.length - 1; i >= 0; i--) {
     const b = bits[i]; b.t -= dt; if (b.t < 0) { bits.splice(i, 1); continue; }
     if (!b.lie) { b.vy -= 9 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-      if (b.vy < 0 && b.y < b.g + .04) { const g = floorY(b.x, b.y + .3, b.z); if (g < b.g - .3) b.g = g; else if (b.y < g + .04) { b.y = g + .04; if (b.wet && Math.random() < .34) splat(b.x, g, b.z, b.solid ? .16 + Math.random() * .14 : .08 + Math.random() * .16); if (b.wet && !b.solid) { bits.splice(i, 1); continue; } b.lie = 1; } else b.g = g; } }
+      if (b.vy < 0 && b.y < b.g + .04) { const g = floorY(b.x, b.y + .3, b.z); if (g < b.g - .3) b.g = g; else if (b.y < g + .04) { b.y = g + .04; if (b.wet && Math.random() < .34) splat(b.x, g, b.z, b.solid ? .16 + Math.random() * .14 : .08 + Math.random() * .16); if (b.solid) settle(b); if (b.wet || b.solid) { bits.splice(i, 1); continue; } b.lie = 1; } else b.g = g; } }
     if (b.wet && !b.lie && !b.solid) crowd.drop(b, thin); else crowd.bit(b.x, b.y, b.z, b.r * min(1, b.t * 4), b.c); }
 }

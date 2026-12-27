@@ -4,7 +4,7 @@ import { r2 } from './util.js';
 import { SCALE as K, HIT, shieldOf } from './pose.js';
 import { G, hooks, solid, hurtFoe } from './game.js';
 import { nextMove, MOVES } from './moves.js';
-import { split, bleed } from './gore.js';
+import { split, bleed, wound } from './gore.js';
 const { hypot, min, max, abs, random, sin, cos, sqrt } = Math;
 /** 戴什麼頭盔。畫面和規則都問這裡，兩邊才會一致。 */
 export const helmOf = A => { if (A.bare) return null; if (A.mine) return A.kind === 'sword' ? 'metal' : null; return A.kind === 'knight' ? 'great' : A.kind === 'shield' ? 'bascinet' : A.kind === 'militia' && ((A.seed || .37) * 7919 * 6) % 1 > .6 ? 'kettle' : null; };
@@ -49,7 +49,6 @@ function tick(A, R) {
 export function ragdoll(A, dt) {
   if (!A.rag) { if (!A.j) return; begin(A); } const R = A.rag; bleed(A, dt); if (!R.sleep) { R.acc = min(.1, R.acc + dt); while (R.acc >= H && !R.sleep) { R.acc -= H; tick(A, R); } A.j.set(R.p); if (!A.piece) { A.x = R.p[0]; A.z = R.p[2]; } A.fall = 1;
     if (!A.mine && !A.piece && R.q[1] - R.p[1] > .05) for (const o of G.foes) if (!o.dead && o.zone === 'climb' && !R.hit.has(o) && hypot(o.x - R.p[0], o.y + 1.2 - R.p[1], o.z - R.p[2]) < 1) { R.hit.add(o); hurtFoe(o, 18, null); o.stag = max(o.stag, .7); hooks.sfx('hit', o); } } // 掉下來會撞到梯子上的人
-  if (!A.mine && (A.sink || A.deadT > (G.rot || 40))) { A.sink = (A.sink || 0) + dt; const d = dt * .25; A.y -= d; for (let i = 1; i < 45; i += 3) { A.j[i] -= d; R.p[i] -= d; } R.sleep = 1; }
 }
 
 // ---- 近戰的打擊 ----
@@ -68,10 +67,10 @@ export function shove(A, dx, dz, m) { if (A.size) m *= .25; A.shove = A.zone ===
 /** 打中的樣子：人閃一下；鐵甲冒火花，盾牌掉木屑，其他人噴血。 */
 /** 依對方出的招，把人打得往那一邊歪。 */
 export const knockAside = (f, by) => { const m = by.swing && MOVES[by.move]; if (m) f.jolt = m.side * .95; };
-export function gash(A, x, y, z, dx = 0, dz = 0, block = 0) { A.flash = block ? .5 : 1; if (block) A.parry = 1; hooks.fx(block ? 'chip' : A.armor ? 'spark' : 'blood', x, y, z, dx, dz); }
+export function gash(A, x, y, z, dx = 0, dz = 0, block = 0, how) { if (!block) wound(A, x, y, z, dx, dz, how); A.flash = block ? .5 : 1; if (block) A.parry = 1; hooks.fx(block ? 'chip' : A.armor ? 'spark' : 'blood', x, y, z, dx, dz); }
 
 // ---- 脫手的裝備 ----
-function toss(A, k, joint, vx, vy, vz, o = {}) { const j = joint * 3, s = sin(A.yaw), c = cos(A.yaw); G.props.push({ k, src: A, x: A.j[j], y: A.j[j + 1], z: A.j[j + 2], vx, vy, vz, u: [0, 1, 0], r: [s, 0, c], w: [r2(9), r2(5), r2(9)], ...o }); if (G.props.length > 70) G.props.shift(); }
+function toss(A, k, joint, vx, vy, vz, o = {}) { const j = joint * 3, s = sin(A.yaw), c = cos(A.yaw); G.props.push({ k, src: A, x: A.j[j], y: A.j[j + 1], z: A.j[j + 2], vx, vy, vz, u: [0, 1, 0], r: [s, 0, c], w: [r2(9), r2(5), r2(9)], ...o }); if (G.props.length > 260) G.props.shift(); }
 export function doff(A, x, y, z) { toss(A, 'helm', 2, x + r2(.6), y, z + r2(.6)); A.bare = 1; }
 export function disarm(A, x, z) { toss(A, 'arm', 8, x + r2(.8), 2.2, z + r2(.8)); A.unarmed = 1; A.weak = 1; }
 export function splitShield(A, x, z) { const s = shieldOf(A), L = [cos(A.yaw), -sin(A.yaw)]; for (const [k, e] of [['halfL', 1], ['halfR', -1]]) toss(A, k, 7, x * .4 + L[0] * e * 2, 2.4 + random(), z * .4 + L[1] * e * 2, { x: s.x, y: s.y, z: s.z }); A.shield = 0; A.sa = null; hooks.fx('chips', s.x, s.y, s.z); hooks.sfx('wood', A); }
