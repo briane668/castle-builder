@@ -11,12 +11,24 @@ const voice = (v, d, f, m1, m2, at = 0) => { const t = C.currentTime + at, o = C
 const BACK = .6, FIGHT = new Set(['sword', 'hit', 'metal', 'shield', 'clang', 'pierce', 'bow', 'xbow', 'die', 'groan', 'dirt', 'splinter', 'heavy', 'ouch', 'orcOuch', 'slay', 'slice', 'squelch']);
 const duck = () => { const g = crowd.gain, t = C.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(BACK * .35, t, .008); g.setTargetAtTime(BACK, t + .16, .09); };
 const last = {}; /** pan 是聲音的方位：-1 在畫面左邊，1 在右邊。 */
-export function play(k, pan = 0) { // 名稱尾巴的 1～3 是城主第幾劍，越大越重
+export function play(k, pan = 0, power = 1) { // 名稱尾巴的 1～3 是城主第幾劍，越大越重
   const w = +(/^hero\D+(\d)$/.exec(k) || [0, 1])[1], own = k.startsWith('hero') || k === 'head'; k = k.replace(/\d$/, '');
   if (!C || !snd.on) return; const n = performance.now(); if (n - (last[k] ?? -Infinity) < (k === 'groan' ? 240 : k === 'ouch' || k === 'orcOuch' ? 130 : k === 'snarl' ? 1300 : 45)) return; last[k] = n; const r = .9 + Math.random() * .2;
   if (own && k !== 'heroSwing' && k !== 'heroBow') duck(); const bus = dst = own ? hero : FIGHT.has(k) ? crowd : out; if (pan && C.createStereoPanner) { dst = C.createStereoPanner(); dst.pan.value = pan; dst.connect(bus); const p = dst; setTimeout(() => p.disconnect(), 4000); }
   ({
     // 警報各有各的聲音：雲梯是木頭撞牆，敵人上牆是急促小鐘，進城是低沉大鐘
+    tocsin() {
+      for (const at of [0,.58,1.16]) {
+        for (const [f,v,d] of [[328,.32,1.7],[664,.16,1.1],[895,.09,.72],[1430,.06,.39]])
+          tone(v,d,f,f*.996,'sine',at);
+        noise(.13,.055,1900,2,'bandpass',at);
+      }
+    },
+    march() {
+      tone(.57*power,.42,130,49,'sine');
+      tone(.25*power,.25,188,92,'triangle');
+      noise(.35*power,.15,840,.85,'lowpass',0,180);
+    },
     ladder() { noise(.5, .2, 480, .8, 'lowpass', 0, 160); tone(.4, .2, 120, 60, 'triangle'); for (const t of [.22, .36, .47]) noise(.2, .07, 1300 * r, 5, 'bandpass', t); },
     bell() { for (const at of [0, .17, .34, .51]) { tone(.2, .4, 1175, 1170, 'triangle', at); tone(.08, .3, 2790, 2780, 'sine', at); } },
     breach() { for (const at of [0, .5, 1]) { tone(.42, 1.1, 262, 259, 'triangle', at); tone(.2, .8, 627, 622, 'sine', at); noise(.12, .05, 1800, 2, 'bandpass', at); } },

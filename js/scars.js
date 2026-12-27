@@ -12,6 +12,11 @@ const atDoor = a => abs(a.x) < 2 && a.z < 6 && a.z > LAY.gate.back - 1, unstick 
 /** 雲梯砸上來、敵人翻過去，牆頂就缺一塊；同一處會越來越大。 */
 export function breach(x) {
   const w = S.scars.wall, W = wallTop(); let g = w.find(g => abs(g.x - x) < 1.3); if (g) { g.n = g.fix < 1 ? min(3, g.n + 1) : max(1, g.n - 1); g.fix = 0; } else w.push(g = { x, n: 1, fix: 0 });
+  if (!G.day && G.t >= (G.nextBreachCall || 0)) {
+    const guard=S.men.filter(m=>m.y>1 && !m.dead && !m.down && Math.hypot(m.x-x,m.z-LAY.wallZ)<9)
+      .sort((a,b)=>abs(a.x-x)-abs(b.x-x))[0];
+    if (guard) { hooks.bark?.(guard,x<0?'左牆有缺口！來人！':'右牆有缺口！來人！'); G.nextBreachCall=G.t+5; }
+  }
   unstick(a => a.wall && a.y > W && abs(a.x - g.x) < gapW(g) + .2); const k = LAY.stage > 2 ? 'dust' : 'chips'; for (const d of [-.5, .5]) { hooks.fx(k, x + d, W + 1, LAY.wallZ + .9); hooks.fx('chip', x + d, W + 1, LAY.wallZ + .9); } hooks.sfx(LAY.stage > 2 ? 'crash' : 'wood');
 }
 /** 牆被挖塌：牆頂直接缺到最大。 */

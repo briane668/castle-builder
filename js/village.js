@@ -171,11 +171,36 @@ export function makeVillage(scene, mats) {
       }
     },
     get folk() { return folk; }, get g() { return g; },
-    draw(dt, crowd, day, fx) {
+    evacuate() {
+      // 複製姿勢資料，避難不改寫白天的工作及送貨進度。
+      now.evac=[];
+      for (const m of folk) {
+        if (m.way || Math.abs(m.x)>23 || m.z>-11) continue;
+        let point, dist=Infinity;
+        for (const [x,z] of PLOTS) {
+          const d=hypot(x-m.x,z+.65-m.z);
+          if (d<dist) { dist=d; point=[x,z+.65]; }
+        }
+        if (dist>6 || dist<.2) continue;
+        const yaw=atan2(point[0]-m.x,point[1]-m.z);
+        now.evac.push({ ...m, j:undefined, x0:m.x,z0:m.z,dist,yaw,act:'idle',unarmed:1,
+          mv:1,meal:0,swing:0,crouch:0,delay:m.seed*.42 });
+      }
+    },
+    draw(dt, crowd, day, fx, alarm=-1) {
       if (!now) return; const t = performance.now() / 1000; if (sails) sails.rotation.z -= dt * .7;
       let n = 0; for (const [i, [x, y, z, k = 1]] of now.smoke.entries()) for (let j = 0; j < 6; j++) { const a = (t * .11 + j / 6 + i * .13) % 1, s = (.18 + a * .85) * k * min(1, a * 8) * (1 - a * a * a); puff.setMatrixAt(n++, M.makeScale(s, s, s).setPosition(x + a * 2.4 + sin(t + j + i) * .15, y + a * 4.5 * k, z - a * .8)); } puff.count = n; puff.instanceMatrix.needsUpdate = true;
       if (now.wagon) now.wagon.visible=day;
-      if (!day) return; // 開戰後村民都躲起來了
+      if (!day) {
+        if (alarm>=0 && alarm<3) for (const a of now.evac || []) {
+          const d=max(0,alarm-a.delay)*3.4;
+          if (d>=a.dist) continue;
+          a.x=a.x0+sin(a.yaw)*d; a.z=a.z0+cos(a.yaw)*d;
+          a.phase=d*3.3; a.t=alarm;
+          pose(a); crowd.person(a);
+        }
+        return;
+      }
       for (const m of folk) { m.t += dt;
         if (m.way) { m.at = (m.at + dt * 1.7) % (m.len * 2); const back = m.at < m.len, d = back ? m.at : m.len * 2 - m.at; let j = 1; while (j < m.D.length - 1 && m.D[j] < d) j++; const [a, b] = m.way[j - 1], [c, e] = m.way[j], q = (d - m.D[j - 1]) / (m.D[j] - m.D[j - 1]), yaw = atan2(c - a, e - b) + (back ? 0 : PI); let w = (yaw - m.yaw) % (PI * 2); if (w > PI) w -= PI * 2; if (w < -PI) w += PI * 2; m.yaw += w * min(1, dt * 5); m.x = a + (c - a) * q + cos(m.yaw) * (.55 + m.side * .3); m.z = b + (e - b) * q - sin(m.yaw) * (.55 + m.side * .3); m.phase += dt * 4.4; m.act = back ? 'idle' : 'carry'; m.sack = !back && !m.grain;
           if (m.grain) {

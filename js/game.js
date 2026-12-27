@@ -262,9 +262,9 @@ function rollCall() {
 
 
 function day() { // 回到白天：整補、修門
-  bury(true);   Object.assign(G, { day: true, over: false, foes: [], arrows: [], teams: [], ladders: [], stones: [], spawn: [], stuck: G.stuck || [], bodies: [], gibs: [], props: G.props || [], t: G.t || 0, port: 0, portWant: 0, portHp: maxPort(), doorHp: maxDoor(), keepHp: D.maxKeep(), inner: 0, innerWant: 0, innerHp: W.maxInner(), trapped: 0, used: {}, drumT: 0, fell: 0, shake: 0, murderCd: 0, bayCd: {}, slow: 0, rout: 0, lull: 0, shots: [] });
+  bury(true);   Object.assign(G, { day: true, endT: 0, nextBreachCall: 0, over: false, foes: [], arrows: [], teams: [], ladders: [], stones: [], spawn: [], stuck: G.stuck || [], bodies: [], gibs: [], props: G.props || [], t: G.t || 0, port: 0, portWant: 0, portHp: maxPort(), doorHp: maxDoor(), keepHp: D.maxKeep(), inner: 0, innerWant: 0, innerHp: W.maxInner(), trapped: 0, used: {}, drumT: 0, fell: 0, shake: 0, murderCd: 0, bayCd: {}, slow: 0, rout: 0, lull: 0, shots: [] });
   LAY.bays = bayList(S.up.hoard, S.stage); LAY.barb = S.stage ? S.up.barb : 0; LAY.inner = S.up.inner; LAY.murder = S.up.murder; G.barbHp = O.maxBarb(); O.porters(); G.cityHp = LAY.city ? C.maxCity() : 0; G.arch = [0, 0]; C.townsfolk(); G.order = null; G.aides = []; D.garrison(); W.warders(); G.deeds = {}; G.risen = 0; G.rung = {}; G.combo = 0; G.comboT = -9; G.haul = 0; if (S.men.length) arrange(); G.boulders = []; G.crewDid = {}; for (const m of S.men) m.rock = 0; engines();
-  for (const m of S.men) { m.job = null; m.away = 0; m.med = null; m.knee = 0; m.door = null; m.hp = m.max = manHp(m); if (m.tier !== S.stage) { m.tier = S.stage; m.look = null; } m.st = 'look'; m.target = null; m.crouch = 0; m.blind = 0; place(m); pose(m); }
+  for (const m of S.men) { m.cheer = 0; m.job = null; m.away = 0; m.med = null; m.knee = 0; m.door = null; m.hp = m.max = manHp(m); if (m.tier !== S.stage) { m.tier = S.stage; m.look = null; } m.st = 'look'; m.target = null; m.crouch = 0; m.blind = 0; place(m); pose(m); }
   G.hero = { ...HERO, mine: 1, hero: 1, act: 'bow', yaw: .25, pitch: 0, draw: 0, raise: 0, reach: 0, hp: 100, seed: .3, t: 0, cool: 0, down: 0 }; pose(G.hero); A.pitch(); R.settle(); G.loot = [];
 }
 export const estates = Object.keys(UP).filter(k => UP[k].home);
@@ -338,7 +338,10 @@ export function startWave() {
   for (let i = 0; i < w.ladders; i++) q.push({ t: (flank ? 1 : 5) + (i >> 1) * (flank ? 7 : 9) + random() * 3, team: 'ladder', side: (i + S.wave) % 2 ? 'R' : 'L' });
   for (let i = 0; i < (w.r || 0); i++) q.push({ t: (rush ? 5 : 11) + i * 22, team: 'ram' });
   for (let i = 0; i < A.trebs(S.wave); i++) q.push({ t: 14 + i * 25, team: 'treb', side: (i + S.wave) % 2 ? 'R' : 'L', wx: A.TREBX });
-  BT.muster(q, w); G.cried = {}; F.muster(q, w.flank); q.sort((a, b) => a.t - b.t); A.depart(q); hooks.sfx('horn'); if (S.orcs) hooks.sfx('horde');
+  BT.muster(q, w); G.cried = {}; F.muster(q, w.flank); q.sort((a, b) => a.t - b.t); A.depart(q);
+  const vanguard=q.find(s=>!s.team && !s.fs && ['militia','shield','knight'].includes(s.kind) && !s.boss);
+  if (vanguard) vanguard.standard=true;
+  if (S.orcs) hooks.sfx('horde');
 }
 /** 傭兵只在這一波出現，不存檔，也不列入名冊。 */
 function hireMercs() {
@@ -713,16 +716,25 @@ export function step(dt) {
       const was = m.swing; m.swing = phase < 1.6 ? (phase % .8) / .8 : 0; if (m.swing < was || !m.move) nextMove(m); m.poise = phase < 3 ? 1 : 0; // 白天操練
     } else if (m.kind === 'sword') footman(m, dt);
     else shooter(m, dt * D.haste() * C.supplied(m));
+    if (G.endT>0 && !m.dead && !m.job && !m.away && !m.swing && !m.med) {
+      const t=G.endT-m.seed*.43;
+      m.cheer=max(0,min(1,t*4,(1.85-t)*3))*(.88+.12*Math.sin(t*10));
+    }
     if (!G.day) skirt(m); else duty(m,S.men,G.hero,G.t,dt,S.scars.wall); pose(m); }
   if (!G.day) D.loops(dt); W.wardersStep(dt); H.wallStep(dt); O.portersStep(dt); C.townStep(dt);
   for (const m of G.aides) skirt(m, 1); for (const m of [...G.bodies]) { m.deadT += dt; if (!M.patient(m, dt)) ragdoll(m, dt); } stepProps(dt); gibsStep(dt); deadStep(dt);
   if (G.day) return mend(dt); watchDoor(); const wt = G.t - G.t0;
   // 架位都有梯子了，後來的雲梯隊就空手去爬現成的
   let alive = 0; for (const f of G.foes) if (!f.dead) alive++;
-  while (G.spawn.length && G.spawn[0].t <= wt && alive < FIELD) { alive += G.spawn[0].team ? 4 : 1; const s = G.spawn.shift(); if ((s.team === 'ladder' || s.team === 'sap') && s.fs) { s.wz = F.berth(s.fs); if (s.wz === null) { for (let i = 0; i < 4; i++) mkFoe('militia', s.x + i, s.z || LAY.spawnZ, { fs: s.fs, goal: 'flank' }); continue; } } else if ((s.team === 'ladder' || s.team === 'sap') && !s.wx) { const r = rung(s.side); if (!r) { for (let i = 0; i < 4; i++) mkFoe('militia', (s.x ?? 0) + i, s.z || LAY.spawnZ).goal = 'climb'; continue; } Object.assign(s, r); } if (s.team) mkTeam(s); else { const f = mkFoe(s.kind, s.x, s.z || LAY.spawnZ, { ...s.who ? { seed: s.who.seed, spear: s.who.spear } : {}, ...s.fs ? { fs: s.fs, goal: s.kind === 'bow' ? 'shoot' : 'flank' } : {} }); BT.cry(f); if (f.goal === 'gate' && !f.huge && !f.beast && (f.fast || random() < .4) && (G.teams.some(LD.usable) || G.ladders.some(l => !l.gone && !l.fs))) f.goal = 'climb'; if (s.boss) { WL.crown(f, s.boss); hooks.alert(`敵將「${s.boss.name}」親自上陣！`); hooks.sfx('horn'); } } }
+  while (G.spawn.length && G.spawn[0].t <= wt && alive < FIELD) { alive += G.spawn[0].team ? 4 : 1; const s = G.spawn.shift(); if ((s.team === 'ladder' || s.team === 'sap') && s.fs) { s.wz = F.berth(s.fs); if (s.wz === null) { for (let i = 0; i < 4; i++) mkFoe('militia', s.x + i, s.z || LAY.spawnZ, { fs: s.fs, goal: 'flank' }); continue; } } else if ((s.team === 'ladder' || s.team === 'sap') && !s.wx) { const r = rung(s.side); if (!r) { for (let i = 0; i < 4; i++) mkFoe('militia', (s.x ?? 0) + i, s.z || LAY.spawnZ).goal = 'climb'; continue; } Object.assign(s, r); } if (s.team) mkTeam(s); else { const f = mkFoe(s.kind, s.x, s.z || LAY.spawnZ, { ...s.who ? { seed: s.who.seed, spear: s.who.spear } : {}, ...s.fs ? { fs: s.fs, goal: s.kind === 'bow' ? 'shoot' : 'flank' } : {} }); if (s.standard) f.standard=true; BT.cry(f); if (f.goal === 'gate' && !f.huge && !f.beast && (f.fast || random() < .4) && (G.teams.some(LD.usable) || G.ladders.some(l => !l.gone && !l.fs))) f.goal = 'climb'; if (s.boss) { WL.crown(f, s.boss); hooks.alert(`敵將「${s.boss.name}」親自上陣！`); hooks.sfx('horn'); } } }
   LT.step(dt); BT.drums(); queue(dt); G.teams = G.teams.filter(t => !team(t, dt)); for (const f of G.foes) { foe(f, dt); if (f.zone === 'yard') { skirt(f); detour(f); } if (f.y > -4) pose(f); } G.foes = G.foes.filter(f => !(f.dead && f.gone)); bury();
   G.arrows = G.arrows.filter(a => !stepArrow(a, dt)); A.shotsStep(dt);
   if (!G.spawn.length || alive >= FIELD) { const L = G.foes.filter(f => !f.dead); const sig = L.length + '/' + S.men.length + '/' + (G.doorHp + G.portHp + G.keepHp + G.innerHp + G.barbHp + G.cityHp | 0); G.lull = sig === G.sig ? (G.lull || 0) + dt : 0; G.sig = sig; // 四十秒沒有進展就退兵
     G.rout = L.length && !L.some(f => f.boss) && (L.length < 4 || L.every(f => f.team && f.team.kind === 'treb')) && L.every(f => f.zone === 'field') ? (G.rout || 0) + dt : 0; if (G.rout > 7 || G.lull > 40) { G.rout = G.lull = 0; for (const f of L) { if (f.goal === 'flee' || f.zone !== 'field') continue; if (f.team) { f.team.crew = []; f.team = null; } if (!f.unarmed && f.act === 'melee') disarm(f, r2(2), -1); f.goal = 'flee'; hooks.say(f, '快逃！', 'dim'); } } } // 剩兩三個人就潰逃，不會一個人敲門敲到底
-  if (!G.over && !G.spawn.length && !G.foes.some(f => !f.dead)) { G.endT = (G.endT || 0) + dt; if (G.endT > 2) { G.endT = 0; const b = 60 + S.wave * 14 + 22 * pathLevel('trade') + 20 * BN.lv('purse') + (R.lives('trader') ? 30 : 0), crop = harvest(); S.gold += b + crop.reduce((a, c) => a + c[1], 0); const houses = E.deeds(); S.wave++; S.guest = null; S.men = S.men.filter(m => !m.merc); G.bodies = G.bodies.filter(m => !m.merc); const loot = LT.gather(), report = rollCall(), k = G.waveKills, did = G.crewDid, med = M.dayBreak(); R.knock(); settle(); day(); const joined = guestsAtFeast(); BN.deal(); save(); hooks.dawn({ joined, bonus: b, crop, kills: k, did, houses, loot, news: R.news(), ...report, ...med }); } }
+  if (!G.over && !G.spawn.length && !G.foes.some(f => !f.dead)) {
+    if (!G.endT) {
+      const guard=S.men.find(m=>!m.dead && !m.away && !m.job);
+      if (guard) hooks.bark(guard,'守住了！');
+    }
+    G.endT = (G.endT || 0) + dt; if (G.endT > 2) { G.endT = 0; const b = 60 + S.wave * 14 + 22 * pathLevel('trade') + 20 * BN.lv('purse') + (R.lives('trader') ? 30 : 0), crop = harvest(); S.gold += b + crop.reduce((a, c) => a + c[1], 0); const houses = E.deeds(); S.wave++; S.guest = null; S.men = S.men.filter(m => !m.merc); G.bodies = G.bodies.filter(m => !m.merc); const loot = LT.gather(), report = rollCall(), k = G.waveKills, did = G.crewDid, med = M.dayBreak(); R.knock(); settle(); day(); const joined = guestsAtFeast(); BN.deal(); save(); hooks.dawn({ joined, bonus: b, crop, kills: k, did, houses, loot, news: R.news(), ...report, ...med }); } }
 }

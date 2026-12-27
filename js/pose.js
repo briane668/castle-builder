@@ -115,6 +115,7 @@ export function pose(A) {
       haL[2] += .075*brace;
     }
   }
+  if (A.cheer && !fall) haR=L(haR,[-.34,sc[1]+.57,sc[2]+.12],A.cheer);
   if (A.salute && !fall) {
     haR=L(haR,[.08,sc[1]-.055,sc[2]+.2],A.salute);
     poleR=[-.65,-.48,0];

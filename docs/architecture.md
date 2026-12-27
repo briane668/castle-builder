@@ -188,3 +188,6 @@
 
 ### 白天勤務
 `game.step` 在白天呼叫 `daylife.duty`，只調整角色座標與姿勢。部署仍以 `m.at` 為準，開戰用 `place` 歸位。`village.js` 依農場、留糧與鐵匠鋪安排居民，沿用送貨路徑，糧車不另外結算收入。`main.scarTick` 依 `sites()` 建立及撤走工班，敲擊以 `pose.HIT` 判定。短測用 `node tools/daylife.mjs`。
+
+### 攻城開場
+`camp.depart` 排好出兵順序後，`game.startWave` 標記第一名正面出擊的普通盾兵、步卒或騎士。`people.js` 沿用軍旗模型，旗手不加能力。`siege.js` 依模擬時間跟拍旗手並以野外前鋒的 z 座標調整行軍鼓，與戰鼓手的能力分開。輸入或減少動態偏好會終止跟拍。`village.evacuate` 複製內院居民跑向附近地塊，保留工作進度。清場後沿用兩秒結算空檔。短測用 `node tools/siege.mjs`。
