@@ -53,6 +53,16 @@ export function pose(A) {
   const sc = at(.44 + breath), width = .2 * (A.build || 1), sx = Math.cos(tw) * width, sz = Math.sin(tw) * width, shL = [sx, sc[1], sc[2] + sz], shR = [-sx, sc[1], sc[2] - sz];
   const s = Math.sin(ph), k = Math.cos(ph), sp = aim * .2;
   let foL = [.11 + sp * .2, .06 + Math.max(0, k) * .15 * mv, s * .34 * mv + sp], foR = [-.11 - sp * .2, .06 + Math.max(0, -k) * .15 * mv, -s * .34 * mv - sp];
+  // 全甲步兵腳掌貼地較久，重心落在支撐腳，保留原路徑速度。
+  if (mv && !fall && !climb && !sit && !knee && (A.cls==='knight' || A.cls==='halberd' || A.cls==='breaker')) {
+    const weight = Math.min(1,mv);
+    for (const pt of [pel,neck,head,sc,shL,shR]) pt[0] -= .033*k*weight;
+    for (const pt of [pel,neck,head,sc,shL,shR]) pt[1] -= (.022+.026*s*s)*weight;
+    foL[0]+=.026*weight; foR[0]-=.026*weight;
+    foL[1]=.06+.12*Math.max(0,k)**2*weight;
+    foR[1]=.06+.12*Math.max(0,-k)**2*weight;
+    foL[2]*=.91; foR[2]*=.91;
+  }
   if (M && lz) { const lead = M.f * still * 1.7, back = -M.f * still * .8, q = (MOVES[A.move] || {}).side < 0 && A.swing; foL[2] += q ? back : lead; foR[2] += q ? lead : back; foL[0] += Math.abs(lz) * .25; foR[0] -= Math.abs(lz) * .25; } // 踏步：重心和前腳一起往前
   if (attack) {
     foL[2] += .115*thrust*still;

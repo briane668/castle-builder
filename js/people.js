@@ -193,7 +193,7 @@ export class Crowd {
     if (A.orc && A.armor && trunk) tor('plates', WHITE, S * L.bulk);
     const plated = L.limb === 'plate', mailed = L.limb === 'mail';
     if (!trunk) { /* 斷下來的部位沒有軀幹 */ } else if (L.mt && !L.tabard) tor('mtorso', LINK, S * L.bulk); if (L.coat && trunk) tor(this.lite ? 'coatFar' : 'coat', L.coat, S * L.bulk); if (L.cuir && trunk) tor('cuirass', L.steel, S * L.bulk);
-    if (hips && (L.cuir || L.ms || L.mt)) { const n = L.cuir ? .56 : .66, d = [kx - pel[0], ky - pel[1], kz - pel[2]]; this.seg(L.cuir ? 'fauld' : 'mskirt', pel[0] + U[0] * .06, pel[1] + U[1] * .06, pel[2] + U[2] * .06, pel[0] + d[0] * n, pel[1] + d[1] * n, pel[2] + d[2] * n, fx, fy, fz, L.cuir ? L.steel : LINK, S * L.bulk * (L.tabard ? .9 : 1), S * (.86 + (A.mv || 0) * .3) * (L.tabard ? .9 : 1)); }
+    if (hips && (L.cuir || L.ms || L.mt)) { const n = L.cuir ? .64 : .66, d = [kx - pel[0], ky - pel[1], kz - pel[2]]; this.seg(L.cuir ? 'fauld' : 'mskirt', pel[0] + U[0] * .06, pel[1] + U[1] * .06, pel[2] + U[2] * .06, pel[0] + d[0] * n, pel[1] + d[1] * n, pel[2] + d[2] * n, fx, fy, fz, L.cuir ? L.steel : LINK, S * L.bulk * (L.tabard ? .9 : 1), S * (.86 + (A.mv || 0) * .3) * (L.tabard ? .9 : 1)); }
     if (plated) { const st = L.steel, joint = (k, i, to, ref) => { if (!on(to) || !on(i)) return; const a = P(i), b = P(to); let q = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; const n = Math.hypot(...q) || 1; this.seg(k, ...a, a[0] + q[0] / n, a[1] + q[1] / n, a[2] + q[2] / n, ...ref, st, S, S, S); };
       sg('rarm', 3, 5, st, S); sg('rarm', 4, 6, st, S); sg('rfore', 5, 7, st, S); sg('rfore', 6, 8, st, S); sg('rthigh', 9, 11, st); sg('rthigh', 10, 12, st); sg('rshin', 11, 13, st); sg('rshin', 12, 14, st); if (!this.lite) { joint('couter', 5, 7, [sx, sy, sz]); joint('couter', 6, 8, [-sx, -sy, -sz]); joint('poleyn', 11, 13, [fx, fy, fz]); joint('poleyn', 12, 14, [fx, fy, fz]); } }
     if (mailed) { for (const [a, b] of [[3, 5], [4, 6], [5, 7], [6, 8]]) sg('mlimb', a, b, LINK, S * 1.05); for (const [a, b] of [[9, 11], [10, 12]]) sg('mlimb', a, b, LINK, S * 1.42); }
@@ -201,13 +201,13 @@ export class Crowd {
     if (!plated) { this.bare = this.fine && L.nude[1]; sg('arm', 3, 5, L.sleeve, armWidth); sg('arm', 4, 6, L.sleeve, armWidth); sg('fore', 5, 7, L.sleeve, armWidth); sg('fore', 6, 8, L.sleeve, armWidth); this.bare = false; if (this.fine) this.hands(A, L, on, s, c, mailed, armWidth); sg('thigh', 9, 11, L.leg); sg('thigh', 10, 12, L.leg); sg('shin', 11, 13, L.leg); sg('shin', 12, 14, L.leg); }
     if (L.wrap) sg('wrap', L.wrap, L.wrap + 2, WHITE, armWidth * 1.02); if (L.drum && trunk && A.goal !== 'gate') { const q = [pel[0] + fx * .34 + U[0] * .14, pel[1] + fy * .34 + U[1] * .14, pel[2] + fz * .34 + U[2] * .14]; this.seg('wardrum', ...q, q[0] + U[0], q[1] + U[1], q[2] + U[2], fx, fy, fz, WHITE, S, S, S); if (A.orc) this.seg('dskulls', ...q, q[0] + U[0], q[1] + U[1], q[2] + U[2], fx, fy, fz, WHITE, S, S, S); if (!A.dead) for (const h of [7, 8]) { const v = P(h); this.seg('stick', ...v, v[0] + fx * .8, v[1] + .3, v[2] + fz * .8, 0, 1, 0, WHITE, S, S, S); } }
     for (const i of [13, 14]) if (on(i)) { const [x, y, z] = P(i); this.seg(L.boots || plated && !this.lite ? 'sabaton' : A.orc && !L.plate ? 'claw' : 'foot', x, y, z, x + U[0] * .1 * Z, y + U[1] * .1 * Z, z + U[2] * .1 * Z, fx, fy, fz, L.boots || (plated && !this.lite ? L.steel : A.orc && !L.plate ? L.foot || WHITE : WHITE), S, S, S); }
-    const top = (k, col, q = S) => { if (miniature) q *= A.orc ? 1.29 : 1.64; if (!on(2)) return; cut(2); this.seg(k, ...hd, hd[0] + U[0] * Z, hd[1] + U[1] * Z, hd[2] + U[2] * Z, fx, fy, fz, col, q, q, q); this.w = NONE; }; top(L.face || 'head', L.skin); if (L.helm && !A.bare) top(L.helm, L.hc); else if (!A.orc) top('hair', L.hair);
-    if (L.av && !A.bare) top('aventail', LINK); if (L.ostrich && !A.bare) top('ostrich', WHITE, S);
+    const top = (k, col, q = S) => { if (miniature) q *= A.orc ? 1.29 : L.cuir && !A.hero ? 1.18 : 1.64; if (!on(2)) return; cut(2); this.seg(k, ...hd, hd[0] + U[0] * Z, hd[1] + U[1] * Z, hd[2] + U[2] * Z, fx, fy, fz, col, q, q, q); this.w = NONE; }; top(L.face || 'head', L.skin); if (L.helm && !A.bare) top(L.helm, L.hc); else if (!A.orc) top('hair', L.hair);
+    if (L.av && !A.bare && !L.cuir) top('aventail', LINK); if (L.ostrich && !A.bare) top('ostrich', WHITE, S);
     if (!trunk) { /* 肩甲留在身體上 */ } else if (L.cuir || L.coat && L.mail) tor('gpaul', L.mail && L.plate || L.steel, S * L.bulk * .97);
     else if (L.mail) { tor('pauldron', L.plate, S * L.bulk * 1.06); if (L.mail > 1) tor('chest', L.mail > 2 ? PLATE[2] : L.plate, S * L.bulk * 1.05); }
     if (A.piece) { if (A.arrows) this.stuckIn(A, fx, fy, fz, U, sx, sy, sz); return; }
     const honor = miniature && A.mine && !A.hero && !A.folk ? veteranRank(A) : 0;
-    if (honor && trunk) tor('mantle'+honor, WHITE, S * L.bulk);
+    if (honor && trunk && !L.cuir) tor('mantle'+honor, WHITE, S * L.bulk);
     if (captain && trunk) this.seg('sash', ...pel, ...nk, ...tf, GOLD, S * L.bulk * (miniature ? 1.32 : 1.14));
     if (L.band) top('band', L.band);
     if (A.band) { top('band', LINEN); this.seg('sash', ...pel, ...nk, ...tf, LINEN, S * L.bulk); }
@@ -250,7 +250,7 @@ const DRESS = {
   arbalest: { ...MAIL, big: 1.2, edge: C(1.15, 1.2, 1.3), top: C(0x4a4f57), tabard: 1, helm: 'bascinet', hc: IRON }, breaker: { ...FULL, big: 1.38, edge: C(1.35, 1.35, 1.4), top: C(0x33363c), steel: DUSK, helm: 'sallet', hc: DUSK },
   pavise: { ...MAIL, tabard: 1, back: C(0x2d5a86), helm: 'kettle', hc: IRON }, bulwark: { ...COAT, back: C(0xb9c0c6), backBig: 1.12, coat: C(0x1c3a66) },
   spear: { ...MAIL, top: C(0x2f6a5a), helm: 'bascinet', hc: IRON, robe: .8 }, halberd: { ...FULL, arm: 'halberd', top: C(0x1d4a40), steel: IRON, helm: 'sallet', hc: IRON },
-  squire: { ...COAT }, knight: { ...FULL, helm: 'armet', hc: BRIGHT, steel: BRIGHT, ostrich: 1, top: C(0x27498f), sh: C(0xe8c25a), big: 1.25, edge: C(1.2, 1.25, 1.35), bulk: 1.2 },
+  squire: { ...COAT }, knight: { ...FULL, helm: 'armet', hc: BRIGHT, steel: BRIGHT, ostrich: 0, top: C(0x27498f), sh: C(0xe8c25a), big: 1.25, edge: C(1.2, 1.25, 1.35), bulk: 1.2 },
 };
 /** 城主從敵將身上拿到的東西。 */
 function spoils() { const r = relic(held()), o = {}; if (r) o.edge = C(r.hue); if (has('plates')) Object.assign(o, { mail: 1, plate: C(LOOT.plates.hue) }); if (has('mantle')) o.warcape = C(LOOT.mantle.hue); if (has('quiver')) o.qc = C(LOOT.quiver.hue); if (has('boots')) o.boots = C(LOOT.boots.hue); return o; }

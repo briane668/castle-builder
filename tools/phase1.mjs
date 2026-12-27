@@ -27,3 +27,11 @@ pose(bow);
 assert.ok(hand<bow.j[26]);
 assert.ok(particleLimit(100)<particleLimit(10));
 console.log('PASS 舉盾、踏步收勢、放箭後收手、大戰粒子上限');
+for (const cls of ['knight','halberd','breaker']) {
+  const unit={...man,cls,mv:1};
+  for(let i=0;i<24;i++) {
+    unit.phase=i*Math.PI/12;
+    pose(unit);
+    assert.ok(unit.j.every(Number.isFinite));
+  }
+}
