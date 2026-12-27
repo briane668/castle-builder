@@ -1,4 +1,5 @@
 // 攻城器具、落石與粒子。主遊戲和城主試玩頁共用。
+import { particleLimit } from './quality.js';
 import * as T from '../lib/three.module.min.js';
 import { Batch, aimEngine, buildCatapult, ladder } from './castle.js';
 import { LAY } from './layout.js';
@@ -47,7 +48,8 @@ const N = { gore: 58, blood: 24, spurt: 8, drip: 2, meat: 10, bone: 5, lump: 4, 
 export const fx = (k, x, y, z, dx = 0, dz = 0) => {
   if (k === 'pool') return void splat(x, floorY(x, y + .3, z), z, .55 * dx + Math.random() * .3, 1); if (k === 'pop') { fx('gore', x, y, z, dx, dz); fx('gore', x, y, z, 0, 0); fx('meat', x, y, z, dx, dz); return fx('bone', x, y, z, dx, dz); }
   const near = LIFE[k] > 9 || k === 'dust' || k === 'chips' ? 1 : zoom, far = Math.sqrt(near), wet = WET.has(k), up = k === 'spurt' ? 2.6 : LIFE[k] > 9 ? 1.5 : 0, s = (SPD[k] || 2.6) * far, push = k === 'spurt' ? 1.5 : 2.4;
-  for (let i = 0; i < N[k] && bits.length < 1600; i++) bits.push({ x, y, z, g: y, wet, solid: LIFE[k] > 9, vx: (Math.random() - .5) * s + dx * push * far, vy: up + Math.random() * s * (k === 'dust' ? .5 : 1), vz: (Math.random() - .5) * s + dz * push * far, r: (BIG[k] || .024) * near * (.6 + Math.random()), t: LIFE[k] || .8, c: PC[k][i % PC[k].length] });
+  const limit = particleLimit(G.foes?.length || 0);
+  for (let i = 0; i < N[k] && bits.length < limit; i++) bits.push({ x, y, z, g: y, wet, solid: LIFE[k] > 9, vx: (Math.random() - .5) * s + dx * push * far, vy: up + Math.random() * s * (k === 'dust' ? .5 : 1), vz: (Math.random() - .5) * s + dz * push * far, r: (BIG[k] || .024) * near * (.6 + Math.random()), t: LIFE[k] || .8, c: PC[k][i % PC[k].length] });
 };
 // 血跡：血滴落地和屍體躺下的地方各留一塊，和屍體一樣一直留著
 const STAINS = 3000, stains = []; let mesh = null, next = 0, swept = 0, fresh = 0; const M = new T.Matrix4(), Q = new T.Quaternion(), UP = new T.Vector3(0, 1, 0), TINT = [col(0x560b08), col(0x6b100b), col(0x420806)];

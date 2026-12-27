@@ -27,6 +27,23 @@ export function carveMen(parts, {merge, lathe, at, tint, box, paint}) {
     p.setY(i,y+Math.min(1,Math.max(0,1-y/.09))*(.65*z-.017+.19*x));
   }
   parts.hair = merge([carved(cap),...[-1,1].map(s=>bead(.012,.034,.027,s*.098,.006,.038,0xece1ce))]);
+  // 盾徽、肩披直接合入共用網格。銀邊老兵、金邊精銳，金色腰帶留給隊長。
+  for(const [rank,trim] of [[1,0xbbcbd4],[2,0xf6c455]]) {
+    const panel = new T.Shape();
+    panel.moveTo(-.32,.32); panel.lineTo(0,.42); panel.lineTo(.32,.32);
+    panel.lineTo(.27,-.19); panel.lineTo(0,-.56); panel.lineTo(-.27,-.19); panel.closePath();
+    const face = new T.ExtrudeGeometry(panel,{depth:.038,bevelEnabled:false});
+    const badge = [tint(face.clone(),trim),tint(face.scale(.9,.91,1).translate(0,0,.009),0x17396f),
+      tint(box(.24,.16,.014,0,.01,.053),trim),tint(box(.06,.11,.016,0,-.02,.061),0x172437)];
+    for(const x of [-.09,0,.09]) badge.push(tint(box(.06,.065,.014,x,.118,.053),trim));
+    if(rank===2) for(const s of [-1,1]) badge.push(tint(at(box(.21,.036,.015),s*.084,-.19,.054,0,0,s*.48),trim));
+    parts['guardShield'+rank]=merge(badge);
+    const mantle = lathe([[.266,.68],[.267,.734],[.266,.748],[.24,.91],[.138,1.03],[.09,1.07]],12).scale(1,1,.81);
+    parts['mantle'+rank] = merge([
+      paint(carved(mantle),(x,y)=>new T.Color(y<.74 || y>1.04 ? trim : rank===2?0x163569:0x344a58)),
+      tint(at(new T.OctahedronGeometry(.035),.104,.875,.183),trim)
+    ]);
+  }
   parts.foot = merge([tint(carved(lathe([[0,-.04],[.058,-.04],[.061,-.005],[.051,.026],[0,.043]],8).scale(1,1,2.16).translate(0,0,.06)),0x533226),
     tint(at(new T.CylinderGeometry(.059,.05,.096,8),0,.064,0),0x6c4028)]);
   // 肩、袖口與靴子加厚，盔甲連同徽章一起向外移。

@@ -7,7 +7,7 @@ import * as T from '../lib/three.module.min.js';
 import { SCALE, shieldOf, PARTS } from './pose.js';
 import { armourParts, STEEL_PARTS, MAIL_PARTS, mailMaterial, skyEnv } from './armour.js';
 import { using } from './estate.js';
-import { S as SAVE } from './game.js';
+import { rank as veteranRank, S as SAVE } from './game.js';
 import { fleshParts, torn, coarse, LAYER } from './flesh.js';
 import { horrorParts, HIDE } from './horrors.js';
 import { figureParts, PAIR } from './figure.js';
@@ -206,7 +206,9 @@ export class Crowd {
     if (!trunk) { /* 肩甲留在身體上 */ } else if (L.cuir || L.coat && L.mail) tor('gpaul', L.mail && L.plate || L.steel, S * L.bulk * .97);
     else if (L.mail) { tor('pauldron', L.plate, S * L.bulk * 1.06); if (L.mail > 1) tor('chest', L.mail > 2 ? PLATE[2] : L.plate, S * L.bulk * 1.05); }
     if (A.piece) { if (A.arrows) this.stuckIn(A, fx, fy, fz, U, sx, sy, sz); return; }
-    if (captain) this.seg('sash', ...pel, ...nk, ...tf, GOLD, S * L.bulk * 1.14);
+    const honor = miniature && A.mine && !A.hero && !A.folk ? veteranRank(A) : 0;
+    if (honor && trunk) tor('mantle'+honor, WHITE, S * L.bulk);
+    if (captain && trunk) this.seg('sash', ...pel, ...nk, ...tf, GOLD, S * L.bulk * (miniature ? 1.32 : 1.14));
     if (L.band) top('band', L.band);
     if (A.band) { top('band', LINEN); this.seg('sash', ...pel, ...nk, ...tf, LINEN, S * L.bulk); }
     if (L.lord && trunk) { const w = S * L.bulk; this.seg('h_belt', ...pel, ...nk, ...tf, WHITE, w); this.seg(L.lord > 2 ? 'h_crest1' : 'h_crest0', ...pel, ...nk, ...tf, WHITE, w); if (L.fur) this.seg('lmantle', ...pel, ...nk, ...tf, WHITE, w); top(L.lord > 2 ? 'h_crown' : 'h_circlet', WHITE); }
@@ -215,7 +217,7 @@ export class Crowd {
     if (L.boss && !(A.dead || (A.fall || 0) > .4)) { const q = [nk[0] - fx * .26, nk[1] - .5, nk[2] - fz * .26]; this.seg('warflag', ...q, q[0] + U[0], q[1] + U[1], q[2] + U[2], fx, fy, fz, L.boss, S, S, S); }
     if (L.lord && L.quiver) { const q = [pel[0] - c * .24 - fx * .1, pel[1] - .3, pel[2] + s * .24 - fz * .1]; this.seg('quiver', ...q, q[0] - fx * .35, q[1] + 1, q[2] - fz * .35, -c, 0, s, L.qc || WHITE, S, S, S); } // 城主的箭袋掛在腰間
     else if (L.quiver) { const q = [nk[0] - fx * .24 - c * .1, nk[1] - .28 - fy * .24, nk[2] - fz * .24 + s * .1]; this.seg('quiver', ...q, q[0] - c * .25, q[1] + 1, q[2] + s * .25, fx, fy, fz, WHITE, S, S, S); }
-    const shield = A.orc ? 'boards' : 'kite', down = A.dead || (A.fall || 0) > .4; if (A.shield) { if (down) { const h = P(7); this.seg(shield, ...h, h[0] + s, h[1] + .1, h[2] + c, 0, 1, 0, L.sh, S, S, S); } else if (['climb', 'push', 'drag', 'tend'].includes(A.act)) this.seg(shield, nk[0] - s * .3, nk[1] - .35, nk[2] - c * .3, nk[0] - s * .3, nk[1] + 1, nk[2] - c * .3, -s, 0, -c, L.sh, S, S, S); else { const h = shieldOf(A); this.seg(shield, h.x, h.y, h.z, h.x, h.y + 1, h.z, s, 0, c, L.sh, S, S, S); if (A.sa) for (const q of A.sa) this.arrow(h.x + q.x * c - s * .05, h.y + q.y, h.z - q.x * s - c * .05, q.d[0] * c + q.d[2] * s, q.d[1], -q.d[0] * s + q.d[2] * c); } }
+    const shield = A.orc ? 'boards' : honor ? 'guardShield'+honor : 'kite', shieldColor = honor ? WHITE : L.sh, down = A.dead || (A.fall || 0) > .4; if (A.shield) { if (down) { const h = P(7); this.seg(shield, ...h, h[0] + s, h[1] + .1, h[2] + c, 0, 1, 0, shieldColor, S, S, S); } else if (['climb', 'push', 'drag', 'tend'].includes(A.act)) this.seg(shield, nk[0] - s * .3, nk[1] - .35, nk[2] - c * .3, nk[0] - s * .3, nk[1] + 1, nk[2] - c * .3, -s, 0, -c, shieldColor, S, S, S); else { const h = shieldOf(A); this.seg(shield, h.x, h.y, h.z, h.x, h.y + 1, h.z, s, 0, c, shieldColor, S, S, S); if (A.sa) for (const q of A.sa) this.arrow(h.x + q.x * c - s * .05, h.y + q.y, h.z - q.x * s - c * .05, q.d[0] * c + q.d[2] * s, q.d[1], -q.d[0] * s + q.d[2] * c); } }
     const R = P(8), Lh = P(7);
     if (A.hero && !(A.act === 'melee') && !A.dead) { const w = held(), f = w === 'sword' ? .2 : .27, o = [nk[0] - fx * f - c * .22, nk[1] + .12, nk[2] - fz * f + s * .22]; this.seg(partOf(w), ...o, o[0] + c * .5 - U[0], o[1] - U[1], o[2] - s * .5 - U[2], s, 0, c, L.edge || WHITE, S, S, w === 'sword' ? 1 : .92); } // 用弓的時候把武器揹在背上
     if (A.unarmed) { /* 武器已經脫手 */ } else if (A.act === 'melee') { const b = A.blade || [0, 1, 0, 0, 0, 1], big = L.big || 1; this.seg(A.spear ? 'spear' : L.arm, ...R, R[0] + b[0] * Z, R[1] + b[1] * Z, R[2] + b[2] * Z, b[3], b[4], b[5], L.edge || WHITE, S * big, S, S * big);

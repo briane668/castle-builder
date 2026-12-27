@@ -1,6 +1,6 @@
 // 人物骨架。繪製和命中共用這一副，純數學、不依賴 Three.js。
 // 局部座標：+z 是正面，+x 是人物的左手邊，單位公尺（之後乘 SCALE）。
-import { moveAt, grip, HIT, MOVES } from './moves.js';
+import { moveAt, grip, HIT, WIND, THRU, MOVES } from './moves.js';
 export { HIT };
 export const SCALE = 1.3;
 // 關節編號：0 骨盆 1 頸 2 頭 3/4 肩 5/6 肘 7/8 手 9/10 髖 11/12 膝 13/14 腳，成對的先左後右
@@ -30,6 +30,7 @@ function hound(A) {
   return j;
 }
 /** 依 A 的動作欄位算出世界座標關節，寫入 A.j（45 個數）。 */
+const pulse = (t,mid,end) => Math.max(0,Math.min(t/mid,(end-t)/(end-mid)));
 export function pose(A) {
   if (A.rag) return A.j; // 倒下的人交給 react.js 的關節物理
   if (A.beast) return hound(A);
@@ -39,16 +40,25 @@ export function pose(A) {
   const oh = fall || sit ? 0 : A.ouch || 0, reel = oh > .85 ? (1 - oh) / .15 : oh / .85, ow = reel * reel * (3 - 2 * reel), od = A.stagDir || 1, op = A.ouchAt; // 中箭：一瞬間仰過去，再慢慢站直
   lean -= ow * od * (op === 'head' ? .42 : op === 'leg' ? -.3 : .58) * (A.armor ? .55 : 1); if (op === 'arm') tw += ow * (A.jolt > 0 ? 1 : -1) * .9;
   const M = act === 'melee' ? moveAt(A, fall ? 0 : A.swing) : null, still = 1 - mv * .7, lz = M ? M.f * still : 0, squat = M ? M.q : 0; if (M) { tw += M.t; lean += M.l; }
+  // 舉盾蓄力、送矛、收勢都跟著同一個命中時間，受擊或倒地時讓位給物理反應。
+  const attack = M && A.mine && A.kind === 'sword' && !fall && !st ? A.swing || 0 : 0;
+  const brace = attack ? pulse(attack,WIND,HIT) : 0, thrust = attack && A.spear ? pulse(attack,HIT,.7) : 0;
+  if (attack) lean += .085*thrust - .075*brace;
   const limp = A.limp ? Math.max(0, Math.sin(ph)) * .1 : 0, breath = Math.sin((A.t || 0) * 1.7 + (A.seed || 0) * 9) * .006;
   if (act === 'push') lean += .4; if (act === 'drag') lean += .62; if (act === 'tend') lean += .25;
   const aim = act === 'bow' ? A.raise || 0 : 0;
   if (aim) tw = 1.15 * aim;
-  const pel = [0, sit ? .5 : .93 - c * .36 - limp - knee * .4 - ow * .1 - squat + Math.abs(Math.cos(ph)) * .025 * mv, lz], sl = Math.sin(lean), cl = Math.cos(lean);
+  const pel = [0, sit ? .5 : .93 - .042*brace - .032*thrust - c * .36 - limp - knee * .4 - ow * .1 - squat + Math.abs(Math.cos(ph)) * .025 * mv, lz], sl = Math.sin(lean), cl = Math.cos(lean);
   const at = (h, z = 0) => [0, pel[1] + h * cl - z * sl, h * sl + z * cl + lz], neck = at(.5 + breath), head = at(.7 + breath, (A.orc ? .115 : .03) - ow * od * (op === 'head' ? .17 : -.07));
   const sc = at(.44 + breath), width = .2 * (A.build || 1), sx = Math.cos(tw) * width, sz = Math.sin(tw) * width, shL = [sx, sc[1], sc[2] + sz], shR = [-sx, sc[1], sc[2] - sz];
   const s = Math.sin(ph), k = Math.cos(ph), sp = aim * .2;
   let foL = [.11 + sp * .2, .06 + Math.max(0, k) * .15 * mv, s * .34 * mv + sp], foR = [-.11 - sp * .2, .06 + Math.max(0, -k) * .15 * mv, -s * .34 * mv - sp];
   if (M && lz) { const lead = M.f * still * 1.7, back = -M.f * still * .8, q = (MOVES[A.move] || {}).side < 0 && A.swing; foL[2] += q ? back : lead; foR[2] += q ? lead : back; foL[0] += Math.abs(lz) * .25; foR[0] -= Math.abs(lz) * .25; } // 踏步：重心和前腳一起往前
+  if (attack) {
+    foL[2] += .115*thrust*still;
+    foR[0] -= .055*brace*still;
+    foR[1] += .042*thrust*still;
+  }
   if (knee) { foL = L(foL, [.14, .06, .3], knee); foR = L(foR, [-.12, .08, -.4], knee); }
   if (sit) { foL = [.12, .06, .45]; foR = [-.12, .06, .4]; }
   if (climb) { foL = [.13, .15 + Math.max(0, s) * .32, .24]; foR = [-.13, .15 + Math.max(0, -s) * .32, .24]; }
@@ -59,6 +69,10 @@ export function pose(A) {
     haL = L([.24, pel[1] + .1, .26], up, r);
     const b = .17 + .5 * dr, str = [haL[0] - .02, haL[1] - d[1] * b, haL[2] - d[2] * b], q = A.reach || 0;
     haR = L(str, [-.2, sc[1] + .1, sc[2] - .2], q); if (!r && !q) haR = L(haR, [-.27, pel[1], .06 + s * .2 * mv], 1);
+    if (A.st === 'follow' && A.mine && !fall) {
+      const follow = Math.min(1,Math.max(0,(A.tm || 0)/.32));
+      haR = L(haR,[-.21,sc[1]+.085,sc[2]-.19],follow);
+    }
     poleR = [-.6, .35, -.6]; poleL = [.5, -1, 0];
   } else if (act === 'xbow') {
     const r = A.raise || 0, w = A.wind || 0, p = A.pitch || 0;
@@ -83,7 +97,14 @@ export function pose(A) {
     haR = L(haR, [-.52, sc[1] + .16, sc[2] - .12], ow * .75); if (!A.shield) haL = L(L(haL, [.52, sc[1] + .2, sc[2] - .1], ow * .8), wound, Math.min(1, late));
   }
   if (knee && !A.shield && act !== 'tend') haL = L(haL, [.13, .55, .3], knee); // 一手撐著腿
-  if (A.shield && !climb && act !== 'carry' && act !== 'push' && act !== 'drag' && act !== 'tend') { const u = Math.min(1.25, (A.guard || 0) + (A.parry || 0) * 1.1); haL = L([.27, sc[1] - .3, .22], [.12, sc[1] - .06 + (A.pitchUp || 0) * .1, .38], u); }
+  if (A.shield && !climb && act !== 'carry' && act !== 'push' && act !== 'drag' && act !== 'tend') { const u = Math.min(1.25, (A.guard || 0) + (A.parry || 0) * 1.1); haL = L([.27, sc[1] - .3, .22], [.12, sc[1] - .06 + (A.pitchUp || 0) * .1, .38], u);
+    if (attack) {
+      const sweep = pulse(attack,THRU,.94);
+      haL[1] += .12*brace - .035*sweep;
+      haL[0] += .095*sweep;
+      haL[2] += .075*brace;
+    }
+  }
   if (act === 'lie') { const b = .05 * sin((A.t || 0) * 1.6); haL = [.16, 1.12, .2 + b]; haR = [-.3, .82, .08]; foL = [.13, .06, .04]; foR = [-.15, A.seed > .5 ? .2 : .06, .02]; }
   else if (fall) { const f = fall; haL = L(haL, [.5, sc[1] + .22, .1], f * .8); haR = L(haR, [-.42, sc[1] - .1, .16], f * .8); foL = L(foL, [.24, .1, .05], f); foR = L(foR, [-.13, .16, .12], f); }
   const hiL = [.1, pel[1], lz], hiR = [-.1, pel[1], lz], kn = sit ? [0, 1, .3] : [0, .1, 1];
