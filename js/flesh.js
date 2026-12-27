@@ -31,8 +31,9 @@ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.011,.006),gT*.85*smoothstep(.62
 `;
 /** 表面的凹凸：布的織紋和皺褶、皮膚的毛孔、金屬的凹痕。單位是公尺，拉遠到看不清楚就自動淡掉，不會閃。 */
 const GRAIN = {
-  cloth: 'gn(vRaw*vec3(30.,15.,30.))*.0075+gn(vRaw*70.)*.0022*bF(70.)+sin((vRaw.x+vRaw.z)*560.)*sin(vRaw.y*560.)*.00035*bF(260.)',
-  skin: 'gn(vRaw*46.)*.0032*bF(46.)+gn(vRaw*150.)*.0013*bF(150.)',
+  cloth: 'gn(vRaw*vec3(13.,38.,13.))*.0042+gn(vRaw*vec3(60.,24.,60.))*.0014*bF(60.)+sin((vRaw.x+vRaw.z)*560.)*sin(vRaw.y*560.)*.0005*bF(260.)',
+  skin: 'gn(vRaw*60.)*.0005+gn(vRaw*210.)*.00042*bF(210.)+gn(vRaw*480.)*.00028*bF(480.)',
+  hair: 'gn(vec3(atan(vRaw.x,vRaw.z)*22.,vRaw.y*9.,3.))*.0042+gn(vec3(atan(vRaw.x,vRaw.z)*70.,vRaw.y*14.,7.))*.0016*bF(140.)',
   metal: 'gn(vRaw*17.)*.006+gn(vRaw*vec3(18.,210.,18.))*.0006*bF(210.)',
 };
 /** 讓材質會破。layer 是這一層挖掉的範圍：越裡面越小，所以破口邊緣看得出一層一層。 */
@@ -54,6 +55,9 @@ float run=length(vec2(length(q.xz),q.y>0.?q.y*1.5:q.y*.5));gSoak=max(gSoak,(1.-s
       .replace('#include <color_fragment>', `#include <color_fragment>
 ${meat ? 'diffuseColor.rgb*=mix(.72,1.12,gn(vRaw*70.));if(vGash.y>.5&&!gl_FrontFacing)diffuseColor.rgb=vec3(.12,.008,.008);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.012,.01),gEdge*.7);' : `if(vGash.y>.5){if(!gl_FrontFacing)diffuseColor.rgb=vec3(.11,.01,.009);else{diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.012,.009),clamp(gSoak,0.,1.)*.92);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.05,.035),gEdge*.85);}}`}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (meat ? '' : GRIME) + 'roughnessFactor=mix(roughnessFactor,.24,clamp(max(gEdge,gSoak),0.,1.));').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor*=1.-clamp(max(gEdge,gSoak),0.,1.);');
+    // 皮膚：血色不均，明暗交界透出一點紅，不然會像陶土
+    if (grain === 'skin') s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float bM=gn(vRaw*34.)-.5,bN=gn(vRaw*130.)-.5;diffuseColor.rgb*=vec3(1.+bM*.1+bN*.1,1.-bM*.09+bN*.12,1.-bM*.12+bN*.12);\n#include <roughnessmap_fragment>\nroughnessFactor*=.85+.4*gn(vRaw*90.);').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{float q=dot(reflectedLight.directDiffuse,vec3(.33))/(dot(material.diffuseColor,vec3(.33))+.01);reflectedLight.directDiffuse*=mix(vec3(1.25,.92,.84),vec3(1.),smoothstep(.02,.5,q));}');
+    if (grain === 'hair') s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'diffuseColor.rgb*=.55+.75*gn(vec3(atan(vRaw.x,vRaw.z)*46.,vRaw.y*10.,5.));\n#include <roughnessmap_fragment>');
     if (grain) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {
 #define bF(f) (1.-smoothstep(.25,.9,length(fwidth(vRaw))*f))

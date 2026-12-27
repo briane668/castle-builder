@@ -17,13 +17,13 @@ function limb(nu, n, len, prof, extra) {
   const R = curve(prof), r0 = R(0), r1 = R(1), caps = [1, .82, .45], ys = [...caps.map(k => -k * r0 / len), ...range(0, 1, n), ...caps.slice().reverse().map(k => 1 + k * r1 / len)];
   return skinOf(nu, ys, (a, y) => { const e = extra(a, max(0, min(1, y))), cap = y < 0 ? sqrt(max(0, 1 - (y * len / r0) ** 2)) : y > 1 ? sqrt(max(0, 1 - ((y - 1) * len / r1) ** 2)) : 1, r = (R(y) + e[0]) * cap; return [sin(a) * r, y, cos(a) * r, e[1], e[2]]; });
 }
-/** 頭：橢球加上一個個鼓起和凹陷。B 是 [x, y, z, 高度, 範圍]，x 不是 0 就左右各一個。 */
+/** 頭：橢球加上一個個鼓起和凹陷。B 是 [x, y, z, 高度, 範圍]，x 不是 0 就左右各一個，最後多一個 1 代表只有單邊。 */
 function skull(nu, nv, [ax, ay, az, cy = 0], B, shape, tone) {
-  const all = B.flatMap(b => b[0] ? [b, [-b[0], ...b.slice(1)]] : [b]);
-  return skinOf(nu, range(.02, PI - .02, nv).reverse(), (a, th) => {
-    let x = sin(th) * sin(a) * ax, y = cos(th) * ay, z = sin(th) * cos(a) * az; const k = shape(y / ay, z / az); x *= k[0]; z *= k[1]; const l = hypot(x, y, z) || 1, n = [x / l, y / l, z / l]; let d = 0, sh = 1; for (const [bx, by, bz, h, s] of all) { const q = near(hypot(x - bx, y - by, z - bz), s); d += h * q; if (h < 0) sh *= 1 - min(.6, -h * 32) * q; }
+  const all = B.flatMap(b => b[0] && !b[5] ? [b, [-b[0], ...b.slice(1)]] : [b]);
+  return skinOf(nu, (Array.isArray(nv) ? nv.slice() : range(.02, PI - .02, nv)).reverse(), (a, th) => {
+    let x = sin(th) * sin(a) * ax, y = cos(th) * ay, z = sin(th) * cos(a) * az; const k = shape(y / ay, z / az); x *= k[0]; z *= k[1]; const l = hypot(x, y, z) || 1, n = [x / l, y / l, z / l]; let d = 0, sh = 1; for (const [bx, by, bz, h, s] of all) { const q = near(hypot(x - bx, y - by, z - bz), s); d += h * q; if (h < 0 && s < .018) sh *= 1 - min(.6, -h * 32) * q; }
     x += n[0] * d; y += n[1] * d; z += n[2] * d; const t = tone(x, y, z, a); return [x, y + cy, z, sh * t[0], t[1]];
-  }, .5);
+  }, .62);
 }
 export function figureParts({ merge, lathe, at, tint, box, paint }) {
   // 脖子跟著頭畫，才會是皮膚的顏色。兩側各一條肌腱
@@ -65,10 +65,36 @@ export function figureParts({ merge, lathe, at, tint, box, paint }) {
   F.f_skirt = pleat(54, (a, y, q, r) => [sin(a) * (r + (y > .95 ? .004 : 0)), y, cos(a) * (r + (y > .95 ? .004 : 0)), (.86 + q * .2 * y) * (y > .93 && y < .96 ? .55 : 1)]);
   F.f_tatters = pleat(66, (a, y, q, r) => { const n = a * 9 / PI, e = .8 + .3 * cos(n * 2.7) + .1 * sin(n * 6.1), yy = y > .5 ? .5 + (y - .5) * 2 * (e - .5) : y; return [sin(a) * (r + .012), yy, cos(a) * (r + .012), (1 - .5 * y) * (.86 + q * .24)]; });
   // ---- 臉 ---- 沒有鬍子
-  F.f_head = merge([neck(.05, SKIN), skull(44, 44, [.091, .121, .1], [[.036, .012, .09, -.013, .019], [.034, .034, .09, .01, .017], [.05, -.022, .072, .007, .024], [0, .016, .1, .007, .011], [0, -.003, .104, .013, .012], [0, -.019, .106, .02, .0125], [.012, -.024, .1, .007, .008], [.03, -.056, .08, -.003, .01], [0, -.049, .095, .005, .01], [.013, -.049, .092, .004, .01], [0, -.064, .093, .006, .01], [.012, -.064, .09, .004, .01], [0, -.077, .088, -.004, .008], [0, -.098, .066, .015, .022], [.058, -.07, .03, .009, .03], [.08, .03, .045, -.005, .025]], (y, z) => [y < 0 ? 1 - .3 * y * y : 1, (y < -.2 && z < 0 ? 1 - .25 * (-y - .2) : 1)], (x, y, z) => { if (z > .06) { if (abs(y - .037 - .1 * (.035 - abs(abs(x) - .03))) < .0062 && abs(x) > .014 && abs(x) < .058) return [1, 0x4a3222]; const m = y + .0545 + abs(x) * .06; if (abs(m) < .0034 && abs(x) < .028) return [1, 0x8a4a3a]; if (abs(m) < .0115 && abs(x) < .029 - abs(m) * 1.4) return [1, 0xc0836a]; } return [1 + .05 * sin(x * 60 + y * 41) - (y < -.095 ? .15 : 0), abs(x) > .034 && abs(x) < .07 && y < -.005 && y > -.045 && z > .04 ? 0xd0957a : SKIN]; }),
-    ...[-1, 1].flatMap(s => [tint(ball(.0122, s * .035, .0105, .0795, 1.15, .72, 1), 0xcfc6b6), tint(ball(.0066, s * .0342, .0105, .0868, 1, 1.05, .7, 8, 6), 0x2a2018), paint(at(new T.SphereGeometry(.0145, 10, 5, 0, 2 * PI, 0, 1.25).scale(1.12, .82, 1), s * .035, .0105, .0795, .1), () => C(SKIN, .84)), paint(at(new T.TorusGeometry(.016, .0065, 5, 10).scale(.62, 1.15, 1), s * .092, -.004, -.004, 0, s * 1.15), () => C(SKIN, .9)), paint(ball(.012, s * .09, -.004, -.004, .4, 1.1, .8, 6, 5), () => C(SKIN, .55))])]);
+  // 眼睛在頭的正中間，鼻底和嘴往下排，成年人的比例。四張臉：方正、瘦長帶疤、歪鼻樑、年長
+  const mix = (a, b, t) => C(a).lerp(C(b), max(0, min(1, t))), line = (x, y, x0, y0, x1, y1, w) => { const dx = x1 - x0, dy = y1 - y0, t = max(0, min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy))); return near(hypot(x - x0 - dx * t, y - y0 - dy * t), w * (1.15 - t * .5)); };
+  const FACE = [{ w: .09, jaw: .008, chin: .017, hollow: .005, nose: 1, bend: 0, brow: 1, age: .45, hair: 0x33231a }, { w: .084, jaw: .003, chin: .02, hollow: .011, nose: 1.12, bend: 0, brow: 1.1, age: .75, scar: 1, hair: 0x2a1e18 }, { w: .093, jaw: .011, chin: .014, hollow: .004, nose: 1.18, bend: .006, brow: 1.3, age: .6, hair: 0x3a281a }, { w: .087, jaw: .005, chin: .016, hollow: .01, nose: 1.1, bend: -.002, brow: 1.05, age: 1.25, hair: 0x5a5048 }];
+  FACE.forEach((q, i) => {
+    const N = q.nose, b = q.bend, rows = [.02, .25, .5, .72, .9, 1.04, 1.14, ...range(1.2, 2.32, 34), 2.42, 2.54, 2.7, 2.9, PI - .02];
+    const sk = skull(52, rows, [q.w, [.126, .131, .123, .129][i], .1], [
+      [.031, .01, .094, -.0125, .0155], [.026, .029, .096, .0095 * q.brow, .012], [.044, .027, .084, .009 * q.brow, .014], [0, .026, .099, .004, .012], [.076, .042, .045, -.007, .028],
+      [b * .3, .013, .1, .012 * N, .0085, 1], [b, .001, .106, .013 * N, .008, 1], [b, -.01, .112, .0165 * N, .008, 1], [b * .8, -.0205, .117, .0205 * N, .0082, 1], [b * .4, -.0305, .12, .0205 * N, .0092, 1], [.0115, -.0335, .1, .0085 * N, .0068], [.0065, -.041, .108, -.005, .0046],
+      [.055, -.008, .068, .009, .018], [.049, -.05, .068, -q.hollow * .62, .023], [.061, -.07, .03, q.jaw, .028], [0, -.104, .076, q.chin, .02], [.024, -.1, .068, q.chin * .6, .02], [0, -.082, .088, -.0055, .0085],
+      [0, -.057, .094, .0026, .01], [.013, -.0585, .091, .002, .009], [0, -.069, .092, .0034, .009], [.012, -.0685, .089, .002, .009], [.03, -.07, .082, -.0035, .008], [0, -.05, .1, -.0018, .005],
+      [.021, -.043, .096, -.0028 * q.age, .006], [.0275, -.054, .089, -.0034 * q.age, .007], [.031, -.0065, .089, .0028 * q.age, .007], [.031, -.0145, .087, -.003 * q.age, .006]], (y, z) => [y < 0 ? 1 - .29 * (-y) ** 1.9 : 1 - .03 * y, y < -.35 && z < 0 ? 1 - .3 * (-y - .35) : 1 + .3 * step(.45, .92, -y)], (x, y, z) => {
+      const m = abs(x), F = step(.045, .07, z); let k = 1, c = C(SKIN); const a = q.age;
+      c = mix(c, 0xb9705a, F * (.5 * near(hypot(x - b * .5, (y + .029)), .014) + .16 * near(hypot(m - .05, y + .02), .022))); c = mix(c, 0x8a5c4a, F * (.42 + .2 * a) * near(hypot((m - .031) / 1.5, y - .004), .0125)); // 鼻頭泛紅、眼周暗沉
+      c = mix(c, 0x9c7a62, .28 * step(-.045, -.085, y) * step(.0, .05, z)); // 下巴比額頭暗
+      const lip = y + .0632 + m * m * 1.6 + .0012 * cos(x * 150), half = .026; if (m < half + .004 && F) { c = mix(c, 0x9c6351, .75 * step(half + .003, half - .008, m) * step(.0125, .0085, abs(lip) + m * .16)); c = mix(c, 0x35160f, 1 * near(lip, .0027) * step(half + .004, half - .002, m)); }
+      k -= F * a * (.34 * line(m, y, .0165, -.036, .0335, -.066, .0032) + .26 * line(m, y, .021, -.0125, .043, -.011, .0028)); if (y > .046 && y < .085) k -= F * a * .17 * step(.06, .035, m) * max(0, sin((y - .046 + x * x * 1.5) * 2 * PI / .0125)) ** 3; // 法令紋、眼袋、抬頭紋
+      k -= F * (.2 * line(m - b * .5, y, .0125, -.002, .0185, -.036, .004) + .7 * near(hypot(m - .0075, y + .0405), .0036)); // 鼻翼和鼻孔
+      k -= F * .3 * a * line(m, y, .004, .024, .0065, .037, .0024); if (m > .047 && m < .068) k -= a * .22 * max(0, cos((y - .009) / (m - .036) * 11)) ** 4 * near(y - .009, .014); // 眉間、魚尾紋
+      const eb = y - (.0315 + .16 * (m - .012) - 5.2 * max(0, m - .032) ** 2 * 1), th = .0068 * (1 - .55 * step(.03, .056, m)); if (F && m > .009 && m < .058) c = mix(c, q.hair, .95 * step(th + .002, th - .0016, abs(eb)) * step(.009, .014, m) * (.82 + .18 * sin(x * 2600 + y * 1500))); // 眉毛
+      if (q.scar) { const e = line(x, y, .058, -.004, .03, -.06, .0032); c = mix(c, 0xc98a78, e * .9); k += e * .06 - .25 * line(x, y, .0605, -.005, .0325, -.061, .0016); }
+      if (y < -.108) k -= .18; return [k, c]; });
+    const eye = s => { const r = .0131, x = s * .031, y = .0095, z = .0785, ex = [x, y, z], tilt = s * .05; return [
+      paint(at(new T.SphereGeometry(r, 16, 14), 0, 0, 0, PI / 2), (X, Y, Z) => { const e = hypot(X, Y) / r; return Z < 0 ? C(0x3a2a22) : e < .2 ? C(0x060504) : e < .5 ? C([0x4a3a26, 0x47555a, 0x3f3322, 0x59646a][i], .7 + e) : e < .56 ? C(0x1d1712) : C(0xb8aa9a, Y > .003 ? .6 : .95 - e * .2); }).translate(...ex),
+      paint(at(new T.SphereGeometry(r * 1.1, 14, 7, 0, 2 * PI, 0, 1.31 + .07 * i % .1).scale(1.12, 1, 1), 0, 0, 0, .04, 0, tilt), (X, Y) => C(mix(SKIN, 0x8a5c4a, .45), Y < .0042 ? .5 : .95)).translate(...ex), // 上眼皮，邊緣是睫毛的暗線
+      paint(at(new T.SphereGeometry(r * 1.07, 14, 6, 0, 2 * PI, 0, 1.2).scale(1.12, 1, 1), 0, 0, 0, PI - .04, 0, tilt), (X, Y) => C(mix(SKIN, 0x9a6652, .5), Y > -.0058 ? .72 : .95)).translate(...ex)]; };
+    const ear = s => [skinOf(14, [0, .25, .5, .75, 1], (a, v) => { const w = [.0165, .018, .0145, .009, .001][v * 4], h = [.026, .0275, .023, .015, .001][v * 4], d = [0, .0075, .009, .0035, .002][v * 4], low = sin(a) < 0 ? .8 : 1; return [s * (d + .003), sin(a) * h * low, cos(a) * w * (sin(a) < -.3 ? .8 : 1), [.8, 1, .98, .78, .66][v * 4], 0xc98d70]; }).rotateX(-.16).rotateY(-s * .32).translate(s * (q.w - .003), -.008, -.006)];
+    F['f_head' + (i || '')] = merge([neck(.054, SKIN), sk, ...eye(1), ...eye(-1), ...ear(1), ...ear(-1)]);
+  });
   // 頭髮：一綹一綹，前短後長
-  F.f_hair = skinOf(56, [1, .985, .93, .86, .76, .64, .5, .35, .18, .02], (a, v, r) => { const f = cos(a), edge = f > .2 ? 1.08 + .5 * (1 - f) + .07 * sin(a * 9) : 1.48 - .75 * min(0, f) + .06 * sin(a * 13), th = edge * v, q = sin(a * 17 + sin(th * 5 + a * 3) * 1.6) * .7 + .3 * sin(a * 31), k = 1 + (r ? .035 + .028 * q * min(1, v * 2) : -.06); return [sin(th) * sin(a) * .1 * k, cos(th) * .128 * k, sin(th) * f * .108 * k - .006, .82 + q * .24]; });
+  F.f_hair = skinOf(56, [1, .985, .93, .86, .76, .64, .5, .35, .18, .02], (a, v, r) => { const f = cos(a), edge = f > .2 ? .93 + .72 * (1 - f) + .035 * sin(a * 7 + 1) + .05 * sin(a) : 1.48 - .75 * min(0, f) + .06 * sin(a * 13), th = edge * v, q = sin(a * 17 + sin(th * 5 + a * 3) * 1.6) * .7 + .3 * sin(a * 31), k = 1 + (r ? .02 + .022 * q * min(1, v * 2) : -.06); return [sin(th) * sin(a) * .1 * k, cos(th) * .134 * k, sin(th) * f * .108 * k - .006, .82 + q * .24]; });
   // 兜帽：連著披肩的一整片布，前面留出臉
   { const R = curve([[-.29, .215], [-.2, .165], [-.12, .112], [-.05, .118], [.0, .1]]);
     F.f_hood = merge([skinOf(36, [-.29, -.282, -.25, -.2, -.16, -.12, -.09, -.06], (a, y) => { const f = near(y + .13, .05) * sin(y * 170 + sin(a * 3) * 2), h = step(-.12, -.27, y) * sin(a * 8 + sin(a * 3)), r = R(y) + f * .004 + h * .009; return [sin(a) * r, y - max(0, cos(a)) * .012 * (y > -.1), cos(a) * r * .97 - .01, .88 + f * .14 + h * .1]; }),
