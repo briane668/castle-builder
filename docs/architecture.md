@@ -49,6 +49,7 @@
 | `js/donjon.js` | 主塔的模型、五項強化的外觀 `works()`、塔門破損、房間家具、外牆標記、房間裡的住民 |
 | `js/section.js` | 剖面：把真正的城堡照樓層切開，藏起切面以上的人 |
 | `js/quality.js` | 畫質與 FPS 偏好存入 castle.graphics.1。低、中畫質同場敵人超過 80 時降低粒子上限。 |
+| `js/equipment.js` | 依正規守軍 tier 和兵種決定頭盔、軀幹、手臂與腿部，people.js 套用於職業裝束之後。城主和傭兵例外。 |
 | `js/miniature.js` | 烽火王國共用兵棋模型，停用精細人體。siegeLight 依戰況推移日照、煙霧和火盆光暈。castle.js 的 trample 依波次重算泥地與草叢高度。`?classic=1` 恢復經典版。 |
 | `js/figure.js` | 近看用的精細人體：四肢、臉、手、靴子、衣摺、劍和斧 |
 | `js/flesh.js` | 傷口怎麼畫：挖洞的材質、肌肉、肋骨、頭骨、斷口，以及屍體的簡化模型 |

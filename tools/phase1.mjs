@@ -35,3 +35,21 @@ for (const cls of ['knight','halberd','breaker']) {
     assert.ok(unit.j.every(Number.isFinite));
   }
 }
+import { equipment } from '../js/equipment.js';
+import * as X from '../js/game.js';
+let snapshot;
+globalThis.localStorage={getItem:()=>snapshot,setItem:(_,v)=>{snapshot=v;}};
+X.load(true);
+for (const [tier,body] of ['mail','tabard','coat','plate','gothic'].entries()) {
+  X.setStage(tier);
+  X.save();
+  X.load();
+  for (const unit of X.S.men) assert.equal(equipment(unit).torso,body);
+  for (const kind of ['archer','xbow','sword']) {
+    const kit=equipment({tier,kind});
+    assert.ok(kit.head && kit.arms && kit.legs);
+    assert.equal(kit.torso,body);
+    assert.equal(kit.legs==='plate',tier===4);
+  }
+}
+console.log('PASS 五階守軍配甲與讀檔');

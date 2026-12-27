@@ -50,7 +50,7 @@ export function carveMen(parts, {merge, lathe, at, tint, box, paint}) {
   parts.couter.scale(1.2,1.12,1.18);
   parts.sabaton.scale(1.15,1.08,1.1);
   // 肩、袖口與靴子加厚，盔甲連同徽章一起向外移。
-  for(const key of 'torso skirt mtorso mskirt cuirass fauld chest coat coatFar gpaul pauldron h_belt h_crest0 h_crest1 lmantle cape lcape harness plates'.split(' '))
+  for(const key of 'torso skirt mtorso mskirt cuirass gothic fauld chest coat coatFar gpaul pauldron h_belt h_crest0 h_crest1 lmantle cape lcape harness plates'.split(' '))
     parts[key]?.scale(1.23,1,1.24);
   for(const key of 'arm fore thigh shin rarm rfore rthigh rshin mlimb'.split(' '))
     parts[key]?.scale(1.37,1,1.37);

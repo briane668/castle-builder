@@ -1,3 +1,4 @@
+import { equipment } from './equipment.js';
 // 把骨架畫成人。每種部件一個 InstancedMesh，百人同場也只有二十幾次繪製。
 import { miniature, carveMen } from './miniature.js';
 import { heroParts, lordParts, partOf } from './armoury.js';
@@ -111,7 +112,7 @@ export class Crowd {
     if (people && !fine) fine = figureParts({ merge, lathe, at, tint, box, paint }); this.people = people; this.eye = null; this.fine = false;
     this.p = {}; const g = {}, all = people ? { ...base, ...fine } : base; for (const k in all) { const o = far ? rough[k] : all[k], c = g[k] = new T.BufferGeometry(); for (const a in o.attributes) c.setAttribute(a, o.attributes[a]); if (o.index) c.setIndex(o.index); }
     const std = new T.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: T.DoubleSide }), env = skyEnv(), metal = new T.MeshStandardMaterial({ vertexColors: true, roughness: .42, metalness: .45 }), steel = new T.MeshStandardMaterial({ vertexColors: true, roughness: .27, metalness: .88, envMap: env, envMapIntensity: 1.25, side: T.DoubleSide }), rings = mailMaterial(env), rag = new T.MeshStandardMaterial({ vertexColors: true, roughness: .95, side: T.DoubleSide }), meat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .34, side: T.DoubleSide }); const cloth = std.clone(), skin = std.clone(), locks = std.clone(), rag2 = rag.clone(); skin.roughness = .56; torn(cloth, this.wounds, 1, 0, 0, 'cloth'); torn(skin, this.wounds, 1, 0, 0, 'skin'); torn(rag2, this.wounds, 1, 0, 1, 'cloth'); locks.roughness = .6; torn(locks, this.wounds, 1, 0, 0, 'hair'); const SKINNY = /_b$|head|orc|gob|hand|claw/; torn(std, this.wounds, 1); torn(rag, this.wounds, 1, 0, 1); torn(metal, this.wounds, .84, 0, 0, people ? 'metal' : ''); torn(steel, this.wounds, .84, 0, 0, people ? 'metal' : ''); torn(rings, this.wounds, .92); torn(meat, this.wounds, .6, 1);
-    for (const k in g) { const xr = k === 'xr', m = new T.InstancedMesh(g[k], xr ? new T.MeshBasicMaterial({ color: 0x2e0906, blending: T.AdditiveBlending, depthFunc: T.GreaterDepth, depthWrite: false }) : k === 'tatters' ? rag : k === 'f_tatters' ? rag2 : k === 'f_hair' ? locks : k === 'f_sword' ? metal : k === 'f_axe' ? std : k.startsWith('f_') ? SKINNY.test(k) ? skin : cloth : LAYER.meat.has(k) ? meat : MAIL_PARTS.includes(k) ? rings : STEEL_PARTS.includes(k) || ['kettle', 'great', 'halberd'].includes(k) ? steel : k.startsWith('h_') || ['sword', 'pauldron', 'chest'].includes(k) ? metal : std, k === 'bit' ? 2200 : k === 'arrow' ? 900 : k.startsWith('h_') ? 6 : k.startsWith('f_') && !still ? people * (PAIR.test(k) ? 2 : 1) : cap); m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3); g[k].setAttribute('gash', new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 2), 2)); m.frustumCulled = false; m.castShadow = !xr && k !== 'string' && !/^f_hand|^f_hair/.test(k); m.receiveShadow = !xr; m.renderOrder = xr ? 1 : 2; m.count = 0; scene.add(m); this.p[k] = { k, m, a: m.instanceMatrix.array, c: m.instanceColor.array, g: g[k].attributes.gash.array, n: 0, was: 0, cap: m.instanceMatrix.count }; }
+    for (const k in g) { const xr = k === 'xr', m = new T.InstancedMesh(g[k], xr ? new T.MeshBasicMaterial({ color: 0x2e0906, blending: T.AdditiveBlending, depthFunc: T.GreaterDepth, depthWrite: false }) : k === 'tatters' ? rag : k === 'f_tatters' ? rag2 : k === 'f_hair' ? locks : k === 'f_sword' ? metal : k === 'f_axe' ? std : k.startsWith('f_') ? SKINNY.test(k) ? skin : cloth : LAYER.meat.has(k) ? meat : MAIL_PARTS.includes(k) ? rings : STEEL_PARTS.includes(k) || ['kettle', 'great', 'halberd'].includes(k) ? steel : k.startsWith('h_') || ['sword', 'pauldron', 'chest'].includes(k) ? metal : std, k === 'mlimb' ? cap * 8 : k === 'bit' ? 2200 : k === 'arrow' ? 900 : k.startsWith('h_') ? 6 : k.startsWith('f_') && !still ? people * (PAIR.test(k) ? 2 : 1) : cap); m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3); g[k].setAttribute('gash', new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 2), 2)); m.frustumCulled = false; m.castShadow = !xr && k !== 'string' && !/^f_hand|^f_hair/.test(k); m.receiveShadow = !xr; m.renderOrder = xr ? 1 : 2; m.count = 0; scene.add(m); this.p[k] = { k, m, a: m.instanceMatrix.array, c: m.instanceColor.array, g: g[k].attributes.gash.array, n: 0, was: 0, cap: m.instanceMatrix.count }; }
   }
   WHITE = WHITE;
   begin() { for (const k in this.p) this.p[k].n = this.p[k].was = 0; this.wn = 0; this.wsent = 0; }
@@ -191,18 +192,29 @@ export class Crowd {
     if (trunk) { this.bare = this.fine && L.nude[0]; tor('torso', L.top, S * L.bulk); this.bare = false; } if (W) this.inside(A, L, W, on, trunk, pel, nk, hd, tf, [fx, fy, fz], U, sg, cut); const kx = (j[33] + j[36]) / 2, ky = (j[34] + j[37]) / 2, kz = (j[35] + j[38]) / 2, m = L.robe; if (hips) this.seg(A.orc ? 'tatters' : 'skirt', pel[0] + U[0] * .06, pel[1] + U[1] * .06, pel[2] + U[2] * .06, pel[0] + (kx - pel[0]) * m, pel[1] + (ky - pel[1]) * m, pel[2] + (kz - pel[2]) * m, fx, fy, fz, L.kilt || L.top, S * L.bulk * .95, S * (.8 + (A.mv || 0) * .3));
     if (A.orc && trunk) { tor('harness', WHITE, S * L.bulk); if (L.trophy) tor('trophy', WHITE, S * L.bulk); if (L.spines) tor('spines', WHITE, S * L.bulk); }
     if (A.orc && A.armor && trunk) tor('plates', WHITE, S * L.bulk);
-    const plated = L.limb === 'plate', mailed = L.limb === 'mail';
-    if (!trunk) { /* 斷下來的部位沒有軀幹 */ } else if (L.mt && !L.tabard) tor('mtorso', LINK, S * L.bulk); if (L.coat && trunk) tor(this.lite ? 'coatFar' : 'coat', L.coat, S * L.bulk); if (L.cuir && trunk) tor('cuirass', L.steel, S * L.bulk);
+    const arms = L.arms ?? L.limb, legs = L.legs ?? L.limb;
+    const plated = arms === 'plate', greaves = legs === 'plate', mailed = arms === 'mail';
+    if (!trunk) { /* 斷下來的部位沒有軀幹 */ } else if (L.mt && !L.tabard) tor('mtorso', LINK, S * L.bulk); if (L.coat && trunk) tor(this.lite ? 'coatFar' : 'coat', L.coat, S * L.bulk); if (L.cuir && trunk) tor(L.gothic && !this.lite ? 'gothic' : 'cuirass', L.steel, S * L.bulk);
     if (hips && (L.cuir || L.ms || L.mt)) { const n = L.cuir ? .64 : .66, d = [kx - pel[0], ky - pel[1], kz - pel[2]]; this.seg(L.cuir ? 'fauld' : 'mskirt', pel[0] + U[0] * .06, pel[1] + U[1] * .06, pel[2] + U[2] * .06, pel[0] + d[0] * n, pel[1] + d[1] * n, pel[2] + d[2] * n, fx, fy, fz, L.cuir ? L.steel : LINK, S * L.bulk * (L.tabard ? .9 : 1), S * (.86 + (A.mv || 0) * .3) * (L.tabard ? .9 : 1)); }
-    if (plated) { const st = L.steel, joint = (k, i, to, ref) => { if (!on(to) || !on(i)) return; const a = P(i), b = P(to); let q = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; const n = Math.hypot(...q) || 1; this.seg(k, ...a, a[0] + q[0] / n, a[1] + q[1] / n, a[2] + q[2] / n, ...ref, st, S, S, S); };
-      sg('rarm', 3, 5, st, S); sg('rarm', 4, 6, st, S); sg('rfore', 5, 7, st, S); sg('rfore', 6, 8, st, S); sg('rthigh', 9, 11, st); sg('rthigh', 10, 12, st); sg('rshin', 11, 13, st); sg('rshin', 12, 14, st); if (!this.lite) { joint('couter', 5, 7, [sx, sy, sz]); joint('couter', 6, 8, [-sx, -sy, -sz]); joint('poleyn', 11, 13, [fx, fy, fz]); joint('poleyn', 12, 14, [fx, fy, fz]); } }
-    if (mailed) { for (const [a, b] of [[3, 5], [4, 6], [5, 7], [6, 8]]) sg('mlimb', a, b, LINK, S * 1.05); for (const [a, b] of [[9, 11], [10, 12]]) sg('mlimb', a, b, LINK, S * 1.42); }
+    if (plated || greaves) { const st = L.steel, joint = (k, i, to, ref) => { if (!on(to) || !on(i)) return; const a = P(i), b = P(to); let q = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; const n = Math.hypot(...q) || 1; this.seg(k, ...a, a[0] + q[0] / n, a[1] + q[1] / n, a[2] + q[2] / n, ...ref, st, S, S, S); };
+      if (plated) {
+        sg('rarm',3,5,st,S); sg('rarm',4,6,st,S); sg('rfore',5,7,st,S); sg('rfore',6,8,st,S);
+        if (!this.lite) { joint('couter',5,7,[sx,sy,sz]); joint('couter',6,8,[-sx,-sy,-sz]); }
+      }
+      if (greaves) {
+        sg('rthigh',9,11,st); sg('rthigh',10,12,st); sg('rshin',11,13,st); sg('rshin',12,14,st);
+        if (!this.lite) { joint('poleyn',11,13,[fx,fy,fz]); joint('poleyn',12,14,[fx,fy,fz]); }
+      }
+    }
+    if (mailed) for (const [a,b] of [[3,5],[4,6],[5,7],[6,8]]) sg('mlimb',a,b,LINK,S*(miniature ? 1.43 : 1.05));
+    if (legs==='mail') for (const [a,b] of [[9,11],[10,12],[11,13],[12,14]]) sg('mlimb',a,b,LINK,S*(miniature ? 2 : 1.42));
     const armWidth = A.orc ? S * L.bulk * 1.12 : S;
-    if (!plated) { this.bare = this.fine && L.nude[1]; sg('arm', 3, 5, L.sleeve, armWidth); sg('arm', 4, 6, L.sleeve, armWidth); sg('fore', 5, 7, L.sleeve, armWidth); sg('fore', 6, 8, L.sleeve, armWidth); this.bare = false; if (this.fine) this.hands(A, L, on, s, c, mailed, armWidth); sg('thigh', 9, 11, L.leg); sg('thigh', 10, 12, L.leg); sg('shin', 11, 13, L.leg); sg('shin', 12, 14, L.leg); }
+    if (!plated) { this.bare = this.fine && L.nude[1]; sg('arm', 3, 5, L.sleeve, armWidth); sg('arm', 4, 6, L.sleeve, armWidth); sg('fore', 5, 7, L.sleeve, armWidth); sg('fore', 6, 8, L.sleeve, armWidth); this.bare = false; if (this.fine) this.hands(A, L, on, s, c, mailed, armWidth); }
+    if (!greaves) { sg('thigh', 9, 11, L.leg); sg('thigh', 10, 12, L.leg); sg('shin', 11, 13, L.leg); sg('shin', 12, 14, L.leg); }
     if (L.wrap) sg('wrap', L.wrap, L.wrap + 2, WHITE, armWidth * 1.02); if (L.drum && trunk && A.goal !== 'gate') { const q = [pel[0] + fx * .34 + U[0] * .14, pel[1] + fy * .34 + U[1] * .14, pel[2] + fz * .34 + U[2] * .14]; this.seg('wardrum', ...q, q[0] + U[0], q[1] + U[1], q[2] + U[2], fx, fy, fz, WHITE, S, S, S); if (A.orc) this.seg('dskulls', ...q, q[0] + U[0], q[1] + U[1], q[2] + U[2], fx, fy, fz, WHITE, S, S, S); if (!A.dead) for (const h of [7, 8]) { const v = P(h); this.seg('stick', ...v, v[0] + fx * .8, v[1] + .3, v[2] + fz * .8, 0, 1, 0, WHITE, S, S, S); } }
-    for (const i of [13, 14]) if (on(i)) { const [x, y, z] = P(i); this.seg(L.boots || plated && !this.lite ? 'sabaton' : A.orc && !L.plate ? 'claw' : 'foot', x, y, z, x + U[0] * .1 * Z, y + U[1] * .1 * Z, z + U[2] * .1 * Z, fx, fy, fz, L.boots || (plated && !this.lite ? L.steel : A.orc && !L.plate ? L.foot || WHITE : WHITE), S, S, S); }
+    for (const i of [13, 14]) if (on(i)) { const [x, y, z] = P(i); this.seg(L.boots || greaves && !this.lite ? 'sabaton' : A.orc && !L.plate ? 'claw' : 'foot', x, y, z, x + U[0] * .1 * Z, y + U[1] * .1 * Z, z + U[2] * .1 * Z, fx, fy, fz, L.boots || (greaves && !this.lite ? L.steel : A.orc && !L.plate ? L.foot || WHITE : WHITE), S, S, S); }
     const top = (k, col, q = S) => { if (miniature) q *= A.orc ? 1.29 : L.cuir && !A.hero ? 1.18 : 1.64; if (!on(2)) return; cut(2); this.seg(k, ...hd, hd[0] + U[0] * Z, hd[1] + U[1] * Z, hd[2] + U[2] * Z, fx, fy, fz, col, q, q, q); this.w = NONE; }; top(L.face || 'head', L.skin); if (L.helm && !A.bare) top(L.helm, L.hc); else if (!A.orc) top('hair', L.hair);
-    if (L.av && !A.bare && !L.cuir) top('aventail', LINK); if (L.ostrich && !A.bare) top('ostrich', WHITE, S);
+    if (L.av && !A.bare && !L.cuir) top('aventail', LINK, miniature && L.coat ? S*.82 : S); if (L.ostrich && !A.bare) top('ostrich', WHITE, S);
     if (!trunk) { /* 肩甲留在身體上 */ } else if (L.cuir || L.coat && L.mail) tor('gpaul', L.mail && L.plate || L.steel, S * L.bulk * .97);
     else if (L.mail) { tor('pauldron', L.plate, S * L.bulk * 1.06); if (L.mail > 1) tor('chest', L.mail > 2 ? PLATE[2] : L.plate, S * L.bulk * 1.05); }
     if (A.piece) { if (A.arrows) this.stuckIn(A, fx, fy, fz, U, sx, sy, sz); return; }
@@ -262,6 +274,15 @@ function look(A) {
   }
    if (A.boss) { const c = C(A.boss.flag); return Object.assign(o, { boss: c, cape: c, big: 1.3, bulk: o.bulk * 1.12, sh: A.orc ? WHITE : c }, A.orc ? { helm: 'scrap' } : { helm: 'visored', hc: C(0xd8b04a), mail: 2, plate: C(0x656c76) }); }
   const D = A.mine && !A.hero && !A.folk && DRESS[A.cls]; if (D) { const sh = using('smithy', 'shield') ? o.sh : D.sh || o.sh; Object.assign(o, D, { sh }); } if (!A.mine || A.hero || A.folk || !SAVE.up) return o;
+  if (!A.merc && ['archer','sword','xbow'].includes(A.kind)) {
+    const kit = equipment(A), plate = ['plate','gothic'].includes(kit.torso);
+    const steel = kit.torso==='gothic' ? BRIGHT : IRON;
+    Object.assign(o, { helm:kit.head, hc:kit.head==='hood'?o.top:steel, steel,
+      mt:kit.torso==='mail'||kit.torso==='tabard', tabard:kit.torso==='tabard',
+      coat:kit.torso==='coat'?(A.kind==='sword'?C(0x993522):o.top):null, ms:kit.torso==='coat', av:!plate && A.tier>0,
+      cuir:plate, gothic:kit.torso==='gothic', arms:kit.arms, legs:kit.legs,
+      bulk:plate?1.14:1.08, robe:plate ? .59 : .72 });
+  }
   const { karm = 0, kmail = 0 } = SAVE.up; if (karm) Object.assign(o, { edge: EDGE[karm], big: (o.big || 1) + karm * .1, wood: BOW[karm], bow: o.bow + karm * .05 });
   return Object.assign(o, { mail: Math.max(o.mail || 0, kmail), plate: kmail ? PLATE[kmail] : o.plate });
 }

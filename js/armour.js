@@ -2,7 +2,7 @@
 // 部件的座標和 people.js 相同：y 沿骨頭 0～1，z 是正面，頭盔以頭的中心為原點。
 import * as T from '../lib/three.module.min.js';
 const { sin, cos, abs, max, min, PI, atan2, hypot, exp } = Math;
-export const STEEL_PARTS = ['bascinet', 'visored', 'sallet', 'armet', 'cuirass', 'fauld', 'gpaul', 'rarm', 'rfore', 'rthigh', 'rshin', 'couter', 'poleyn', 'sabaton'], MAIL_PARTS = ['mtorso', 'mskirt', 'mlimb', 'aventail'];
+export const STEEL_PARTS = ['bascinet', 'visored', 'sallet', 'armet', 'gothic', 'cuirass', 'fauld', 'gpaul', 'rarm', 'rfore', 'rthigh', 'rshin', 'couter', 'poleyn', 'sabaton'], MAIL_PARTS = ['mtorso', 'mskirt', 'mlimb', 'aventail'];
 
 export function armourParts({ merge, lathe, at, tint, box, paint }) {
   const C = h => new T.Color(h), W = C(0xffffff), BRASS = C(0xc79a45), DARK = C(0x14120f), STRAP = 0x8a5230;
@@ -82,6 +82,20 @@ export function armourParts({ merge, lathe, at, tint, box, paint }) {
     tint(at(new T.CylinderGeometry(.174,.175,.066,18),0,.09,0).scale(1,1,.94),0x51331c),
     tint(box(.052,.066,.024,0,.09,.208),0xc79a45)
   ]);
+  // 王城胸甲。沿胸弧壓出扇形脊紋，腰側往肩窩展開。
+  const gothic = cuirass.clone(), gp = gothic.attributes.position;
+  for (let i=0;i<gp.count;i++) {
+    const x=gp.getX(i), y=gp.getY(i), z=gp.getZ(i);
+    if (z<.07 || y<.22 || y>.94) continue;
+    const wave=cos(atan2(x,z)*16);
+    gp.setZ(i,z+.017*wave*bump(y,.62,.27));
+  }
+  const gn = gothic.attributes.normal;
+  for (let i=0;i<gp.count;i++) {
+    const x=gp.getX(i), y=gp.getY(i), z=gp.getZ(i);
+    if (z>.07 && y>.22 && y<.94) gn.setX(i,gn.getX(i)+.55*sin(atan2(x,z)*16)*bump(y,.62,.27));
+  }
+  gothic.normalizeNormals();
   // 四層腰甲向下覆住胯部，腿裙在中間留出跨步空間。
   const fauld = merge([
     form(lames(-.18,.59,.172,.229,4,.013),20,(x,y,z)=>[x,y,z*.91],(x,y)=>shade(.68+.42*((y+.18)/.1925%1))),
@@ -117,7 +131,7 @@ export function armourParts({ merge, lathe, at, tint, box, paint }) {
   const sabaton = at(form([...lames(-.09, .13, .052, .047, 5, .006), [.03, .2], [.012, .27], [.001, .32]], 10, (x, y, z) => [x, y, z * .82]), 0, -.006, .02, PI / 2);
 
   return {
-    bascinet, visored, sallet, armet, ostrich, cuirass, fauld, gpaul, coat, coatFar, rarm, rfore, rthigh, rshin, couter, poleyn, sabaton,
+    bascinet, visored, sallet, armet, ostrich, gothic, cuirass, fauld, gpaul, coat, coatFar, rarm, rfore, rthigh, rshin, couter, poleyn, sabaton,
     aventail: mail([[.215, -.265], [.2, -.2], [.15, -.15], [.124, -.1], [.126, .01]], 24, 44, 62, .035, 1, 1), mtorso: mail([[.158, -.03], [.156, .1], [.16, .3], [.187, .66], [.196, .84], [.13, .98]], 16, 52, 40, 0, .76), mskirt: mail([[.158, 0], [.21, .5], [.245, 1]], 24, 56, 30, -.09), mlimb: mail([[.05, 0], [.062, .1], [.056, .6], [.048, .94]], 10, 20, 26),
   };
 }
