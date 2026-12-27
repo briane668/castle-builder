@@ -3,18 +3,20 @@ import * as T from '../lib/three.module.min.js';
 /** 四種膚色：灰綠、屍灰、病黃、暗綠。 */
 export const HIDE = [0x4d5638, 0x55534a, 0x625a3c, 0x38452f];
 const { sin, cos, PI, abs } = Math, hash = (x, y = 0, z = 0) => { const q = sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5; return q - Math.floor(q); };
-export function horrorParts({ merge, lathe, at, tint, box, paint }) {
+/** sculpt 給的話，臉用 figure.js 雕好的一整片皮，不用小零件拼。 */
+export function horrorParts({ merge, lathe, at, tint, box, paint, sculpt }) {
   const C = (h, k = 1) => new T.Color(h).multiplyScalar(k), P = {}, ball = (r, x, y, z, sx = 1, sy = 1, sz = 1, a = 9, b = 7) => at(new T.SphereGeometry(r, a, b).scale(sx, sy, sz), x, y, z), cone = (r, h, x, y, z, rx = 0, rz = 0, n = 5) => at(new T.ConeGeometry(r, h, n), x, y, z, rx, 0, rz);
   const BONE = 0xb9a77c, OLD = 0x7d6c46, HOLE = 0x070505, EYE = new T.Color(2.6, 1.15, .12);
   // 皮膚：深淺不均，摺縫發黑，幾塊潰爛的地方
   const hide = c => g => paint(g, (x, y, z) => { const n = sin(x * 71 + y * 43) * sin(z * 67 - y * 29), q = hash(Math.round(x * 38), Math.round(y * 38), Math.round(z * 38)); return q > .93 ? C(0x5c2a22) : C(c, .72 + .26 * n + q * .24); });
+  const carved = (g, c) => { if (g.index) g = g.toNonIndexed(); const k = g.attributes.color.array.slice(), o = hide(c)(g), a = o.attributes.color.array; for (let i = 0; i < a.length; i++) a[i] *= k[i]; return o; };
   const eye = (x, y, z, r = .012) => paint(ball(r, x, y, z, 1.25, .8, 1, 6, 4), () => EYE);
   /** 獸人的臉：眼窩深陷、下顎突出、一口爛牙。每張臉的傷不一樣。 */
   HIDE.forEach((c, i) => {
-    const skin = hide(c), L = [skin(ball(.116, 0, .012, -.006, .98, 1.14, 1)), skin(box(.2, .034, .07, 0, .052, .082)), skin(at(box(.186, .082, .15), 0, -.092, .06, .16)), skin(ball(.034, .078, -.03, .07)), skin(ball(.034, -.078, -.03, .07)), skin(at(box(.05, .062, .05), 0, -.002, .112, .3)), tint(box(.012, .014, .01, .012, -.022, .138), HOLE), tint(box(.012, .014, .01, -.012, -.022, .138), HOLE), tint(box(.156, .042, .03, 0, -.062, .122), 0x1a0605)];
+    const skin = hide(c), L = [...sculpt ? [carved(sculpt.orc(), c)] : [skin(ball(.116, 0, .012, -.006, .98, 1.14, 1)), skin(box(.2, .034, .07, 0, .052, .082)), skin(at(box(.186, .082, .15), 0, -.092, .06, .16)), skin(ball(.034, .078, -.03, .07)), skin(ball(.034, -.078, -.03, .07)), skin(at(box(.05, .062, .05), 0, -.002, .112, .3))], tint(box(.012, .014, .01, .012, -.022, .138), HOLE), tint(box(.012, .014, .01, -.012, -.022, .138), HOLE), tint(box(.156, .042, .03, 0, -.062, .122), 0x1a0605)];
     for (const s of [-1, 1]) {
-      const blind = i === 3 && s > 0; L.push(tint(ball(.031, s * .05, .02, .088, 1.15, .8, .7), HOLE)); if (blind) for (const k of [-1, 0, 1]) L.push(tint(at(box(.006, .05, .008), .05 + k * .016, .02, .114, 0, 0, .3), 0x8c7a5a)); else L.push(eye(s * .048, .017, .106));
-      L.push(skin(at(new T.ConeGeometry(.042, s > 0 && i % 2 ? .1 : .19, 4), s * .15, .02, -.03, -.5, 0, -s * 1.12)), skin(at(box(.1, .03, .05), s * .052, .046, .1, 0, 0, s * .42)));
+      const blind = i === 3 && s > 0; L.push(tint(ball(sculpt ? .025 : .031, s * .05, .02, sculpt ? .09 : .088, 1.15, .8, .7), HOLE)); if (blind) for (const k of [-1, 0, 1]) L.push(tint(at(box(.006, .05, .008), .05 + k * .016, .02, .114, 0, 0, .3), 0x8c7a5a)); else L.push(eye(s * .048, .017, .106));
+      L.push(skin(at(new T.ConeGeometry(.042, s > 0 && i % 2 ? .1 : .19, 4), s * .15, .02, -.03, -.5, 0, -s * 1.12)), ...sculpt ? [] : [skin(at(box(.1, .03, .05), s * .052, .046, .1, 0, 0, s * .42))]);
       L.push(tint(cone(.017, i === 1 && s > 0 ? .035 : .1, s * .066, -.04, .142, .1, s * .22, 6), OLD)); // 獠牙，有的斷了
     }
     for (let k = 0; k < 9; k++) { const x = (k - 4) * .0165, up = k % 2, h = .022 + hash(k, i) * .026; if (hash(k * 3, i + 5) > .18) L.push(tint(cone(.0075, h, x, up ? -.05 : -.074, .139, up ? PI : 0, (hash(k, i + 2) - .5) * .7, 4), [BONE, OLD, 0x4d3c22][k % 3])); }
@@ -26,7 +28,7 @@ export function horrorParts({ merge, lathe, at, tint, box, paint }) {
     P['orc' + i] = merge(L);
   });
   // 哥布林：耳朵比臉寬，尖鼻、針一樣的牙。底色留白，依個體上色
-  { const skin = hide(0xffffff), L = [skin(ball(.125, 0, .02, -.01, 1.08, .95, 1)), skin(at(box(.13, .05, .1), 0, -.075, .06, .2)), skin(at(new T.ConeGeometry(.032, .17, 5), 0, -.012, .165, 1.75)), tint(box(.15, .036, .03, 0, -.055, .105), 0x180505), skin(box(.19, .026, .05, 0, .07, .09))];
+  { const skin = hide(0xffffff), L = [...sculpt ? [carved(sculpt.gob(), 0xffffff)] : [skin(ball(.125, 0, .02, -.01, 1.08, .95, 1)), skin(at(box(.13, .05, .1), 0, -.075, .06, .2)), skin(box(.19, .026, .05, 0, .07, .09))], skin(at(new T.ConeGeometry(.032, .17, 5), 0, -.012, .165, 1.75)), tint(box(.15, .036, .03, 0, -.055, .105), 0x180505)];
     for (const s of [-1, 1]) { L.push(tint(ball(.036, s * .056, .035, .09), HOLE), eye(s * .056, .033, .114, .02), skin(at(new T.ConeGeometry(.055, .3, 4).scale(1, 1, .4), s * .235, .05, -.03, -.25, 0, -s * 1.3))); }
     for (let k = 0; k < 10; k++) L.push(tint(cone(.006, .034 + hash(k) * .014, (k - 4.5) * .0145, k % 2 ? -.045 : -.066, .122, k % 2 ? PI : 0, 0, 4), OLD)); P.gob = merge(L); }
   // 腰上和胸前掛的戰利品

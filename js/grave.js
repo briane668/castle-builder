@@ -2,17 +2,18 @@
 import { Crowd } from './people.js';
 import { G } from './game.js';
 import { shown } from './section.js';
-const NEAR = 45;
-/** 最近倒下的用完整模型，更早的換成簡化模型。 */
-export function makeGrave(scene) {
-  const near = new Crowd(scene, 128, { still: true }), far = new Crowd(scene, 256, { still: true, far: true }); for (const c of [near, far]) for (const k in c.p) c.p[k].m.castShadow = false; for (const k of ['mbrain', 'mbone', 'mflesh', 'harness']) far.p[k].skip = 1; far.lite = true;
-  let laid = [], back = 0, key = '', wait = 0;
-  const show = (c, v) => { for (const k in c.p) c.p[k].m.visible = v; }, ok = (f, cut) => cut === false || cut !== 'keep' && shown(laidAt(f), cut);
+/** 每一級留幾具：最近倒下的用精細模型，滿兩倍就把較早的往下一級搬。最後一級是簡化模型，不限數量。 */
+const FINE = 12, NEAR = 45;
+export function makeGrave(scene, fine = 0) {
+  const near = new Crowd(scene, 128, { still: true }), far = new Crowd(scene, 256, { still: true, far: true }), tiers = [{ c: near, keep: NEAR, L: [] }, { c: far, keep: Infinity, L: [] }]; if (fine) tiers.unshift({ c: new Crowd(scene, 48, { still: true, fine }), keep: FINE, L: [] });
+  for (const { c } of tiers) for (const k in c.p) c.p[k].m.castShadow = false; for (const k of ['mbrain', 'mbone', 'mflesh', 'harness']) far.p[k].skip = 1; far.lite = true;
+  let key = '', wait = 0;
+  const ok = (f, cut) => cut === false || cut !== 'keep' && shown(laidAt(f), cut);
   const laidAt = f => { const k = f.live ? f.live.indexOf(1) : 0; return { x: f.j[k * 3], y: f.y, z: f.j[k * 3 + 2] }; };
   return (crowd, dt, cut, hide) => {
-    show(near, !hide); show(far, !hide); const D = G.dead || [], now = (G.deadV || 0) + '/' + cut; if (now !== key) { near.begin(); far.begin(); near.end(); far.end(); laid = []; back = 0; for (const f of D) f.laid = 0; key = now; wait = 9; }
-    wait += dt; const L = []; for (const f of D) if (!f.laid) { if (f.rag && f.rag.sleep) L.push(f); if (!hide && ok(f, cut) && f.y > -3) crowd.person(f); }
-    if (!L.length || wait < .8) return; wait = 0; for (const f of L) { f.laid = 1; laid.push(f); }
-    const n = laid.length; if (n - back > NEAR * 2) { const to = n - NEAR; for (; back < to; back++) if (ok(laid[back], cut)) far.person(laid[back]); far.end(); near.begin(); for (let i = back; i < n; i++) if (ok(laid[i], cut)) near.person(laid[i]); } else for (const f of L) if (ok(f, cut)) near.person(f); near.end();
+    for (const { c } of tiers) for (const k in c.p) c.p[k].m.visible = !hide; const D = G.dead || [], now = (G.deadV || 0) + '/' + cut; if (now !== key) { for (const t of tiers) { t.c.begin(); t.c.end(); t.L = []; } for (const f of D) f.laid = 0; key = now; wait = 9; }
+    wait += dt; let L = []; for (const f of D) if (!f.laid) { if (f.rag && f.rag.sleep) L.push(f); if (!hide && ok(f, cut) && f.y > -3) crowd.person(f); }
+    if (!L.length || wait < .8) return; wait = 0; for (const f of L) f.laid = 1;
+    for (const t of tiers) { if (!L.length) break; t.L.push(...L); let down = []; if (t.L.length > t.keep * 2) { down = t.L.splice(0, t.L.length - t.keep); t.c.begin(); L = t.L; } for (const f of L) if (ok(f, cut)) t.c.person(f); t.c.end(); L = down; }
   };
 }

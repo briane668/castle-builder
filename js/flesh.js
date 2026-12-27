@@ -29,8 +29,14 @@ const GRIME = `if(gK>.04){float gT=gK>.45?1.:.5,d1=gn(vRaw*10.+gS)*.62+gn(vRaw*2
 diffuseColor.rgb*=1.-gT*.3*smoothstep(.38,.72,d1);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.03,.022,.013),gT*.5*smoothstep(.55,.8,d1));
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.055,.011,.006),gT*.85*smoothstep(.62,.74,d2));diffuseColor.rgb*=1.-gT*.4*smoothstep(.66,.8,d3);}
 `;
+/** 表面的凹凸：布的織紋和皺褶、皮膚的毛孔、金屬的凹痕。單位是公尺，拉遠到看不清楚就自動淡掉，不會閃。 */
+const GRAIN = {
+  cloth: 'gn(vRaw*vec3(30.,15.,30.))*.0075+gn(vRaw*70.)*.0022*bF(70.)+sin((vRaw.x+vRaw.z)*560.)*sin(vRaw.y*560.)*.00035*bF(260.)',
+  skin: 'gn(vRaw*46.)*.0032*bF(46.)+gn(vRaw*150.)*.0013*bF(150.)',
+  metal: 'gn(vRaw*17.)*.006+gn(vRaw*vec3(18.,210.,18.))*.0006*bF(210.)',
+};
 /** 讓材質會破。layer 是這一層挖掉的範圍：越裡面越小，所以破口邊緣看得出一層一層。 */
-export function torn(m, wounds, layer, meat = 0, rag = 0) {
+export function torn(m, wounds, layer, meat = 0, rag = 0, grain = '') {
   const was = m.onBeforeCompile, key = was.toString().length;
   m.onBeforeCompile = (s, r) => {
     was.call(m, s, r); s.uniforms.tWound = wounds; s.uniforms.uLayer = { value: layer };
@@ -48,8 +54,12 @@ float run=length(vec2(length(q.xz),q.y>0.?q.y*1.5:q.y*.5));gSoak=max(gSoak,(1.-s
       .replace('#include <color_fragment>', `#include <color_fragment>
 ${meat ? 'diffuseColor.rgb*=mix(.72,1.12,gn(vRaw*70.));if(vGash.y>.5&&!gl_FrontFacing)diffuseColor.rgb=vec3(.12,.008,.008);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.012,.01),gEdge*.7);' : `if(vGash.y>.5){if(!gl_FrontFacing)diffuseColor.rgb=vec3(.11,.01,.009);else{diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.012,.009),clamp(gSoak,0.,1.)*.92);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.05,.035),gEdge*.85);}}`}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + (meat ? '' : GRIME) + 'roughnessFactor=mix(roughnessFactor,.24,clamp(max(gEdge,gSoak),0.,1.));').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor*=1.-clamp(max(gEdge,gSoak),0.,1.);');
+    if (grain) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{
+#define bF(f) (1.-smoothstep(.25,.9,length(fwidth(vRaw))*f))
+float bH=${GRAIN[grain]};vec3 bX=dFdx(-vViewPosition),bY=dFdy(-vViewPosition),b1=cross(bY,normal),b2=cross(normal,bX);float bD=dot(bX,b1)*faceDirection;normal=normalize(abs(bD)*normal-sign(bD)*(dFdx(bH)*b1+dFdy(bH)*b2));}`);
   };
-  m.customProgramCacheKey = () => 'torn' + key + meat + rag; return m;
+  m.customProgramCacheKey = () => 'torn' + key + meat + rag + grain; return m;
 }
 /** 簡化模型：把頂點吸到格子上，塌掉的三角形丟掉。很多屍體時才畫得動。 */
 export function coarse(g, unit) {

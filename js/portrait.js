@@ -29,7 +29,7 @@ const shots = new Map(), key = q => [q.id, S.stage, S.up.karm, S.up.kmail, S.tak
 export const shot = q => shots.get(key(q)) || '';
 function open() {
   const R = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); R.setPixelRatio(1); R.setSize(W * 2, H * 2, false); R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.15;
-  const scene = new T.Scene(), sun = new T.DirectionalLight(0xffe7bf, 3), rim = new T.DirectionalLight(0xbfd4ff, 1.2), cam = new T.PerspectiveCamera(20, W / H, .1, 40); sun.position.set(-3, 5, 6); rim.position.set(4, 3, -4); cam.position.set(0, 2.1, 10.2); cam.lookAt(0, 1.42, 0); scene.add(new T.HemisphereLight(0xdfe9f5, 0x9a8a66, 2.2), sun, rim); return { R, scene, cam, crowd: new Crowd(scene, 8) };
+  const scene = new T.Scene(), sun = new T.DirectionalLight(0xffe7bf, 3), rim = new T.DirectionalLight(0xbfd4ff, 1.2), cam = new T.PerspectiveCamera(20, W / H, .1, 40); sun.position.set(-3, 5, 6); rim.position.set(4, 3, -4); cam.position.set(0, 2.1, 10.2); cam.lookAt(0, 1.42, 0); scene.add(new T.HemisphereLight(0xdfe9f5, 0x9a8a66, 2.2), sun, rim); return { R, scene, cam, crowd: new Crowd(scene, 8, { fine: 4 }) };
 }
 function snap(q) {
   const { R, scene, cam, crowd } = studio ||= open(), a = q.make(), w = a.huge || a.beast ? 1.35 : a.shield ? 1.05 : .85; cam.position.z = a.huge ? 16 : 10.2; cam.lookAt(0, a.huge ? 2.2 : 1.42, 0); // 鏡頭固定，體型大小才比得出來
