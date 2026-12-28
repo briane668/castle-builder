@@ -1,5 +1,6 @@
 // 肩後視角：戰鬥時把鏡頭貼到城主右肩後面。滑鼠（或手指）轉向，準星指哪裡就射哪裡。瞄準結果寫進 G.aim，規則在 lord.js。
 import * as T from '../lib/three.module.min.js';
+import { bend, straighten } from './land.js';
 import { G, ARC } from './game.js';
 const { sin, cos, atan2, min, max, abs, hypot, floor, PI } = Math, CELL = 2, V = () => new T.Vector3();
 const PARTS = [['head', 6], ['torso', 3], ['leg', 33]];
@@ -26,7 +27,7 @@ function cast(w, o, d, far) {
 }
 
 export function makeShoulder({ cam, cv, touchy, fit, roots, unlock, say }) {
-  const $ = q => document.querySelector(q), P = new Map(), at = V(), dir = V(), right = V(), up = V(), p0 = V(), q0 = new T.Quaternion(), q1 = new T.Quaternion(), M = new T.Matrix4(), tmp = V(), knob = $('#stick'); let world = null, baked = '', slot = null, d = 0, base = cam.fov;
+  const $ = q => document.querySelector(q), P = new Map(), at = V(), dir = V(), right = V(), up = V(), p0 = V(), q0 = new T.Quaternion(), q1 = new T.Quaternion(), M = new T.Matrix4(), tmp = V(), eyeAt = V(), far = V(), sight = V(), seen = V(), knob = $('#stick'); let world = null, baked = '', slot = null, d = 0, base = cam.fov;
   const locked = () => document.pointerLockElement === cv, lock = () => { if (touchy || !cv.requestPointerLock) return; try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (_) { } };
   const turnBy = (dx, dy, k) => { eye.a -= dx * k; eye.p = min(1.2, max(-1, eye.p + dy * k)); };
   /** 鏡頭朝向，還有準星指到什麼。 */
@@ -64,14 +65,14 @@ export function makeShoulder({ cam, cv, touchy, fit, roots, unlock, say }) {
         const l = h.nook, peep = eye.on && l && !(h.mv > .25) && abs(atan2(sin(eye.a + PI - l.face), cos(eye.a + PI - l.face))) < ARC; if (l) slot = l; eye.slit = peep ? min(1, eye.slit + dt * 4) : max(0, eye.slit - dt * 5); // 站定在箭孔後面就湊到孔口往外看
         if (slot && eye.slit) { at.lerp(tmp.set(slot.nx + sin(slot.face) * .5, slot.y + 1.95, slot.nz + cos(slot.face) * .5), eye.slit); if (eye.slit > .3) eye.hide = true; }
       }
-      p0.copy(cam.position); q0.copy(cam.quaternion); M.lookAt(at, tmp.copy(at).add(dir), T.Object3D.DEFAULT_UP); q1.setFromRotationMatrix(M); cam.position.lerpVectors(p0, at, k); if (shake) { cam.position.x += (Math.random() - .5) * shake * .3; cam.position.y += (Math.random() - .5) * shake * .3; } cam.quaternion.slerpQuaternions(q0, q1, k);
+      p0.copy(cam.position); q0.copy(cam.quaternion); bend(eyeAt.copy(at), true); bend(far.copy(at).addScaledVector(dir, 14), true); sight.copy(far).sub(eyeAt).normalize(); M.lookAt(eyeAt, far, T.Object3D.DEFAULT_UP); q1.setFromRotationMatrix(M); cam.position.lerpVectors(p0, eyeAt, k); if (shake) { cam.position.x += (Math.random() - .5) * shake * .3; cam.position.y += (Math.random() - .5) * shake * .3; } cam.quaternion.slerpQuaternions(q0, q1, k);
       cam.fov = base + (min(74, 58 * fit()) - base) * k; cam.near = eye.k ? .12 : 5; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); if (!eye.k) eye.hide = false;
     },
     /** 準星指到的地方。身前的垛口不算擋住，因為自己的箭會越過去。靠近敵人會幫忙算提前量，部位看準星靠近頭、身體還是腿。 */
     aim() {
-      if (!eye.on || G.day || G.over) { G.aim = null; return; } frameOf(); const o = at, from = eye.slit > .5 ? .6 : d + (['yard', 'in', 'stairs'].includes(G.hero.zone) ? 2 : 3.8); tmp.copy(o).addScaledVector(dir, from); let far = from + cast(world, tmp, dir, 80); if (dir.y < 0) far = min(far, -o.y / dir.y); let best = 1, f = null, part = 'torso';
-      for (const q of G.foes) { if (q.dead || !q.j) continue; for (const [n, i] of PARTS) { const x = q.j[i] - o.x, y = q.j[i + 1] - o.y, z = q.j[i + 2] - o.z, t = x * dir.x + y * dir.y + z * dir.z; if (t < 1 || t > min(70, far + 2)) continue; const m = hypot(x - dir.x * t, y - dir.y * t, z - dir.z * t) / max(.5, t * (touchy ? .06 : .035)); if (m < best) { best = m; f = q; part = n; } } }
-      const t = max(from + 2, far); G.aim = { yaw: eye.a + PI, pitch: -eye.p, f, part, p: { x: o.x + dir.x * t, y: o.y + dir.y * t, z: o.z + dir.z * t } };
+      if (!eye.on || G.day || G.over) { G.aim = null; return; } frameOf(); const o = at, from = eye.slit > .5 ? .6 : d + (['yard', 'in', 'stairs'].includes(G.hero.zone) ? 2 : 3.8); for (let r = 30, i = 0; i < 3; i++) { straighten(tmp.copy(eyeAt).addScaledVector(sight, r)); dir.copy(tmp).sub(o).normalize(); r = min(60, from + cast(world, tmp.copy(o).addScaledVector(dir, from), dir, 80), dir.y < 0 ? -o.y / dir.y : 60); } tmp.copy(o).addScaledVector(dir, from); let far = from + cast(world, tmp, dir, 80); if (dir.y < 0) far = min(far, -o.y / dir.y); let best = 1, f = null, part = 'torso';
+      for (const q of G.foes) { if (q.dead || !q.j) continue; for (const [n, i] of PARTS) { bend(seen.set(q.j[i], q.j[i + 1], q.j[i + 2])).sub(eyeAt); /* 地勢會彎，要用畫面上看到的位置比 */ const { x, y, z } = seen, t = seen.dot(sight); if (t < 1 || t > min(70, far + 2)) continue; const m = hypot(x - sight.x * t, y - sight.y * t, z - sight.z * t) / max(.5, t * (touchy ? .06 : .035)); if (m < best) { best = m; f = q; part = n; } } }
+      const t = max(from + 2, far); const a = eye.a + PI, turn = atan2(dir.x, dir.z) - a; G.aim = { yaw: a + atan2(sin(turn), cos(turn)), pitch: Math.asin(dir.y), f, part, p: { x: o.x + dir.x * t, y: o.y + dir.y * t, z: o.z + dir.z * t } };
     },
   };
   return eye;

@@ -1,4 +1,5 @@
 // 微縮版沿用骨架與碰撞範圍；網址加 ?classic=1 可回到細節版。
+import { bend } from './land.js';
 import * as T from '../lib/three.module.min.js';
 export const miniature = new URLSearchParams(globalThis.location?.search).get('classic') !== '1';
 
@@ -126,7 +127,7 @@ export function siegeLight(scene, sky, sun, renderer) {
     for (const {sign,glow} of fires) {
       const flicker = Math.sin(11*time+sign)*.11 + Math.sin(16*time)*.055;
       glow.visible = !hidden;
-      glow.position.set(sign*x,y+.27,z+.18);
+      bend(glow.position.set(sign*x,y+.27,z+.18));
       glow.scale.setScalar(3.7+flicker+1.4*battle);
       glow.material.opacity = .72 + .15*battle + flicker;
     }
@@ -134,7 +135,7 @@ export function siegeLight(scene, sky, sun, renderer) {
       p.visible = !hidden && battle>.04;
       if(!p.visible) return;
       const u = (time*.09+i*.2)%1;
-      p.position.set((i<5?-15:18)+u*8,1+u*17,spawnZ-5);
+      bend(p.position.set((i<5?-15:18)+u*8,1+u*17,spawnZ-5));
       p.scale.setScalar(9+u*19);
       p.material.opacity = battle*.62*Math.sin(u*Math.PI);
     });

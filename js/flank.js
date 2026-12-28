@@ -16,7 +16,7 @@ export const zoneOf = s => s < 0 ? 'sL' : 'sR', isSide = z => z === 'sL' || z ==
 export const nameOf = s => s < 0 ? '西' : '東';
 /** 第 n 波（從 0 算）兩側各有幾架雲梯：平常一側，輪流換邊；後期或「搶攻城牆」時兩側都來。 */
 export function sides(n, tactic) {
-  if (S.stage < 3 || n < 1) return null; const k = n > 8 ? 2 : 1, both = n > 9 || tactic === 'flank' && n > 4; return { L: both || n % 2 ? k : 0, R: both || !(n % 2) ? k : 0 };
+  if (S.stage < 3 || n < 1) return null; const k = n > 9 || tactic === 'flank' && n > 6 ? 2 : 1; return { L: k, R: k }; // 完整城堡以後每一波都三面圍攻
 }
 export const tell = f => f ? ' ' + [['L', '西'], ['R', '東']].filter(([k]) => f[k]).map(([k, n]) => `${n}側 ${f[k]} 架`).join('、') + '雲梯會繞過來，' + (S.stage > 3 ? '外城' : '') + '側牆頂要有人。' : '';
 /** 把一部分的人改派到側面，總人數不變；多出來的只有雲梯隊。 */

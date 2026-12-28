@@ -1,4 +1,5 @@
 // 地形與城堡模型。城堡正面朝 +z，敵人從 +z 走過來。單位約為公尺。
+import { setMoat, DEEP, bend, channel, under, water, subdivide } from './land.js';
 import { miniature, beacon } from './miniature.js';
 import * as T from '../lib/three.module.min.js';
 import { rand, noise } from './tex.js';
@@ -40,7 +41,7 @@ export class Batch {
   beam(k, a, b, r, n = 7) { const d = b.clone().sub(a), l = d.length(); this.cyl(k, 0, 0, 0, r, r, l, n, new T.Matrix4().compose(a.clone().add(b).multiplyScalar(.5), new T.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize()), V(1, 1, 1))); }
   build(mats) {
     const G = new T.Group();
-    for (const k in this.m) { const q = this.m[k], g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(q.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(q.n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(q.u, 2)); const m = new T.Mesh(g, mats[k]); m.castShadow = k !== 'glow'; m.receiveShadow = true; G.add(m); }
+    for (const k in this.m) { const q = subdivide(this.m[k], k === 'grit' || k === 'dirt' ? 1 : 2.6), g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(q.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(q.n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(q.u, 2)); const m = new T.Mesh(g, mats[k]); m.castShadow = k !== 'glow'; m.receiveShadow = true; G.add(m); }
     return G;
   }
 }
@@ -131,7 +132,7 @@ export function buildCastle(mats, up) {
     drum(B, G.tx, G.tz, G.r, TOWERH, { gap: -Math.PI / 2 });
   }
   }
-  buildWalk(B, up);
+  buildWalk(B, up); if (LAY.city || !up.barb) buildBridge(B, st);
   if (miniature) {
     const [x,y,z] = beacon(st);
     for (const side of [-1,1]) {
@@ -316,10 +317,19 @@ export function ground(x, z) {
   const d = sd(x, z); let h = 0;
   const far = smooth(34, 90, Math.max(Math.abs(x) * 1.05, z < 0 ? -z - 8 : z - 42)); h += far * (noise(x * .028 + 5, z * .028 + 9) * 15 - 4.5) + smooth(11, 26, d) * (noise(x * .16, z * .16) - .5) * .5; return h * (1 - Math.max(home(x, z), town(x, z, 9)));
 }
+/** 過河的橋：木寨是木橋，石門以後換成石拱橋。 */
+function buildBridge(B, st) {
+  const z0 = LAY.city ? 25 : 1.2, z1 = LAY.city ? 33.4 : 9.4, w = 2.85, m = (z0 + z1) / 2, l = z1 - z0;
+  for (let i = 0, n = Math.round(l / .42); i < n; i++) B.box(st ? 'flag' : 'wood', 0, -.13, z0 + (i + .5) * l / n, w * 2, .2 + (i % 3) * .012, l / n - .03);
+  for (const s of [-1, 1]) {
+    if (!st) { B.beam('log', V(s * w, .95, z0), V(s * w, .95, z1), .09); for (let i = 0; i < 5; i++) { const z = z0 + .5 + i * (l - 1) / 4; B.beam('log', V(s * w, -2, z), V(s * w, 1.1, z), .14); } B.beam('log', V(s * w * .8, -.3, z0), V(s * w * .8, -.3, z1), .17); }
+    else { B.box('stone', s * w, -.4, m, .42, 1.2, l); B.box('flag', s * w, .8, m, .56, .12, l + .1); for (const z of [m - 1.6, m + 1.6]) { B.box('rubble', s * 1.6, -2, z, 2.9, 1.85, .9); B.cyl('rubble', s * 3.05, -2, z, .62, .5, 1.5, 8); } }
+  }
+}
 export function buildTerrain(mats) {
-  const G = new T.Group(), n = 230, geo = new T.PlaneGeometry(2, 2, n, n), p = geo.attributes.position, uv = geo.attributes.uv, col = new Float32Array(p.count * 3), c = new T.Color(), m = v => Math.sign(v) * (Math.abs(v) * 78 + Math.abs(v) ** 5 * 130);
+  setMoat(LAY.city, LAY.barb); const G = new T.Group(), n = 230, geo = new T.PlaneGeometry(2, 2, n, n), p = geo.attributes.position, uv = geo.attributes.uv, col = new Float32Array(p.count * 3), c = new T.Color(), m = v => Math.sign(v) * (Math.abs(v) * 78 + Math.abs(v) ** 5 * 130);
   for (let i = 0; i < p.count; i++) {
-    const x = m(p.getX(i)), z = m(p.getY(i)) + 6, y = ground(x, z), d = sd(x, z), a = noise(x * .11, z * .11), b = noise(x * .5 + 7, z * .5); p.setXYZ(i, x, y, z); uv.setXY(i, x, z);
+    const x = m(p.getX(i)), z = m(p.getY(i)) + 6, y = ground(x, z) - under(x, z) * DEEP, d = sd(x, z), a = noise(x * .11, z * .11), b = noise(x * .5 + 7, z * .5); p.setXYZ(i, x, y, z); uv.setXY(i, x, z);
     const road = 1 - smooth(1.9, 3.8, Math.abs(x - Math.sin(Math.max(0, z - 20) * .06) * 2.4) + (b - .5) * 1.6), yard = 1 - smooth(-2, 1.4, d + b * 1.2), worn = (1 - smooth(1, 7, d + a * 3)) * .75; // 牆腳被踩禿的泥地
     c.setRGB(.2 + a * .13, .29 + a * .1, .085 + b * .04); const mud = new T.Color(.33 + b * .07, .25 + b * .05, .15); c.lerp(mud, worn); if (z > -2) c.lerp(mud, road * .9); c.lerp(mud, (1 - smooth(1, 2.6, toRoad(x, z) + (b - .5) * 1.4)) * .85); if (LAY.city) { const q = Math.min(z < 8 ? Math.abs(Math.abs(x) - CITY.street) - 1 : 9, Math.hypot(x + 31, z - 11) - 5.6, z < CITY.z && z > 0 ? Math.abs(x) - 4 : 9); c.lerp(mud, Math.max(.45 * town(x, z, -4), (1 - smooth(0, 1.8, q + (b - .5) * 1.6)) * .95)); } c.lerp(new T.Color(.37 + b * .08, .31 + b * .06, .21), yard); if (miniature) {
       // 院子裡留一條通往主塔的路，兩側磨出的支路連到工坊。
@@ -333,16 +343,17 @@ export function buildTerrain(mats) {
       c.setRGB(.29+.07*b,.173+.05*b,.085+.035*b);
       c.lerp(new T.Color(.064+grass*.14,.094+grass*.165,.041+.04*b),turf).multiplyScalar(scar);
     }
+    { const w = channel(x, z); if (w > .01) c.lerp(new T.Color(.12, .1, .06), Math.min(1, w * 1.6)); }
     col.set([c.r, c.g, c.b], i * 3);
   }
-  geo.setAttribute('color', new T.BufferAttribute(col, 3)); const ix = geo.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; } geo.computeVertexNormals();
-  const mesh = new T.Mesh(geo, mats.ground); mesh.receiveShadow = true; G.add(mesh);
+  geo.setAttribute('color', new T.BufferAttribute(col, 3)); const ix = geo.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; } { const flat = p.array.slice(), v = V(0, 0, 0); for (let i = 0; i < p.count; i++) { bend(v.fromBufferAttribute(p, i)); p.setXYZ(i, v.x, v.y, v.z); } geo.computeVertexNormals(); p.array.set(flat); } // 光影照變形後的坡度算
+  const mesh = new T.Mesh(geo, mats.ground); mesh.receiveShadow = true; G.add(mesh); const wet = water(); if (wet) G.add(wet); const damp = (x, z) => channel(x, z) > .03;
   const R = rand(5), M = new T.Matrix4(), Q = new T.Quaternion(), inst = (g, mat, list, sh = true) => { const I = new T.InstancedMesh(g, mat, list.length); list.forEach((o, i) => { I.setMatrixAt(i, M.compose(V(o.x, o.y, o.z), Q.setFromEuler(new T.Euler(0, o.r, 0)), V(o.s, o.s * (o.h || 1), o.s))); if (o.c) I.setColorAt(i, o.c); }); I.castShadow = sh; I.receiveShadow = true; G.add(I); return I; };
   if (miniature) {
     const dice = rand(19), stones = [];
     for (let z=-25;z<21;z+=.95) for (let j=-1;j<=1;j++) {
       if (dice()<.28) continue;
-      const x = j*1.16 + dice()*.38-.19;
+      const x = j*1.16 + dice()*.38-.19; if (damp(x, z)) continue;
       stones.push({x,y:ground(x,z)+.01,z,r:dice()*.35,s:.65+dice()*.35,
         c:new T.Color().setHSL(.085,.17,.18+dice()*.16)});
     }
@@ -351,7 +362,7 @@ export function buildTerrain(mats) {
   }
   // 草叢、石頭
   const bl = [];  for (let k = 0; k < 6; k++) { const a = k * 1.05, r = .16, x = Math.cos(a) * r, z = Math.sin(a) * r, w = .05; { const A = [x - w * Math.sin(a), 0, z + w * Math.cos(a)], B = [x + w * Math.sin(a), 0, z - w * Math.cos(a)], T3 = [x * 2.6, .42 + (k % 3) * .1, z * 2.6]; bl.push(...A, ...B, ...T3, ...B, ...A, ...T3); } }
-  const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(bl, 3)); gg.setAttribute('normal', new T.Float32BufferAttribute(bl.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); const tufts = []; while (tufts.length < 2600) { const x = (R() - .5) * 120, z = R() * 110 - 48; if (sd(x, z) < 1.5 + noise(x * .3, z * .3) * 4 || Math.abs(x) < 3.6 || noise(x * .13, z * .13) < .38 || toRoad(x, z) < 2.4 || town(x, z, -4) > .3 && R() > .25) continue; tufts.push({ x, y: ground(x, z), z, r: R() * 6, s: .7 + R() * .9, c: new T.Color(.27 + R() * .14, .36 + R() * .12, .1) }); }
+  const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(bl, 3)); gg.setAttribute('normal', new T.Float32BufferAttribute(bl.map((_, i) => i % 3 === 1 ? 1 : 0), 3)); const tufts = []; while (tufts.length < 2600) { const x = (R() - .5) * 120, z = R() * 110 - 48; if (damp(x, z) || sd(x, z) < 1.5 + noise(x * .3, z * .3) * 4 || Math.abs(x) < 3.6 || noise(x * .13, z * .13) < .38 || toRoad(x, z) < 2.4 || town(x, z, -4) > .3 && R() > .25) continue; tufts.push({ x, y: ground(x, z), z, r: R() * 6, s: .7 + R() * .9, c: new T.Color(.27 + R() * .14, .36 + R() * .12, .1) }); }
   const weeds = inst(gg, new T.MeshLambertMaterial({ side: T.FrontSide }), tufts, false);
   if (miniature) {
     // 每波結束時從原色重算，讀檔後留下車轍，重開則恢復草地。
@@ -377,9 +388,9 @@ export function buildTerrain(mats) {
       weeds.instanceMatrix.needsUpdate=true;
     };
   }
-  const rocks = []; for (let i = 0; i < 90; i++) { const x = (R() - .5) * 110, z = R() * 95 - 40; if (sd(x, z) < 6 || Math.abs(x) < 4 || home(x, z) > .9 || town(x, z, 2) > .1) continue; rocks.push({ x, y: ground(x, z) - .1, z, r: R() * 6, s: .2 + R() ** 3 * 1.1, h: .7 }); } inst(new T.DodecahedronGeometry(1, 0), new T.MeshStandardMaterial({ color: 0x837d70, roughness: 1, flatShading: true }), rocks);
+  const rocks = []; for (let i = 0; i < 90; i++) { const x = (R() - .5) * 110, z = R() * 95 - 40; if (damp(x, z) || sd(x, z) < 6 || Math.abs(x) < 4 || home(x, z) > .9 || town(x, z, 2) > .1) continue; rocks.push({ x, y: ground(x, z) - .1, z, r: R() * 6, s: .2 + R() ** 3 * 1.1, h: .7 }); } inst(new T.DodecahedronGeometry(1, 0), new T.MeshStandardMaterial({ color: 0x837d70, roughness: 1, flatShading: true }), rocks);
   // 樹：樹幹加幾團葉子
-  const tr = [], ev = []; for (let i = 0; i < 1500 && tr.length + ev.length < 330; i++) { const x = (R() - .5) * 230, z = R() * 220 - 115, d = sd(x, z); if (d < (miniature ? 11 : 17) || town(x, z, 4) > .1 || (Math.abs(x) < 31 && z > 0 && z < 96) || noise(x * .05 + 3, z * .05) < .42 || (home(x, z) > .6 && !(z < -57 && x < 50))) continue; (noise(x * .03, z * .03 + 40) > .5 ? ev : tr).push({ x, y: ground(x, z) - .2, z, r: R() * 6, s: .8 + R() * .7, c: new T.Color().setHSL((miniature ? .30 : .21) + R() * .07, (miniature ? .52 : .34) + R() * .1, (miniature ? .115 : .29) + R() * .1) }); }
+  const tr = [], ev = []; for (let i = 0; i < 1500 && tr.length + ev.length < 330; i++) { const x = (R() - .5) * 230, z = R() * 220 - 115, d = sd(x, z); if (damp(x, z) || d < (miniature ? 11 : 17) || town(x, z, 4) > .1 || (Math.abs(x) < 31 && z > 0 && z < 96) || noise(x * .05 + 3, z * .05) < .42 || (home(x, z) > .6 && !(z < -57 && x < 50))) continue; (noise(x * .03, z * .03 + 40) > .5 ? ev : tr).push({ x, y: ground(x, z) - .2, z, r: R() * 6, s: .8 + R() * .7, c: new T.Color().setHSL((miniature ? .30 : .21) + R() * .07, (miniature ? .52 : .34) + R() * .1, (miniature ? .115 : .29) + R() * .1) }); }
   const blob = B => { const g = []; for (const [x, y, z, r] of B) { const q = new T.IcosahedronGeometry(r, miniature ? 0 : 2), a = q.attributes.position; for (let i = 0; i < a.count; i++) { const k = .78 + noise(a.getX(i) * 2.6 + x * 9 + 40, a.getY(i) * 2.6 + a.getZ(i) * 2.1 + 40) * .5; a.setXYZ(i, a.getX(i) * k + x, a.getY(i) * k + y, a.getZ(i) * k + z); } q.computeVertexNormals(); g.push(q); } return g; };
   const join = L => { const C = new Batch(); for (const q of L) C.geo('a', q); const a = C.m.a, g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(a.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(a.n, 3)); return g; };
   const leaf = new T.MeshStandardMaterial({ roughness: 1, flatShading: true }), bark = new T.MeshStandardMaterial({ color: 0x5b4632, roughness: 1 }), trunk = new T.CylinderGeometry(.14, .3, 3, 7); trunk.translate(0, 1.5, 0);

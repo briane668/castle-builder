@@ -13,6 +13,7 @@ const bell = (times, v, rate) => beat(times, 'metal_clash', v, { rate, spread: .
 export const BIND = {
   // 武器與打鬥
   bow: [['bow_release', 1.3], ['arrow_whoosh', .4, { delay: .05 }]], xbow: [['bow_release', 1.2, { rate: .72 }], ['arrow_shield_impact', .3, { rate: 1.5 }], ['arrow_whoosh', .4, { delay: .04 }]],
+  volley: [...beat([0, .05, .11, .18], 'bow_release', 1, { as: 'volley', cap: 8 }), ...beat([.08, .16, .3, .45], 'arrow_whoosh', .6, { rate: .85, as: 'volleyAir', cap: 8 })],
   hit: [['arrow_flesh_impact', .8]], pierce: [['arrow_flesh_impact', .8, { rate: .9 }], ['metal_clash', .4, { rate: 1.25, len: .14 }]], metal: [['metal_clash', .4, { rate: 1.3, len: .16 }]], shield: [['arrow_shield_impact', .9]],
   swing: [['sword_swing', .4]], sword: [['metal_clash', .6]], clang: [['metal_clash', .8]], heavy: [['orc_footstep', .9, { rate: .72 }]], dirt: [['orc_footstep', .3, { rate: 1.5 }]], splinter: [['arrow_shield_impact', .9, { rate: .8 }], ['arrow_shield_impact', .6, { rate: 1.3, delay: .07 }]],
   slay: [['arrow_flesh_impact', 1.2, { rate: .7 }], ['sword_swing', .5, { rate: .85 }]], slice: [['sword_swing', .8, { rate: 1.3 }], ['arrow_flesh_impact', .9, { rate: .85, delay: .04 }]], squelch: [['arrow_flesh_impact', 1.2, { rate: .6 }], ['orc_footstep', .5, { rate: 1.3, delay: .06 }]], head: [['arrow_flesh_impact', 1.1, { rate: .8 }], ['arrow_shield_impact', .7, { rate: 1.2 }]],

@@ -1,3 +1,4 @@
+import { bend } from './land.js';
 import { equipment } from './equipment.js';
 // 把骨架畫成人。每種部件一個 InstancedMesh，百人同場也只有二十幾次繪製。
 import { miniature, carveMen } from './miniature.js';
@@ -151,7 +152,7 @@ export class Crowd {
   /** 插在屍體上的箭跟著骨頭走。斷掉的部位只畫自己身上那幾支。 */
   stuckIn(A, fx, fy, fz, U, sx, sy, sz) { const j = A.j, lv = A.live, n = Math.hypot(sx, sy, sz) || 1; for (const q of A.arrows) { const [, a, b] = PARTS[q.b]; if (lv && !(lv[a] && lv[b])) continue; const v = [0, 1, 2].map(i => j[a * 3 + i] + (j[b * 3 + i] - j[a * 3 + i]) * q.t), d = [sx / n * q.d[0] + U[0] * q.d[1] + fx * q.d[2], sy / n * q.d[0] + U[1] * q.d[1] + fy * q.d[2], sz / n * q.d[0] + U[2] * q.d[1] + fz * q.d[2]]; this.arrow(v[0] + d[0] * .1, v[1] + d[1] * .1, v[2] + d[2] * .1, ...d); } }
   /** 剛被打中的人會亮一下。 */
-  person(A, captain = false) { this.fine = !!this.people && (!this.eye || Math.hypot(this.eye.x - A.x, this.eye.y - A.y, this.eye.z - A.z) * this.zoom < NEARBY && (!this.view || this.view.intersectsSphere(BALL.set(BALL.center.set(A.x, A.y + 1.2, A.z), 1.6 * (A.size || 1))))); this.glow = (A.flash || 0) * .4; this.dirt = filth(A); this.body(A, captain); this.glow = this.dirt = 0; this.fine = false; }
+  person(A, captain = false) { this.fine = !!this.people && (!this.eye || Math.hypot(this.eye.x - A.x, this.eye.y - A.y, this.eye.z - A.z) * this.zoom < NEARBY && (!this.view || this.view.intersectsSphere(BALL.set(bend(BALL.center.set(A.x, A.y + 1.2, A.z)), 1.6 * (A.size || 1))))); this.glow = (A.flash || 0) * .4; this.dirt = filth(A); this.body(A, captain); this.glow = this.dirt = 0; this.fine = false; }
   /** 斷口：一團紅肉，中間露出骨頭。 */
   stumps(A) { const j = A.j, S = SCALE * (A.size || 1); for (const [a, b] of A.stumps) { const i = a * 3, k = b * 3, dx = j[i] - j[k], dy = j[i + 1] - j[k + 1], dz = j[i + 2] - j[k + 2], l = Math.hypot(dx, dy, dz) || 1, r = a === 0 ? .2 : a > 8 ? .125 : .09, o = [dx / l, dy / l, dz / l], x = j[i], y = j[i + 1], z = j[i + 2]; this.seg(a === 0 ? 'mwaist' : 'mstump', x - o[0] * .06, y - o[1] * .06, z - o[2] * .06, x + o[0], y + o[1], z + o[2], o[2], 0, -o[0], WHITE, r * S, r * S * (a === 0 ? .74 : 1), r * S); } }
   /** 下半身自己躺著時，借髖和膝的方向補出看不見的上身，裙甲才有依據。 */
