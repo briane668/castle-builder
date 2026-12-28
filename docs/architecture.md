@@ -65,7 +65,7 @@
 | `js/village.js` | 基地：內院 `courtyard`、城外位置 `SITE`、村路、建築、村民、風車和炊煙 |
 | `js/tex.js` | 程式產生的材質，沒有圖片 |
 | `js/audio.js` | 聲音引擎 `AudioManager`：預載、分類音量、隨機變體和音高、同時發聲上限、環境音循環 |
-| `js/sfx.js` | 遊戲事件對到哪個聲音（`BIND`）、合成音、獸人腳步、音量滑桿。沒有背景音樂（作者拿掉） |
+| `js/sfx.js` | 遊戲事件對到哪個聲音（`BIND`）、獸人腳步、音量滑桿。沒有背景音樂（作者拿掉） |
 | `js/util.js` | 共用小工具：`clamp`、`turn`、`r2` |
 | `js/main.js` | 鏡頭、輸入、介面、主迴圈 |
 
@@ -119,7 +119,7 @@
 - **敵人散開**：出兵的位置和時間都隨機，`f.wide` 是各自的走法，接近城牆才往目標收攏。`queue()` 排先後、讓彼此保持距離；排不到前面的人由 `loiter()` 站成扇形等。架梯位置由 `rung()` 分配，兩架梯子不會同時用同一個位置，`l.x` 因此可以當編號。
 - **箭的尾跡**：`main.js` 的 `streak()`，飛行中的箭畫得比實際大，命中判定不變。
 - **強化預覽**：`main.js` 的 `ghost()` 把強化前後的城堡各蓋一次，只留下多出來的三角形，所以新的強化項目不用另外做預覽模型。
-- **基地**：`layout.js` 的 `PLOTS` 在可行走區後方，`PLOT_LIMIT` 控制各階可用數。地塊存 `S.plots`，等級仍存 `S.up`。`restorePlots()` 依序補入舊檔已購設施，第七格只為舊檔保留。`buy(k, plot)` 驗證位置，省略時自動選空地或原址。`demolish` 先核對兵額，再退半價並清除等級。被鎖定的舊地塊拆後不能重新建設。
+- **基地**：`layout.js` 的 `PLOTS` 是 `[x, z, 朝向]`，房子靠城牆、轉向主塔，不排成行列；`TRAILS` 是每塊地門口到大路的小路，白天有人沿路挑東西。`village.js` 的 `lot()` 先朝 +z 蓋好，`courtyard()` 再整塊轉向。已開放地塊的房子腳下由 `onLot()` 擋住，走不進去。`PLOT_LIMIT` 控制各階可用數。地塊存 `S.plots`，等級仍存 `S.up`。`restorePlots()` 依序補入舊檔已購設施，第七格只為舊檔保留。`buy(k, plot)` 驗證位置，省略時自動選空地或原址。`demolish` 先核對兵額，再退半價並清除等級。被鎖定的舊地塊拆後不能重新建設。
 - **生產**：`buildVillage` 先依地塊畫城內房屋，再畫城外資源，預覽只比較內院。村莊快取包含階段、地塊順序與等級。`harvest()` 算收成，`price()`、`stagePrice()` 計算實際扣款。
 - **外挑棚**：`layout.js` 的 `bayList()` 給出每間中心的 x，目前有的放在 `LAY.bays`；有棚時雲梯改架在 `GAPS`。棚裡的地面和牆頂同一分區，但中間隔著牆頂，所以直走之前都要先問 `viaBay()` 該不該繞到入口（守軍的 `travel()`、步兵和敵人的近戰都會問）。工作單的 `drop` 只派步兵和六步內的弓弩手。`toss()` 的石頭放進 `G.stones`，帶 `vx`、`vz`、`wall`，打得到 `climb` 的敵人。每間的冷卻在 `G.bayCd`。
 - **王城**：`S.stage` 是 4，但 `LAY.stage` 停在 3，另外用 `LAY.city = 1` 表示有外城，所以看 `LAY.stage` 的舊幾何都不用改。尺寸在 `layout.js` 的 `CITY`，外城牆的分區是 `cF`、`zone` 是 `C`，階梯牆高度用 `spurY(z)`。敵人在外城牆外由 `city.js` 的 `approach()` 帶路，過了外城牆就交回原本的走法；`hold()` 防止被擠穿牆，`carry()` 決定雲梯隊先架外牆還是扛進去架內牆。架在外城牆的梯子帶 `city: 1`、`foot`、`tz`、`h`，要站哪裡推用 `crew.js` 的 `rungTop(l)`，不要再寫死內牆的位置。`dispatch()` 不讓內外牆的守軍互相跑去支援。總波數一律用 `lastWave()`（12 或 15），不要用 `WAVES.length`。地形有兩份，`main.js` 的 `layLand()` 依有沒有外城切換。
@@ -146,7 +146,7 @@
 - **房屋用途**：`estate.js` 的 `USES` 列出每棟房子的選擇，存 `S.use`；`GUESTS` 是市集客人，存 `S.guest`，天亮清掉，工匠用過會變成 `done`。戰鬥只讀它的倍率函式：`foodHp`、`pierce`、`toughShield`、`woodMax`、`stoneK`。體力倍率記在 `m.fed`，改變後呼叫 `feed()`。
 - **房屋的功勞**：戰鬥中用 `tally()` 累計在 `G.deeds`，天亮前 `deeds()` 整理成句子，交給 `hooks.dawn` 的 `houses`。新的房屋效果要在這裡加一句，玩家才看得到結果。
 - **聲音方位**：`hooks.sfx(k, o)` 的 `o` 帶座標時，`main.js` 換算成左右聲道。警報走 `game.js` 的 `ring()`，同一種在幾秒內只響一次，上牆的鐘分東西兩側計算。
-- **音效素材**：檔案在 `assets/audio/`，由 `sfx_manifest.json` 決定載入哪些、屬於哪個分類和變體組。新聲音放進清單，再到 `sfx.js` 的 `BIND` 加一筆：`s` 是素材和音量，`too` 代表和合成音疊著放，`sub` 是素材沒載好時改用的合成音。沒有素材的事件照舊用合成音。攻門用 `gateHit`／`gateBreak`，砸牆用 `wallHit`／`wallFall`，揮空和怒吼由 `blow()` 喊 `swing`／`orcSwing`。`GAP` 是同名事件的最短間隔，`cap` 是同一組最多同時幾個（預設四個）。音量存在 `castle.audio.1`，靜音沿用 `fortressMute`。`node tools/check.js sound` 會抓沒用到的素材和沒有聲音的事件。
+- **音效素材**：檔案在 `assets/audio/`，由 `sfx_manifest.json` 決定載入哪些、屬於哪個分類和變體組。新聲音放進清單，再到 `sfx.js` 的 `BIND` 加一筆 `[素材組, 音量, 設定]`。沒有合成音（作者要求拿掉），沒有專屬素材的事件用現有素材變調、截短或疊放，設定見 `audio.js` 的 `sample()`；警鐘用 `as` 另外計數，混戰時不會被刀劍聲擠掉。攻門用 `gateHit`／`gateBreak`，砸牆用 `wallHit`／`wallFall`，揮空和怒吼由 `blow()` 喊 `swing`／`orcSwing`。`GAP` 是同名事件的最短間隔，`cap` 是同一組最多同時幾個（預設四個）。音量存在 `castle.audio.1`，靜音沿用 `fortressMute`。`node tools/check.js sound` 會抓沒用到的素材和沒有聲音的事件。
 - **聲道**：`audio.js` 分三條，`hero` 開頭的音效走城主聲道並觸發 `duck()` 壓低混戰，`sfx.js` 的 `FIGHT` 列出的打鬥聲走 `crowd`，其餘（警報、器具）走 `out`。`heroFlesh3` 這種尾數是第幾劍。城主動手只能用 `hero*` 音效，不要共用守軍的。
 - **傭兵**：`startWave` 存檔後才加入 `S.men`，帶 `merc`，勝利點名前移除，所以不進存檔、名冊和帳篷。
 - **村民**：`G.aides` 不在 `S.men` 裡，敵人不會打他們。`crew.js` 的 `aides()` 借用守軍的 `rescue()`，認領的傷兵記 `wound.aide`，守軍就不重複去救。有敵人靠近會放手，三秒後再試。

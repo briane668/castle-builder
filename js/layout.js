@@ -1,8 +1,12 @@
 // 城堡尺寸與站位。模型、遊戲規則都從這裡取數字。
 import { clamp } from './util.js';
 import { IN, LEVEL, furnish, rooms, indoor, loopAt } from './inside.js';
-// 城堡後院。最後一格只安置舊檔的第七種建築，前院通道從 z > -19 開始。
-export const PLOTS = [[-11,-22],[10,-22],[-17.5,-22],[17,-22],[-11,-28],[10,-28],[-17.5,-28]];
+/** 內院地塊 [x, z, 朝向]。房子靠著城牆，各自轉向通往主塔的路，不排成行列。最後一格只安置舊檔的第七種建築。 */
+export const PLOTS = [[-11.5,-20.6,.35],[10.2,-21.8,-.5],[-17.6,-20.8,1.25],[17.2,-23.4,-1.2],[-10.2,-27.4,1],[10,-28,-1],[-17.4,-28,.75]];
+/** 每塊地門口踩出來的路，最後都接到城門通往主塔的大路。 */
+export const TRAILS = [[[-8,-17]],[[6.6,-18.2]],[[-14.2,-17.8],[-9,-16.7]],[[13.5,-19.6],[9.5,-18.2]],[[-6.7,-23.4],[-6.4,-18.6]],[[5.9,-23.8],[5.9,-18.6]],[[-14,-24.1],[-7.4,-23.6],[-6.3,-18.4]]].map((L, i) => { const [x, z, a] = PLOTS[i]; return [[x + Math.sin(a) * 2.5, z + Math.cos(a) * 2.5], ...L, [x < 0 ? -2 : 2, -17.2 + i * .13]]; });
+/** 這一點在不在已開放地塊的房子腳下。 */
+const onLot = (x, z) => PLOTS.some(([a, b, r], i) => { if (i >= PLOT_LIMIT[LAY.city ? 4 : LAY.stage]) return false; const u = x - a, v = z - b, c = Math.cos(r), s = Math.sin(r); return Math.abs(u * c - v * s) < 2.4 && Math.abs(u * s + v * c) < 2.4; });
 /** 側牆的尺寸，完整城堡是城堡的側牆，王城換成外城的側牆。x 牆中心、t 半厚、h 牆頂高、walk 走道的 x、foe 梯腳和梯頂的 x；lad 敵人架梯的 z。
  *  dz 是牆內木梯的 z（西、東），foot／top 是它的梯腳和牆頂的 x；way 是下了梯子往裡走的路。off 是城外的路線比完整城堡遠多少，cz／cr 是轉角的塔。 */
 export const INSIDE = { lad: [-13, -17.5, -22.5], z: -10.2, foot: 21.85, top: 22.9, way: [[[-21.2, -10.2], [-21.2, -14.45], [-12.4, -14.45], [-11.4, -16.4], [-6, -17.4]], [[20.5, -10.2], [13.85, -10.2], [13.8, -13], [6, -17.4]]] };
@@ -86,10 +90,7 @@ export const groupOf = p => p.id[0] === 'V' ? 's' + p.id[1] : p.id[0] === 'U' ? 
 // 每塊地面是 [高度, 區域 zone, 分區 reg]。zone 給戰鬥判定用，reg 相同代表可以直線走過去；reg 是「低>高」時代表斜坡，兩端是路點名稱。
 const HOLE = [8.4, 9.9], CH = [21, 21.7], stairY = z => { const W = wallTop(); return clamp(W * (1 + (z + 5.5) / LAY.run), 0, W); };
 const box = (B, x, z) => B.some(b => abs(x - b[0]) < b[2] && abs(z - b[1]) < b[3]);
-const BLOCK = [
-  [[0, -25.5, 3.4, 5], [-12, -20, 2, 2.6], [-16.5, -16, 2, 2.4], [-6, -17, 1.2, 1.2]],
-  [[-17.5, -20, 3, 4], [0, -25.5, 5, 5], [9.8, -21.8, 2.7, 2.6]],
-  [[-17.5, -20, 3.2, 5], [0, -25.5, 5, 5], [-5.4, -22.5, 2.2, 2.2], [17.6, -22, 3.2, 4.5], [9.8, -21.8, 2.7, 2.6]]].map(b => [...b, [MED.x, MED.z, MED.r, MED.r * 1.3], [7.5, -14, 1.3, 1.3], [LAY.flag.x, LAY.flag.z, 1.3, 1.3]]);
+const YARD = [[MED.x, MED.z, MED.r, MED.r * 1.3], [7.5, -14, 1.3, 1.3], [LAY.flag.x, LAY.flag.z, 1.3, 1.3]], BLOCK = [[[0, -25.5, 3.4, 5], [-16.5, -16, 2, 2.4], [-6, -17, 1.2, 1.2]], [[0, -25.5, 5, 5]], [[0, -25.5, 5, 5]]].map(b => [...b, ...YARD]);
 /** 在塔頂走直線會踩進樓梯口的話，回傳要先繞到的轉角。 */
 export function viaHole(o, p) {
   if (o.y < 7.5 || LAY.stage < 1) return null; const top = (x, z) => floors(x, z).find(f => f[0] > 7.5 && abs(f[0] - o.y) < .3 && !f[2].includes('>') && f[2][0] !== 'k'), A = top(o.x, o.z), B = A && top(p.x, p.z); if (!B || A[2] !== B[2] || floors(p.x, p.z).some(f => f[2].includes('>'))) return null;
@@ -120,7 +121,7 @@ export function floors(x, z) {
   }
   rooms(x, z, o); if (st > 2 && a > 20.7 && a < 22.1 && z <= -19 && z > -28.65) o.push([0, 'yard', 'yard']); // 沿著側牆走到後方角塔
   const yz = st === 0 ? (a < 2.9 ? -6.1 : -6.4) : a < (st === 1 ? 6 : 11.7) ? -9.3 : a < 11.5 ? -7.4 : -6.4;
-  if (a < 22.3 && z > (a < 5 ? -20.4 : -19) && z < yz && !box(BLOCK[min(st, 2)], x, z) && !(st > 0 && LAY.barr && box([[LAY.barrX, -11.3, 3.2, 2.6]], x, z)) && !(st > 2 && box([[-9.2, -13.8, 1.3, 1.9]], x, z)) && !(onStair && stairY(z) > .55)) o.push([0, 'yard', 'yard']);
+  if (a < 22.3 && z > (a < 5 ? -20.4 : -19) && z < yz && !box(BLOCK[min(st, 2)], x, z) && !onLot(x, z) && !(st > 0 && LAY.barr && box([[LAY.barrX, -11.3, 3.2, 2.6]], x, z)) && !(st > 2 && box([[-9.2, -13.8, 1.3, 1.9]], x, z)) && !(onStair && stairY(z) > .55)) o.push([0, 'yard', 'yard']);
   return o;
 }
 

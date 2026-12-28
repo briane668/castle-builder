@@ -11,7 +11,7 @@ export class AudioManager {
     this.vol = { master: 1 }; for (const c in CATS) this.vol[c] = 1;
     try { const s = JSON.parse(read(KEY)); for (const k in this.vol) if (Number.isFinite(s?.[k])) this.vol[k] = Math.max(0, Math.min(1.5, s[k])); } catch (_) { }
   }
-  /** 開網頁就下載並解碼，不必等玩家點擊。短音效先載，最大的環境音最後載。壞掉的檔案略過，改用合成音。 */
+  /** 開網頁就下載並解碼，不必等玩家點擊。短音效先載，最大的環境音最後載。壞掉的檔案略過，那個聲音就不響。 */
   preload() {
     return this.ready ||= (async () => {
       const Off = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext, dec = new Off(2, 1, 48000), list = (await (await fetch(new URL('sfx_manifest.json', ROOT))).json()).assets;
@@ -38,12 +38,12 @@ export class AudioManager {
   has(group) { return !!this.groups[group]?.length; }
   /** 同一個名稱在 gap 毫秒內只准響一次。 */
   gate(k, gap) { const n = performance.now(); if (n - (this.last[k] ?? -Infinity) < gap) return false; this.last[k] = n; return true; }
-  /** 放一個素材。cap 是同一組最多同時幾個，滿了就不放；變體不連續重複；音高隨機差 spread。 */
-  sample(group, { vol = 1, pan = 0, lane = 'out', delay = 0, rate = 1, spread = .04, cap = 4 } = {}) {
-    const L = this.groups[group]; if (!this.ctx || !this.on || !L?.length || (this.live[group] || 0) >= cap) return false;
-    let i = Math.random() * L.length | 0; if (L.length > 1 && i === this.prev[group]) i = (i + 1) % L.length; this.prev[group] = i;
-    const a = L[i], C = this.ctx, s = C.createBufferSource(), g = C.createGain(); s.buffer = a.buf; s.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * spread); g.gain.value = vol * CATS[a.cat][1]; s.connect(g).connect(this.at(a.cat, lane, pan));
-    this.live[group] = (this.live[group] || 0) + 1; s.onended = () => { this.live[group]--; g.disconnect(); }; s.start(C.currentTime + delay); return true;
+  /** 放一個素材。as 是另外計數的名稱（警鐘不和刀劍搶名額），cap 是同一名稱最多同時幾個，滿了就不放；變體不連續重複；音高隨機差 spread；len 秒後收掉；cat 是歸哪個音量滑桿。 */
+  sample(group, { vol = 1, pan = 0, lane = 'out', delay = 0, rate = 1, spread = .04, cap = 4, as = group, len = 0, cat } = {}) {
+    const L = this.groups[group]; if (!this.ctx || !this.on || !L?.length || (this.live[as] || 0) >= cap) return false;
+    let i = Math.random() * L.length | 0; if (L.length > 1 && i === this.prev[as]) i = (i + 1) % L.length; this.prev[as] = i;
+    const a = L[i], C = this.ctx, s = C.createBufferSource(), g = C.createGain(), t = C.currentTime + delay, v = vol * CATS[a.cat][1]; s.buffer = a.buf; s.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * spread); g.gain.value = v; s.connect(g).connect(this.at(cat || a.cat, lane, pan));
+    this.live[as] = (this.live[as] || 0) + 1; s.onended = () => { this.live[as]--; g.disconnect(); }; s.start(t); if (len) { g.gain.setTargetAtTime(0, t + len * .6, len * .13); s.stop(t + len * 1.4); } return true;
   }
   ambience() { const L = this.groups.forest_wind; if (this.air || !this.ctx || !L) return; const C = this.ctx, s = this.air = C.createBufferSource(), g = C.createGain(); s.buffer = L[0].buf; s.loop = true; g.gain.setValueAtTime(0, C.currentTime); g.gain.linearRampToValueAtTime(CATS.ambience[1], C.currentTime + 2); s.connect(g).connect(this.bus('ambience', 'air')); s.start(); }
   ease(p, v) { p.cancelScheduledValues(this.ctx.currentTime); p.setTargetAtTime(v, this.ctx.currentTime, .03); }

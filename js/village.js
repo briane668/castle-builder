@@ -1,5 +1,5 @@
 // 內院與城外生產區
-import { PLOTS, PLOT_LIMIT } from './layout.js';
+import { PLOTS, PLOT_LIMIT, TRAILS } from './layout.js';
 import * as T from '../lib/three.module.min.js';
 import { rand, noise } from './tex.js';
 import { Batch, house, barrel } from './castle.js';
@@ -28,18 +28,39 @@ function chimney(B, x, z, h) { B.box('rubble', x, 0, z, .95, h, .95); B.box('fla
 
 /** 建出村子。up 是升級等級。回傳 { g, smoke, men, sails, wheat }。 */
 // 城內生產建築和空地共用配置。工人只在白天出現。
-function courtyard(B, up, smoke, man) {
+function courtyard(B, up, smoke, men) {
   let sails = null;
-  for (const [i, [x,z]] of PLOTS.entries()) {
-    const k = up.plots[i], level = up[k];
-    if (!k && i >= PLOT_LIMIT[up.stage]) continue;
-    patch(B, 'grit', x, z, 2.95, 2.8);
+  for (let i = 0; i < PLOTS.length; i++) {
+    const k = up.plots[i]; if (!k && i >= PLOT_LIMIT[up.stage]) continue;
+    // 先朝 +z 蓋好，再整塊繞地塊中心轉向，連工人、煙和火花一起
+    const [x, z, ry] = PLOTS[i], c = cos(ry), s = sin(ry), was = {}, turn = (a, b) => [x + (a - x) * c + (b - z) * s, z - (a - x) * s + (b - z) * c], n0 = smoke.length, m0 = men.length;
+    for (const q in B.m) was[q] = B.m[q].p.length;
+    const spin = lot(B, up, i, smoke, (a, b, yaw, act, o = {}) => men.push({ x: a, z: b, yaw, act, ...o }), (a, b) => [x + (a - x) * c - (b - z) * s, z + (a - x) * s + (b - z) * c]);
+    for (const q in B.m) { const { p, n } = B.m[q]; for (let j = was[q] || 0; j < p.length; j += 3) { [p[j], p[j + 2]] = turn(p[j], p[j + 2]); const a = n[j], b = n[j + 2]; n[j] = a * c + b * s; n[j + 2] = b * c - a * s; } }
+    for (const q of smoke.slice(n0)) [q[0], q[2]] = turn(q[0], q[2]);
+    for (const m of men.slice(m0)) { [m.x, m.z] = turn(m.x, m.z); m.yaw += ry; if (m.forge) [m.forge[0], m.forge[2]] = turn(m.forge[0], m.forge[2]); }
+    if (spin) { sails = spin; [sails.at[0], sails.at[2]] = turn(sails.at[0], sails.at[2]); sails.at[3] = ry; }
+    if (k) trail(B, TRAILS[i], .024 + i * .003);
+  }
+  return sails;
+}
+/** 踩出來的小路：寬窄不一，轉彎處磨圓。 */
+function trail(B, L, y) {
+  const C = new T.CatmullRomCurve3(L.map(([x, z]) => V(x, y, z))), n = 22, P = [];
+  for (let i = 0; i <= n; i++) { const p = C.getPoint(i / n), d = C.getTangent(i / n), w = .55 + noise(p.x + 70, p.z + 70) * .4; P.push([V(p.x - d.z * w, y, p.z + d.x * w), V(p.x + d.z * w, y, p.z - d.x * w)]); }
+  for (let i = 0; i < n; i++) { const q = [P[i][0], P[i][1], P[i + 1][1], P[i + 1][0]]; B.quad('grit', ...q, V(0, 1, 0), q.map(p => [p.x, p.z])); }
+}
+/** 一塊地上的東西。away 把場地座標換成轉向前的座標，給不跟著房子轉的東西用。 */
+function lot(B, up, i, smoke, man, away) {
+  const [x, z] = PLOTS[i], k = up.plots[i], level = up[k], tight = i > 1; let sails = null;
+  {
+    patch(B, 'grit', x, z, 2.95, 2.8, .05 + i * .003);
     if (!k) {
       for (const s of [-1,1]) for (const t of [-1,1]) {
         B.cyl('log', x+s*2.15, 0, z+t*2, .12, .1, .65, 6);
         B.beam('wood', V(x+s*2.15,.39,z+t*2), V(x+s*1.3,.39,z+t*2), .06);
       }
-      continue;
+      return null;
     }
     if (k === 'homes') {
       const h = 2.6 + (level-1)*1.3;
@@ -51,8 +72,8 @@ function courtyard(B, up, smoke, man) {
       house(B,x,z-.6,3.8,3.2,2.4+level*.55,0,'wood','thatch');
       for (let j=0;j<level*2;j++) B.cyl('straw',x-1.5+j%2*.72,Math.floor(j/2)*.65,z+1.65,.42,.36,.68,8);
       man(x+1.35,z+1.8,-.7,'carry',{sack:1});
-      if (up.use.farm === 'store') { // 留糧：架起大鍋開伙。後排的地塊前面沒空地，改到旗座旁
-        const [u,v] = z < -25 ? [-3,-16] : [x,z+3.5];
+      if (up.use.farm === 'store') { // 留糧：架起大鍋開伙。門前沒空地的，改到主塔前
+        const [u,v] = tight ? away(-3.2,-15.4) : [x,z+3.5];
         B.box('glow',u,.05,v,.7,.14,.7); B.cyl('iron',u,.3,v,.62,.5,.6,12); B.cyl('straw',u,.86,v,.5,.5,.06,12);
         smoke.push([u,1.2,v,.7]);
         for(const s of [-1,1]) {
@@ -65,7 +86,7 @@ function courtyard(B, up, smoke, man) {
       if (level > 1) stall(B,x,z+1.6,PI,'green',['wood','straw']);
       man(x,z-1.85,0,'idle'); man(x+.9,z+.36,PI,'idle');
       if (up.guest) { // 今天的客人駕車進城
-        const [u,v] = z < -25 ? [-15,-16.8] : [x-.4,z+4.4];
+        const [u,v] = tight ? away(-15,-16.6) : [x-.4,z+4.4];
         cart(B,u,v,1.4,at => at(up.guest === 'merc' ? 'cloth' : 'pale',0,.95,0,1.2,.6,2));
         man(u+2.1,v-.7,-.5,'idle'); if (up.guest !== 'merc') man(u+1.5,v-1.7,-.3,'melee',{axe:1});
       }
@@ -118,7 +139,7 @@ function courtyard(B, up, smoke, man) {
 
 export function buildVillage(mats, up, onlyInside = false) {
   const B = new Batch(), smoke = [], men = [], R = rand(77), man = (x, z, yaw, act, o = {}) => men.push({ x, z, yaw, act, ...o });
-  const sails = courtyard(B, up, smoke, man);
+  const sails = courtyard(B, up, smoke, men);
   if (onlyInside) return { B };
   // 麥田
   const wheat = []; for (let l = 0; l < up.farm; l++) { const [x, z] = FIELDS[l]; B.box('soil', x, 0, z, FW, .08, FD); const cut = l % 2 ? .3 : .22; for (let i = 0; i < 15; i++) { const q = z - FD / 2 + .45 + i * .55, w = FW * (1 - cut) - .4, a = x + FW / 2 - w / 2 - .2; B.box('stubble', a, .06, q, w, .3, .3); for (let j = 0; j < w / .3; j++) wheat.push([a - w / 2 + j * .3 + R() * .12, .05, q + (R() - .5) * .22, R() * 6, .8 + R() * .35]); }
@@ -160,6 +181,10 @@ export function makeVillage(scene, mats) {
       if (now.wheat.length) { const I = new T.InstancedMesh(ear, mats.wheat, now.wheat.length), c = new T.Color(); now.wheat.forEach(([x, y, z, r, s], i) => { I.setMatrixAt(i, M.compose(V(x, y, z), Q.setFromAxisAngle(V(0, 1, 0), r), V(s, s, s))); I.setColorAt(i, c.setHSL(.115 + r * .003, .62, .5 + s * .1)); }); I.receiveShadow = true; I.frustumCulled = false; g.add(I); }
       scene.add(g); folk.length = 0; now.men.forEach((m, i) => folk.push({ ...m, y: 0, x0: m.x, mine: 1, folk: 1, kind: 'archer', seed: (i * .618 + .13) % 1, t: i * 1.7, phase: 0, unarmed: m.axe ? 0 : 1, mv: 0 }));
       const L = ['farm','lumber','quarry'].filter(q => up[q]), T2 = { farm: 5, lumber: 6, quarry: 6 }; L.forEach((q, i) => { const s = SITE[q], w = [[0, -11], [0, 9], ...ROAD.slice(1, T2[q] + 1), [s[0] + (q === 'quarry' ? -3 : q === 'farm' ? -8.2 : 0), s[2] + (q === 'farm' ? 0 : 6)]]; let n = 0; const D = [0]; for (let j = 1; j < w.length; j++) D.push(n += hypot(w[j][0] - w[j - 1][0], w[j][1] - w[j - 1][1])); folk.push({ grain:q==='farm', way: w, D, len: n, at: q==='farm' ? n+1 : (i * .37 % 1) * n * 2, side: (i % 3 - 1) * .5, x: 0, y: 0, z: 0, yaw: 0, act: 'carry', mine: 1, folk: 1, kind: 'archer', seed: (i * .41 + .27) % 1, t: i, phase: 0, unarmed: 1, mv: 1 }); });
+      up.plots.forEach((q, i) => { // 每棟房子有人沿著小路挑東西進出
+        if (!q) return; const w = TRAILS[i].slice().reverse(); let n = 0; const D = [0]; for (let j = 1; j < w.length; j++) D.push(n += hypot(w[j][0] - w[j - 1][0], w[j][1] - w[j - 1][1]));
+        folk.push({ inner: 1, way: w, D, len: n, at: (i * .43 % 1) * n * 2, side: -1.8, x: w[0][0], y: 0, z: w[0][1], yaw: 0, act: 'carry', mine: 1, folk: 1, kind: 'archer', seed: (i * .29 + .51) % 1, t: i, phase: 0, unarmed: 1, mv: 1 });
+      });
       now.driver=folk.find(m=>m.grain);
       if (now.driver) {
         const body=new Batch(), hay=new Batch();
@@ -175,7 +200,7 @@ export function makeVillage(scene, mats) {
       // 複製姿勢資料，避難不改寫白天的工作及送貨進度。
       now.evac=[];
       for (const m of folk) {
-        if (m.way || Math.abs(m.x)>23 || m.z>-11) continue;
+        if (m.way && !m.inner || Math.abs(m.x)>23 || m.z>-11) continue;
         let point, dist=Infinity;
         for (const [x,z] of PLOTS) {
           const d=hypot(x-m.x,z+.65-m.z);
