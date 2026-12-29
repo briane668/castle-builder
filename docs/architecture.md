@@ -27,6 +27,7 @@
 | `js/hero.js` | 英雄的身手：走路、`can()`、揮砍、射箭、推梯、`alarms()` 危急地點、`order()` |
 | `js/party.js` | 四位英雄的判斷 `think()`、招式 `SKILL`、玩家的命令 `send()`、`dispatch()`、`release()` |
 | `js/roster.js` | 四位英雄的名單和數值 `HEROES`、跟著城堡成長的倍率 `GROW` |
+| `js/growth.js` | 每位英雄的成長 `S.heroes`：經驗 `earn()`、屬性 `ATTR`、專長 `TALENT`、盔甲 `outfit()`、武器 `armOf()`／`wield()`，以及換算成戰鬥倍率的 `melee`、`bow`、`hurt`、`cooldown` 等 |
 | `js/crew.js` | 守軍分工、走路、弩砲和投石車 |
 | `js/react.js` | 命中反應：關節物理、頭盔盾牌武器脫落 |
 | `js/estate.js` | 內院房屋的用途：每天的選擇、市集客人、對戰鬥的倍率、抬傷兵的村民 |
@@ -79,7 +80,7 @@
 - **升階演出**在 `main.js` 的 `ascend`／`cineTick`：新舊城堡用裁切平面交接。藍圖是 `openBlue`，借用下一階段的模型換成藍色材質。
 - **射箭瞄準**：`heroAim` 算彈道與提前量，`foresee` 把整箭先飛一次，`hero.js` 用它挑真的打得到的目標和部位。
 - **弓箭手與弩手** `shooter`：觀察 → 搭箭 → 轉身 → 拉弓 → 屏息 → 放箭 → 看落點，中箭或箭落在附近會躲。誤差是手抖加提前量，連射同一人會修正，擊倒 5、15 人升級。
-- **英雄升級** `boon.js`：守住一波時 `deal()` 把抽到的卡放進 `S.offer` 並存檔，重新整理也不會重抽。`main.js` 的 `offer()` 在戰報關掉後顯示，選完才會關。持續效果記在 `S.boons`，各規則用 `lv(k)` 讀；當場兌現的卡寫 `now`。新卡在 `BOON` 加一筆，用不到時靠 `ok` 擋掉。`S.taken` 是拿過的張數，英雄外觀看它。
+- **英雄升級** `boon.js`：守住一波時 `deal()` 把抽到的卡放進 `S.offer` 並存檔，重新整理也不會重抽。`main.js` 的 `offer()` 在戰報關掉後顯示，選完才會關。持續效果記在 `S.boons`，各規則用 `lv(k)` 讀；當場兌現的卡寫 `now`。新卡在 `BOON` 加一筆，用不到時靠 `ok` 擋掉。`S.taken` 是拿過的張數。
 - **敵將** `warlord.js`：`S.chiefs` 開局洗牌，`chiefOf(n)` 給出第 n 波的敵將，`waveOf` 用 `more` 調整數量。敵將是帶 `boss` 的普通敵人，仍走原本的攻城規則，只有四個例外：武器打不掉、中箭不會鬆手墜落、第三劍不能直接踢下城牆、他在場時敵軍不會因人少潰逃（四十秒沒進展仍會退兵）。
 - **兵種** `troops.js`：`kind`（archer、xbow、sword）決定身手和所有分工判斷，`cls` 是晉階後的兵種，只提供倍率。讀倍率一律用 `U.of(m, 'dmg')`，沒晉階就回傳預設值。新兵種在 `CLASS` 加一筆、在 `people.js` 的 `DRESS` 加裝束、在 `icons.js` 加圖示即可，不要新增 `kind`。`promote()`、`canPromote()`、`cleave()`（近戰一擊，含多目標和打退）在 `game.js`；箭的 `thru` 是還能穿過幾人。名字也在這裡，`rename()` 把舊存檔的中文名換掉。整局機器人不會晉階，所以勝率檢查沒有涵蓋高階兵種。
 - **甲冑** 全甲以鋼製護頸銜接盔與胸甲，腰甲下接左右五片式腿裙。`armour.js`：只放模型和材質，誰穿什麼在 `people.js` 的 `DRESS`。`mt`／`av`／`limb: 'mail'` 是鎖子甲，`coat` 是布面鐵甲，`cuir` 加 `limb: 'plate'` 是全身板甲，`steel` 是鋼的顏色。鎖環由 `mailMaterial()` 的著色器依頂點屬性 `rg` 畫，拉遠會收成平均灰。鋼的反光來自 `skyEnv()` 算出來的天空，沒有圖檔。鏡頭拉遠時 `crowd.lite` 省掉護肘、護膝、尖頭鐵靴和鉚釘。主塔「親衛盔甲」會改變板甲兵種的護肩顏色。
@@ -100,10 +101,11 @@
 ## 英雄
 
 - `G.heroes` 是四位，`G.hero` 是第一位（騎士），`G.sel` 是選取中的。`start(守軍分工, 四位英雄)`：檢查用 `party = false` 時只有一位、不會自己判斷，由 `inp` 直接操控，遊戲裡沒有人按 `inp`。
+- 英雄的傷害、耐打、速度一律從 `growth.js` 的換算函式拿，不要直接讀 `HEROES`。新專長加進 `TALENT`，用 `has(h, 代號)` 讀，並在 `tools/check.js` 的 `party()` 用 `cmp()` 證明有選和沒選不同。只有 `h.auto`（四位一起上場）才會得到經驗。
 - `think()` 每 .3 秒跑一次：先看能不能放招，再看有沒有 `post`，沒有就照 `alarms()` 的急迫程度、`TASTE`（誰對哪種警示比較對味）和距離挑一件，同一件最多一兩個人去，沒事回 `homeOf()`。`idle()` 是站著時順手做的事。
 - `floors(x, z)` 回傳一個位置上下有哪些地面 `[高度, zone, 分區]`，高度差 0.62 以內才走得過去。分區相同代表可以直線走到；「低>高」代表斜坡，兩端是路點名稱。
 - `can()` 回傳站在這裡能做什麼。順序：身邊沒有敵人上牆時推梯、揮劍、機械、射箭。
-- **英雄的裝束**：`people.js` 的 `LORD` 是 `S.up.bow` 0 到 3 級的四套，騎士的 `L.lord` 會加上家徽、腰帶、毛領和金邊披風（模型在 `armoury.js` 的 `lordParts()`）。
+- **英雄的裝束**：`people.js` 的 `LORD` 是盔甲 0 到 3 級的四套，騎士的 `L.lord` 會加上家徽、腰帶、毛領和金邊披風（模型在 `armoury.js` 的 `lordParts()`）。
 - **英雄的武器** `arms.js`：`ARMS` 是每把的數值和招式，存在 `S.arms = { own, hold, xp }`。`strikeFoes()` 讀手上那把，0 級長劍就是原本的揮劍。熟練看擊倒：`strikeFoes()` 把 `h.via` 設成武器，英雄的箭設成 `'bow'`，`killFoe()` 用它呼叫 `gain()`；做別的動作會清掉 `via`，丟石頭和大弩不算。門檻近戰是 `NEED`、弓是 `BOW`（機器人幾乎都用弓，前四波就射倒一百多人）。第四劍 `cut === 4` 用 `floorAt()` 逐步確認地面，不會衝進牆裡或掉下牆。武器架站位是 `MACH.rack`。
 - **倖存者** `realm.js`：天亮時 `knock()` 決定 `S.callers`（存檔，重新整理不會換人），`settle()` 在每個白天把人擺成 `G.comers`（門口）和 `G.folks`（住民）。`admit(i)` 給他一串路點 `arrive`，`walk()` 沿著走；戰士走 `enlist()`，開戰時還沒走到就直接到集合點。工作位置 `ROLE[].at` 必須五個階段都站得到、不壓到崗位，`realm` 檢查會看。開戰後 `helpers()` 併入 `G.aides`。效果都用 `lives(角色)` 在原本的公式裡判斷。消息換成人類敵軍時不能出現「獸人」。
 - **戰利品** `loot.js`：`LOOT[k].by` 對應敵將，`G.loot` 是地上的，`S.loot` 是拿到的。武器類用 `arms.js` 的 `stat()` 併入 `plus`，穿戴類用 `has()`；外觀在 `people.js` 的 `spoils()`。

@@ -2,7 +2,7 @@
 import * as T from '../lib/three.module.min.js';
 import { tip } from './pose.js';
 import { ARMS } from './arms.js';
-import { armOf } from './hero.js';
+import { armOf } from './growth.js';
 import { HIT, WIND, THRU, MOVES } from './moves.js';
 const MAX = 900, N = 9, SPAN = .17, P = new Float32Array(MAX * 18), C = new Float32Array(MAX * 24);
 export function makeTrail(scene) {

@@ -4,7 +4,9 @@ import * as RG from './range.js';
 import * as D from './keep.js';
 import { LAY, MACH, HERO } from './layout.js';
 import { alarms, answer, near, shooting, topple, stun } from './hero.js';
+import { woodMax } from './estate.js';
 import { HEROES } from './roster.js';
+import * as GW from './growth.js';
 const { G, S, hooks } = X, { min, max, abs, hypot, random, ceil } = Math;
 export { HEROES };
 
@@ -14,27 +16,27 @@ const alive = f => !f.dead, up = h => !(h.down > 0) && !h.lift, level = (a, b, r
 const SKILL = {
   /** 重鎚砸地，周圍的敵人全部震倒。 */
   knight(h) {
-    const L = G.foes.filter(f => alive(f) && !f.team && f.zone !== 'climb' && f.zone !== 'field' && level(f, h, 3.8)); if (L.length < 3) return false;
-    for (const f of L) { X.hurtFoe(f, 60 * X.grown(h), h); if (alive(f)) stun(f); } for (let i = 0; i < 8; i++) hooks.fx('dust', h.x + Math.sin(i * .785) * 2.6, h.y + .1, h.z + Math.cos(i * .785) * 2.6); hooks.sfx('impact', h); G.shakeHit = max(G.shakeHit || 0, .25); return true;
+    const L = G.foes.filter(f => alive(f) && !f.team && f.zone !== 'climb' && f.zone !== 'field' && level(f, h, GW.has(h, 'quake') ? 5.3 : 3.8)); if (L.length < 3) return false;
+    for (const f of L) { X.hurtFoe(f, 60 * X.grown(h) * GW.force(h) * (GW.has(h, 'quake') ? 2 : 1), h); if (alive(f)) stun(f); } for (let i = 0; i < 8; i++) hooks.fx('dust', h.x + Math.sin(i * .785) * 2.6, h.y + .1, h.z + Math.cos(i * .785) * 2.6); hooks.sfx('impact', h); G.shakeHit = max(G.shakeHit || 0, .25); if (GW.has(h, 'rally')) { G.drumT = max(G.drumT || 0, G.t + 8); hooks.sfx('horn', h); } return true;
   },
   /** 一口氣射倒六個人，每支箭還能再穿一人。 */
   ranger(h) {
     if (!shooting(h) || h.shoot) return false; const L = G.foes.filter(f => alive(f) && RG.can(h, f) && f.z > .6).sort((a, b) => hypot(a.x - h.x, a.z - h.z) - hypot(b.x - h.x, b.z - h.z)); if (L.length < 5) return false;
-    const yaw = h.yaw, shots = []; for (const f of L.slice(0, 14)) { if (shots.length > 5) break; const a = X.heroAim({ f, part: f.shield || f.armor ? 'head' : 'torso' }, h), hit = X.foresee(a, h); if (hit && hit !== 'shield') shots.push(a); } if (shots.length < 4) return false;
-    for (const a of shots) X.shoot(h, a, a.v, 50 * X.bowPower(h), { bow: 'hero', thru: 1, gold: 1 }); h.yaw = shots[0].yaw ?? yaw; h.cool = .5; hooks.sfx('volley', h); return true;
+    const yaw = h.yaw, shots = []; for (const f of L.slice(0, 20)) { if (shots.length >= (GW.has(h, 'hail') ? 10 : 6)) break; const a = X.heroAim({ f, part: f.shield || f.armor ? 'head' : 'torso' }, h), hit = X.foresee(a, h); if (hit && hit !== 'shield') shots.push(a); } if (shots.length < 4) return false;
+    for (const a of shots) X.shoot(h, a, a.v, 50 * X.bowPower(h) * GW.force(h), { bow: 'hero', thru: 1 + (GW.has(h, 'thread') ? 1 : 0), gold: 1 }); h.yaw = shots[0].yaw ?? yaw; h.cool = .5; hooks.sfx('volley', h); return true;
   },
   /** 撬翻面前的雲梯，或把破門當場補起來。 */
   smith(h) {
-    const l = G.ladders.find(l => !l.gone && !l.rubble && l.up >= 1 && l.side === h.zone && abs(l.fs ? l.z - h.z : l.x - h.x) < 1.6); if (l) { topple(l, h); return true; }
-    for (const [m, k, most] of [[MACH.door, 'doorHp', X.maxDoor()], [MACH.keep, 'keepHp', D.maxKeep()]]) if (level(h, m, m.r + .4) && G[k] > 0 && G[k] < most * .65) { G[k] = min(most, G[k] + most * .25); hooks.sfx('build', h); hooks.fx('chips', m.x, 1.4, m.z); return true; } return false;
+    const l = G.ladders.find(l => !l.gone && !l.rubble && l.up >= 1 && l.side === h.zone && abs(l.fs ? l.z - h.z : l.x - h.x) < 1.6); if (l) { topple(l, h); if (GW.has(h, 'stock')) G.wood = min(woodMax(), G.wood + woodMax() * .4); return true; }
+    for (const [m, k, most] of [[MACH.door, 'doorHp', X.maxDoor()], [MACH.keep, 'keepHp', D.maxKeep()]]) if (level(h, m, m.r + .4) && G[k] > 0 && G[k] < most * .65) { G[k] = min(most, G[k] + most * (GW.has(h, 'patch') ? .4 : .25) * GW.force(h)); if (GW.has(h, 'stock')) G.wood = min(woodMax(), G.wood + woodMax() * .4); hooks.sfx('build', h); hooks.fx('chips', m.x, 1.4, m.z); return true; } return false;
   },
   /** 扶起倒下的英雄，幫附近的人包紮。 */
   healer(h) {
-    const near = o => level(o, h, 7), fallen = G.heroes.filter(o => o !== h && o.down > .5 && near(o)), hurt = [...G.heroes.filter(o => !(o.down > 0) && o.hp < 60 && near(o)), ...S.men.filter(m => m.hp < m.max * .6 && near(m))]; if (!fallen.length && hurt.length < 2 && h.hp > 40) return false;
-    for (const o of fallen) o.down = .01; for (const o of [...hurt, h]) { const most = o.max || 100; o.hp = min(most, o.hp + most * .45); hooks.fx('spark', o.x, o.y + 1.8, o.z); } hooks.sfx('build', h); return true;
+    const near = o => level(o, h, GW.has(h, 'wide') ? 10.5 : 7), part = min(1, (GW.has(h, 'salve') ? .7 : .45) * GW.force(h)), fallen = G.heroes.filter(o => o !== h && o.down > .5 && near(o)), hurt = [...G.heroes.filter(o => !(o.down > 0) && o.hp < 60 && near(o)), ...S.men.filter(m => m.hp < m.max * .6 && near(m))]; if (!fallen.length && hurt.length < 2 && h.hp > 40) return false;
+    for (const o of fallen) o.down = .01; if (hurt.length + fallen.length) GW.earn(h, 2 * min(4, hurt.length + fallen.length)); for (const o of [...hurt, ...fallen, h]) { if (GW.has(h, 'ward')) o.ward = G.t + 8; const most = o.max || 100; if (!fallen.includes(o)) o.hp = min(most, o.hp + most * part); hooks.fx('spark', o.x, o.y + 1.8, o.z); } hooks.sfx('build', h); return true;
   },
 };
-function cast(h) { const K = HEROES[h.hero]; if (G.t < h.skillAt || !SKILL[h.hero](h)) return; h.skillAt = G.t + K.cd; h.casts = (h.casts || 0) + 1; hooks.say(h, K.skill + '！', 'combo'); }
+function cast(h) { const K = HEROES[h.hero]; if (G.t < h.skillAt || !SKILL[h.hero](h)) return; h.skillAt = G.t + GW.cooldown(h); GW.earn(h, 3); h.casts = (h.casts || 0) + 1; hooks.say(h, K.skill + '！', 'combo'); }
 /** 招式還要幾秒，0 是準備好了。 */
 export const wait = h => max(0, ceil(h.skillAt - G.t));
 

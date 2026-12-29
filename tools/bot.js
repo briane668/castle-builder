@@ -1,5 +1,5 @@
 // 測試用的玩家機器人：會買東西、擺人、喊箭雨，也能直接操控一位英雄走路。check.js 用它玩整局。
-let V = { ready: () => false }; import('../js/volley.js').then(m => { V = m; });
+let GW; import('../js/growth.js').then(m => { GW = m; }); let V = { ready: () => false }; import('../js/volley.js').then(m => { V = m; });
 module.exports = (X, Q, K, LAY, E, D, BN, R, F) => {
   const { S, G } = X, I = Q.inp, dt = 1 / 30, press = v => { if (v && !I.act) I.hit = true; I.act = v; }, rel = () => { I.x = I.z = 0; I.act = I.hit = false; };
   const mk = () => ({ plan: [], goal: null, stuck: 0 });
@@ -29,7 +29,8 @@ module.exports = (X, Q, K, LAY, E, D, BN, R, F) => {
   let list = null;
   function village() { const HOME = list || LIST;  let n = 0; const nx = S.stage < 3 && X.stagePrice(S.stage + 1); if (nx && S.gold >= nx) return; for (const k of HOME) { const u = X.UP[k]; if (S.wave < 9 && n < 1 + (S.wave > 2) && S.up[k] < u.max && S.stage >= u.st && HOME.slice(0, HOME.indexOf(k)).every(q => S.up[q] > 0 || S.stage < X.UP[q].st || X.freePlot() < 0) && X.buy(k)) n++; } }
   function shop(save = true, home = true) {
-    for (let i = 0; i < 3; i++) { const [a, b] = ORDER[S.stage]; for (const p of a.split(' ')) X.hire(kind(p), p); if (!i && home) village(); if (save && S.stage < 4 && X.ascend()) continue; const next = X.STAGES[S.stage + 1]; if (save && next && S.wave >= [1, 3, 6, 10][S.stage] && S.gold > next.cost * .35) return; for (const k of b.split(' ')) k.includes(':') ? X.build(...k.split(':')) : X.UP[k] ? X.buy(k) : X.hire(kind(k), k); for (const k of ['karm', 'kwall', 'kmail', 'kbell', 'kloop', 'karm', 'kwall', 'kmail', 'kbell', 'kloop', 'karm', 'kwall', 'kmail', 'kbell', 'kloop']) if (S.gold > 220) X.buy(k); if (S.stage > 2) { for (const k of ['xbow', 'sword', 'xbow', 'xbow']) if (S.gold > 200) X.hire(k); X.muster(); } return; }
+    for (const k in GW.TALENT) { while (GW.spare(k) > 0 && Object.keys(GW.ATTR).some(a => GW.learn(k, Object.keys(GW.ATTR)[Math.random() * 4 | 0]))); GW.TALENT[k].forEach(t => GW.choose(k, Object.keys(t)[Math.random() * 2 | 0])); }
+    for (let i = 0; i < 3; i++) { const [a, b] = ORDER[S.stage]; for (const p of a.split(' ')) X.hire(kind(p), p); if (!i && home) village(); if (save && S.stage < 4 && X.ascend()) continue; const next = X.STAGES[S.stage + 1]; if (save && next && S.wave >= [1, 3, 6, 10][S.stage] && S.gold > next.cost * .35) return; for (const k of b.split(' ')) k.includes(':') ? X.build(...k.split(':')) : k === 'bow' ? Object.keys(GW.TALENT).forEach(h => GW.outfit(h)) : X.UP[k] ? X.buy(k) : X.hire(kind(k), k); for (const k of ['karm', 'kwall', 'kmail', 'kbell', 'kloop', 'karm', 'kwall', 'kmail', 'kbell', 'kloop', 'karm', 'kwall', 'kmail', 'kbell', 'kloop']) if (S.gold > 220) X.buy(k); if (S.stage > 2) { for (const k of ['xbow', 'sword', 'xbow', 'xbow']) if (S.gold > 200) X.hire(k); X.muster(); } return; }
   }
   /** 照軍情擺人：哪一側有雲梯要來，就派一名步兵和幾名弓弩手上側牆，沒事就調回正面。 */
   function flanks() {

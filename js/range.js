@@ -10,7 +10,7 @@ export const BOWS = {
   foe: { n: '粗製短弓', v: 35, near: 14, far: 26 }, hero: { n: '英雄的弓', v: 50, near: 18, far: 34 },
 };
 export const bowOf = o => o.hero ? 'hero' : !o.mine ? 'foe' : BOWS[o.cls] ? o.cls : o.kind === 'xbow' ? 'xbow' : 'archer';
-const more = k => k === 'hero' ? 2 * (S.up?.bow || 0) : 0;
+const more = k => k === 'hero' ? 2 * (S.heroes?.ranger.gear || 0) : 0;
 /** 從高處往下射，每高一公尺多射 0.7；往高處射，每高一公尺少射 0.95。h 是射手比目標高多少。 */
 const lift = h => h > 0 ? h * .7 : h * .95;
 export const reach = (k, h = 0) => max(7, BOWS[k].far + more(k) + lift(h));

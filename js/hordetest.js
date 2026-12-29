@@ -14,7 +14,7 @@ export function startHorde({ scene, cam, rebuild, view, unlock }) {
   let H, V, next = 0, ladder = 6, frames = [], shown = 0, wait = 0, queued = null; const el = document.createElement('div'); el.id = 'horde'; document.body.append(el); document.body.classList.add('hordeOn');
   const ring = new T.Mesh(new T.RingGeometry(STORM.wide - .3, STORM.wide, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0xffd25a, transparent: true, depthTest: false })); ring.visible = false; ring.renderOrder = 5; ring.frustumCulled = false; scene.add(ring);
   function begin(n) {
-    if (V) V.drop(); X.load(true); S.orcs = true; X.setStage(3); S.gold = 1e5; S.up.homes = 3; S.up.farm = 3; S.use.farm = 'store'; S.up.barracks = 1; S.up.bow = 0;
+    if (V) V.drop(); X.load(true); S.orcs = true; X.setStage(3); S.gold = 1e5; S.up.homes = 3; S.up.farm = 3; S.use.farm = 'store'; S.up.barracks = 1;
     for (const p of POSTS) if (p.kind === 'bow') X.hire('archer', p.id); S.wave = 8; rebuild(); X.startWave(); G.foes = []; G.teams = []; G.spawn = [{ t: 1e9, kind: 'militia', x: 0 }];
     H = makeHorde(n); V = makeHordeView(scene, n); next = 2; ladder = 6; frames = []; view(); el.querySelectorAll('[data-n]').forEach(b => b.classList.toggle('on', +b.dataset.n === n));
   }

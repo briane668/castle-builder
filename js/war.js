@@ -11,6 +11,7 @@ import { above } from './brutes.js';
 import { LOOT, iconOf } from './loot.js';
 import { nextArm } from './arms.js';
 import { alarms } from './hero.js';
+import { level } from './growth.js';
 import { HEROES, pick as choose, send, release, dispatch, doing, wait } from './party.js';
 const $ = q => document.querySelector(q), { sin, cos, min, max, hypot, PI, abs } = Math;
 
@@ -84,7 +85,7 @@ function click(x, y) {
 /** 頭像列：體力、招式冷卻、正在做什麼。 */
 let shown = '';
 function drawBar() {
-  const q = G.heroes.map((h, i) => { const K = HEROES[h.hero], w = wait(h), down = h.down > 0; return `<div class="hc${h === G.sel ? ' on' : ''}${down ? ' down' : ''}"><button data-h="${i}" aria-pressed="${h === G.sel}" title="${K.t}：${K.d}&#10;${K.skill}：${K.s}">${icon(K.icon)}<b>${h.name}</b><small>${K.t}</small><span class="hp"><u style="width:${down ? 0 : Math.ceil(h.hp / 4) * 4}%"></u></span><em><q>${K.skill}・</q>${w ? w + ' 秒' : '就緒'}</em><em>${doing(h)}</em></button>${h.post ? `<button class="free" data-free="${i}" title="讓他自由行動（G）">自由行動</button>` : ''}</div>`; }).join('');
+  const q = G.heroes.map((h, i) => { const K = HEROES[h.hero], w = wait(h), down = h.down > 0; return `<div class="hc${h === G.sel ? ' on' : ''}${down ? ' down' : ''}"><button data-h="${i}" aria-pressed="${h === G.sel}" title="${K.t}：${K.d}&#10;${K.skill}：${K.s}">${icon(K.icon)}<b>${h.name}</b><small>${K.t}・${level(h)} 級</small><span class="hp"><u style="width:${down ? 0 : Math.ceil(h.hp / 4) * 4}%"></u></span><em><q>${K.skill}・</q>${w ? w + ' 秒' : '就緒'}</em><em>${doing(h)}</em></button>${h.post ? `<button class="free" data-free="${i}" title="讓他自由行動（G）">自由行動</button>` : ''}</div>`; }).join('');
   if (q !== shown) bar.innerHTML = shown = q;
 }
 
