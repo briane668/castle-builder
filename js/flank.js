@@ -71,7 +71,7 @@ export function watch(o, dt, walk) {
   if (up) return go(o.b > 0 ? SIDE.cz : -21) ? rest() : true;
   const l = G.ladders.filter(l => l.fs === s && !l.gone && !l.rubble && l.up > .5 && first(l.z)).sort((a, b) => abs(a.z - o.z) - abs(b.z - o.z))[0]; const c = !l && G.teams.find(t => t.fs === s && t.crew.length && t.z < SIDE.seen && first(t.wz)); if (!l) return go((c ? c.wz : o.b > 0 ? 9 : -12) + (o.b > 0 ? .5 : -.5)) ? rest() : true;
   if (!go(l.z + (o.b > 0 ? .5 : -.5))) return true; rest(); o.act = 'push'; if (l.up < 1) return true;
-  l.push += dt * .27 * heave(l, o); if (l.push >= 1) { l.gone = 1; l.pusher = o; hooks.sfx('wood', o); hooks.say(o, '推倒雲梯！', 'hot'); } return true;
+  l.push += dt * .17 * heave(l, o); if (l.push >= 1) { l.gone = 1; l.pusher = o; hooks.sfx('wood', o); hooks.say(o, '推倒雲梯！', 'hot'); } return true;
 }
 /** 爬梯的一格。回傳 true 代表翻上牆頂了。 */
 export function climb(f, l) {
@@ -102,7 +102,7 @@ export function team(t, n, dt, move, h) {
     const w = turnIn(t, s), px = t.x, pz = t.z, near = abs(t.z - t.wz) < .15 && abs(t.x) < 32.5 + D; if (w) move(...w); else if (!near) move(s * (32 + D), t.wz);
     if (!w && near && move(s * (29.2 + D), t.wz) && abs(((t.yaw - want + 3 * PI) % (2 * PI)) - PI) < .1) { const e = SIDE.h + 1.1, [x0, x1] = SIDE.foe; t.st = 'raise'; t.lad = { fs: s, side: zoneOf(s), x: s * x0, z: t.wz, tx: s * x1, up: 0, push: 0, h: e, len: e + .6 }; G.ladders.push(t.lad); }
     t.yaw = turn(t.yaw, near ? want : hypot(t.x - px, t.z - pz) > .001 ? Math.atan2(t.x - px, t.z - pz) : t.yaw, dt * 1.6);
-  } else if (t.st === 'raise') { t.lad.up = min(1, t.lad.up + (n > 1 ? dt * n / 16 : 0)); if (t.lad.up >= 1) { for (const f of t.crew) { f.team = null; f.goal = 'flank'; f.lad = t.lad; } t.crew = []; hooks.alert(`雲梯架上${LAY.city ? '外城' : ''}${nameOf(s)}側牆！`); h.ring('ladder', t.lad, 2); return true; } }
+  } else if (t.st === 'raise') { t.lad.up = min(1, t.lad.up + (n > 1 ? dt * (.08 + n * .09) : 0)); if (t.lad.up >= 1) { for (const f of t.crew) { f.team = null; f.goal = 'flank'; f.lad = t.lad; } t.crew = []; hooks.alert(`雲梯架上${LAY.city ? '外城' : ''}${nameOf(s)}側牆！`); h.ring('ladder', t.lad, 2); return true; } }
   for (const f of t.crew) { const o = SLOT[f.slot], x = t.x - Math.sin(t.yaw) * o, z = t.z - Math.cos(t.yaw) * o, d = hypot(x - f.x, z - f.z); if (d > .5) h.go(f, x, z, 3.4, dt); else { f.vx = (x - f.x) / dt; f.vz = (z - f.z) / dt; f.x = x; f.z = z; const v = min(3, d / dt); f.mv = v > .1 ? 1 : 0; f.phase += dt * v * 2.5; f.yaw = turn(f.yaw, t.yaw, dt * 5); } f.act = t.st === 'raise' ? 'push' : 'carry'; }
   return false;
 }

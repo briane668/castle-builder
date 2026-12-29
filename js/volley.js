@@ -4,7 +4,7 @@ import { reach, bowOf } from './range.js';
 import { turn } from './util.js';
 const { hypot, atan2, asin, random, min, max, sin, PI } = Math, gauss = () => random() + random() + random() + random() - 2;
 /** 冷卻秒數、放箭多久、弓和弩射一支要幾秒、手不穩時散開多寬、點的地方多遠以內的敵人都可以瞄、從天上落下來力道重幾倍、落得多快（比平射的箭快，才不會慢慢飄過去）。 */
-export const RAIN = { cd: 24, last: 12, bow: 1.4, xbow: 2.8, wide: 1, near: 5, over: 14, fall: 1.5, g: 22 };
+export const RAIN = { cd: 24, last: 12, bow: 1.4, xbow: 2.8, wide: 1, near: 5, over: 14, fall: 1.2, g: 22 };
 /** 現在射得出去的人：牆上、塔頂和院子裡沒倒下、沒去幫忙的弓弩手。 */
 export const archers = () => S.men.filter(m => m.kind !== 'sword' && !m.dead && !m.away && !m.job && !m.nook && m.zone !== 'in' && m.hp > 0);
 const far = m => reach(bowOf(m), m.y) + RAIN.over, open = f => !f.dead && f.zone === 'field' && f.z > -30;
