@@ -1,5 +1,6 @@
 import { armOf } from './growth.js';
 import { asked, startHorde } from './hordetest.js';
+import { flight } from './flight.js';
 import { makeSiege } from './siege.js';
 import { controls, setupQuality } from './quality.js';
 import { miniature, paintTown, siegeLight } from './miniature.js';
@@ -490,13 +491,7 @@ function pinsUp() {
   });
    for (const p of PINS) { let e = pins.get(p.id); if (!free() || tab === 'home' || tab === 'codex' || !MACH[p.slot]) { if (e) e.style.display = 'none'; continue; } if (!e) { e = document.createElement('button'); e.onclick = () => { unlock(); sel = p; tab = null; panel(); }; e.setAttribute('aria-label', SLOTS[p.slot].n + '器具槽位'); $('#pins').append(e); pins.set(p.id, e); } e.style.display = ''; e.className = 'pin eng' + (S.eng[p.slot] ? ' on' : '') + (sel === p ? ' sel' : ''); const ek = S.eng[p.slot] || 'eng'; if (e.k !== ek) e.innerHTML = icon(e.k = ek); e.p = p; } }
 
-// ---- 箭的尾跡：我方亮白、英雄金色、敵箭橘紅。粗細跟著鏡頭距離，拉遠了也看得到 ----
-const tg = new T.CylinderGeometry(1, 1, 1, 5, 1, true).translate(0, .5, 0), trail = new T.InstancedMesh(tg, new T.MeshBasicMaterial({ transparent: true, opacity: .92, depthWrite: false, toneMapped: false, fog: false }), 1400), TC = { me: new T.Color(0xffd23d), our: new T.Color(0xfffbe8), foe: new T.Color(0xff6a3a) }; trail.setColorAt(0, TC.me); trail.frustumCulled = false; trail.count = 0; scene.add(trail);
-const ROCK = new T.Color(0x8d887c), held = ({ j }) => crowd.bit((j[21] + j[24]) / 2, (j[22] + j[25]) / 2, (j[23] + j[26]) / 2, .42, ROCK), STEEL = new T.Color(0x6f8fb0), tq = new T.Quaternion(), ta = V(0, 0, 0), tb = V(0, 1, 0), ts = V(1, 1, 1), tm = new T.Matrix4(); function streak() {
-  let n = 0; const w = .0014 * far(); for (const a of G.arrows) { const L = a.tr || (a.tr = []), e = L[L.length - 1]; if (!e || hypot(a.x - e[0], a.y - e[1], a.z - e[2]) > .9) L.push([a.x, a.y, a.z, a.age]); while (L.length && a.age - L[0][3] > .4) L.shift();
-    const c = a.gold ? TC.foe : a.by.hero ? TC.me : a.by.mine ? TC.our : TC.foe, k = a.big || a.gold ? 2.4 : a.by.hero ? 1.5 : 1; for (let i = 0; i < L.length && n < 1400; i++) { const p = L[i], q = L[i + 1] || [a.x, a.y, a.z]; ta.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]); const l = ta.length(); if (l < .01) continue; tq.setFromUnitVectors(tb, ta.divideScalar(l)); const r = w * k * (.15 + .85 * (i + 1) / L.length); trail.setMatrixAt(n, tm.compose(v3.set(...p.slice(0, 3)), tq, ts.set(r, l * 1.03, r))); trail.setColorAt(n++, c); } }
-  trail.count = n; trail.instanceMatrix.needsUpdate = trail.instanceColor.needsUpdate = true;
-}
+const ROCK = new T.Color(0x8d887c), held = ({ j }) => crowd.bit((j[21] + j[24]) / 2, (j[22] + j[25]) / 2, (j[23] + j[26]) / 2, .42, ROCK), STEEL = new T.Color(0x6f8fb0);
 // ---- 擺人的提示：腳下的圈，拖曳時亮出所有站得了的地方 ----
 const flat = (g, n, o) => { const m = new T.InstancedMesh(g.rotateX(-PI / 2), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: o, depthWrite: false }), n); m.frustumCulled = false; m.renderOrder = 3; m.count = 0; m.setColorAt(0, new T.Color()); scene.add(m); return m; };
 const discs = flat(new T.RingGeometry(.5, .68, 28), 120, .85), area = flat(new T.PlaneGeometry(.36, .36), 9000, .5), M4 = new T.Matrix4(), COL = { set: new T.Color(0x9cc4ff), raw: new T.Color(0xffc53d), sel: new T.Color(0xffffff), tile: new T.Color(0x5ea2ff) };
@@ -582,7 +577,7 @@ const HOT = new T.Color(4, 5, 5), INNER = new T.Color(.6, 14, 34); let night = 0
         !sight.intersectsSphere(foeBounds.set(bend(foeBounds.center.set(f.x,f.y+1.5,f.z)),8*(f.size||1)))) continue;
     crowd.person(f); if (!f.dead && f.z < .5 && !(glass > .5 && W.inHall(f))) crowd.xray(f, Math.abs(f.x) < 2.3 && f.z < 1 ? HOT : undefined); }
   if (!blue) for (const f of G.gibs) if (f.y > -3) crowd.person(f); drawDead(crowd, dt, cut, !!blue);
-  for (const a of G.arrows) { const l = hypot(a.vx, a.vy, a.vz); crowd.arrow(a.x, a.y, a.z, a.vx / l, a.vy / l, a.vz / l, a.big ? 2.8 : 1.9, a.by.mine && !a.pierce && using('smithy', 'arrow') ? STEEL : undefined); } streak(dt); for (const a of G.stuck) crowd.arrow(a.x + a.dx * .15, a.y + a.dy * .15, a.z + a.dz * .15, a.dx, a.dy, a.dz, a.big ? 2.1 : 1);
+for (const a of G.arrows) { const f = flight(a), d = hypot(f[0] - cam.position.x, f[1] - cam.position.y, f[2] - cam.position.z) * crowd.zoom; crowd.arrow(...f, a.big ? 2.8 : min(1.7, max(1, d / 26)), a.by.mine && !a.pierce && using('smithy', 'arrow') ? STEEL : undefined); } /* 遠看稍微放大才看得到 */ for (const a of G.stuck) crowd.arrow(a.x + a.dx * .15, a.y + a.dy * .15, a.z + a.dz * .15, a.dx, a.dy, a.dz, a.big ? 2.1 : 1);
   if (!cine && !blue) drawTrail([...G.heroes.map(h => [h, .8, AR.rank(armOf(h)) > 2 ? GLOW.gold : GLOW.me]), ...S.men.map(m => [m, .4, GLOW.our]), ...G.foes.map(f => [f, .3, GLOW.foe])]);
   for (const p of G.props) crowd.prop(p); drawBits(crowd, dt, far()); crowd.end(); war.draw(dt); markMen();
   for (let i = floats.length - 1; i >= 0; i--) { const f = floats[i]; f.t += dt; if (f.t > 1.15) { f.e.remove(); floats.splice(i, 1); continue; } const p = proj(f.x, f.y + f.t * 1.3, f.z); if (p) f.e.style.transform = `translate(${p[0]}px,${p[1]}px) translateX(-50%)`; f.e.style.opacity = min(1, (1.15 - f.t) * 3); }

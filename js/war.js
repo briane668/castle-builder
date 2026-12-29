@@ -97,7 +97,7 @@ return {
   end() { G.sel = null; document.body.classList.remove('war'); for (const [k, e] of tags) { e.remove(); tags.delete(k); } for (const b of talk) b.e.remove(); talk.length = 0; goal.visible = false; for (const r of feet) r.visible = false; for (const k in spots) spots[k].visible = false; },
   click, hover: (x, y) => heroAt(x, y) || G.sel && under(x, y) ? 'pointer' : !G.sel && mark(x, y) ? 'crosshair' : '',
   /** 畫四位英雄。see 是剖面時看不看得到這個人。 */
-  hero(crowd, see) { for (const h of G.heroes) { if (!see(h)) continue; const sw = h.swing; if (!G.day) h.swing = h.drawSwing || 0; crowd.person(h); h.swing = sw; if (!G.day) crowd.xray(h, BLUE); } if (!G.day) { for (const m of S.men) if (m.away || m.zone === 'in' || m.zone === 'yard') crowd.xray(m, BLUE); for (const b of G.bodies) if (b.wound) crowd.xray(b, BLUE); for (const m of G.aides) crowd.xray(m, BLUE); } },
+  hero(crowd, see) { for (const h of G.heroes) { if (!see(h)) continue; const sw = h.swing; if (!G.day) h.swing = h.drawSwing || 0; crowd.person(h); h.swing = sw; if (!G.day && h === G.sel) crowd.xray(h, BLUE); } },
   draw(dt) {
     if (G.day) return; { const b = $('#rain'), n = rain.wait(), t = G.rain ? '放箭！' : n ? n + ' 秒' : '箭雨'; if (b.dataset.t !== t) { b.dataset.t = t; b.innerHTML = icon('archer') + t + '<small>R</small>'; b.disabled = !rain.ready(); } }
     const h = G.sel, o = h && h.order; feet.forEach((r, i) => { const m = G.heroes[i]; r.visible = !!m && !G.sandbox; if (!m) return; r.position.set(m.x, m.y + .07, m.z); r.material.color.set(m === h ? 0xffd23d : 0x7fb4ff); r.material.opacity = m === h ? .95 : .5; r.scale.setScalar(max(1, to.d / 70) * (m === h ? 1.15 : .8)); });

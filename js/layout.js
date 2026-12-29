@@ -137,7 +137,8 @@ export function stands(x, z) {
   if (st < 3 && LAY.watch && LAY.watch[s] && abs(a - LAY.wallOut) < 1.15 && abs(z - LAY.wallZ - .2) < .75) o.push([WATCHH, 'k' + s]);
   if (st > 2 && z > -20.5 && z < -19.9 && [-2, 0, 2].some(p => abs(x - p) < .3)) o.push([KEEPH, 'donjon']); return o;
 }
-const GAP = .8, clash = (x, z, g, list) => list.some(q => q.g === g && hypot(q.x - x, q.z - z) < GAP);
+/** 太近就算擠到。相鄰兩區接在一起、高度一樣時也要互相讓位。 */
+const GAP = .8, clash = (x, z, g, list) => list.some(q => hypot(q.x - x, q.z - z) < GAP && (q.g === g || !indoor(g) && !indoor(q.g) && abs((standAt(q) || [99])[0] - (standAt({ x, z, g }) || [-99])[0]) < 1));
 export const standAt = p => stands(p.x, p.z).find(s => s[1] === p.g);
 let tileKey = '', tileList = [];
 /** 每一格站得了人的地方 [x, y, z, g]，擺人時畫出來，也用來找最近的空位。 */
