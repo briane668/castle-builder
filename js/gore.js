@@ -13,7 +13,7 @@ export const CUTS = {
   half: { piece: [0, 9, 10, 11, 12, 13, 14], lose: [9, 10, 11, 12, 13, 14], at: 0, from: 1 },
 };
 const pick = L => L[random() * L.length | 0], limb = () => pick(['armL', 'armR', 'armL', 'armR', 'legL', 'legR']);
-/** 刀砍死的：heavy 0 普通士兵、1 城主的快劍、2 重擊或戟。回傳斷法，可能沒斷。 */
+/** 刀砍死的：heavy 0 普通士兵、1 英雄的快劍、2 重擊或戟。回傳斷法，可能沒斷。 */
 export function slash(f, heavy, dx, dz, arm) {
   const r = random(); let c = null; const by = arm === 'hammer' ? r < (heavy > 1 ? .7 : .45) ? ['pop'] : 0 : arm === 'axe' ? r < .4 ? ['head'] : r < .8 ? [limb(), ...heavy > 1 ? [limb()] : []] : ['half'] : arm === 'great' ? r < (heavy > 1 ? .9 : .6) ? ['half'] : ['head'] : null; if (by !== null) return by && sever(f, [...new Set(by)], dx, dz, 1.4); // 鎚頭砸爆頭、斧頭卸手腳、大劍腰斬
   if (heavy > 1) c = r < .7 ? ['half'] : r < .85 ? ['head', limb()] : ['head']; else if (heavy) c = r < .38 ? ['head'] : r < .78 ? [limb()] : r < .93 ? ['half'] : null; else c = r < .2 ? ['head'] : r < .5 ? [limb()] : r < .56 ? ['half'] : null;

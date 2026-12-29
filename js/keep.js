@@ -38,7 +38,7 @@ export const FLOORS = [
     feast: { n: '宴會廳', d: '每守住一波就設宴。兵額有空時，有四成機會吸引一人免費投奔。' },
     council: { n: '議事廳', d: '斥候回報到這裡。軍情多看後面兩波，能提早安排專長和人手。' } } },
   { k: 'lord', n: '領主房間', st: 3, rooms: {
-    chamber: { n: '寢室', d: '你養足了精神。倒地後三秒就起身，而且體力全滿。' },
+    chamber: { n: '寢室', d: '英雄養足了精神。倒地後三秒就起身，而且體力全滿。' },
     study: { n: '書房', d: '多任命一位隊長，讓兩位隊長分守兩處，各自掩護身邊的人。' } } },
 ];
 export const freshRooms = () => ({ base: null, hall: null, lord: null });
@@ -49,7 +49,7 @@ export function choose(k, r) {
   if (!G.day || !f || f.st > S.stage || S.rooms[k] || !Object.hasOwn(f.rooms, r)) return false;
   S.rooms[k] = r; save(); return true;
 }
-/** 戰鬥中城主走進房間能做的事。cd 是幾秒後才能再做，need 是現在用不用得上。 */
+/** 戰鬥中英雄走進房間能做的事。cd 是幾秒後才能再做，need 是現在用不用得上。 */
 export const USES = {
   cellar: { t: '搬出備用木料', cd: 60, need: () => G.wood < woodMax(), go() { G.wood = Math.min(woodMax(), G.wood + woodMax() * .4); } },
   armory: { t: '拿六支重箭', cd: 40, need: h => !(h.heavies > 0), go(h) { h.heavies = 6; } },
@@ -72,5 +72,5 @@ export function retry() {
 /** 議事廳多看到的兩波。 */
 export const forecast = () => has('council') ? [1, 2].map(i => S.wave + i).filter(n => n < lastWave()).map(n => ({ n, ...waveOf(n) })) : [];
 export const FEAST = .4;
-/** 城主倒地幾秒、起身時的體力。 */
+/** 英雄倒地幾秒、起身時的體力。 */
 export const rest = () => has('chamber') ? { t: 3, hp: 100 } : { t: 6, hp: 70 };

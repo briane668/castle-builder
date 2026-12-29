@@ -1,4 +1,4 @@
-// 城主的武器：四把近戰武器加一張弓，各自越用越熟。純規則，模型在 armoury.js，揮砍在 lord.js。
+// 英雄的武器：四把近戰武器加一張弓，各自越用越熟。純規則，模型在 armoury.js，揮砍在 hero.js。
 import { S, G, hooks, save } from './game.js';
 import { MACH } from './layout.js';
 import { relic, has } from './loot.js';
@@ -8,7 +8,7 @@ const { min } = Math;
 /** 打倒幾個人升到 1、2、3 級，每一種武器各自算。遠遠射倒比較容易，弓要的人數多。 */
 export const NEED = [0, 10, 30, 70], BOW = [0, 30, 110, 260], ROMAN = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ'];
 const POWER = [1, 1.15, 1.3, 1.5];
-/** dmg 每一下的傷害、sp 揮多快、reach 打多遠、many 一次幾人、armor／wood 打重甲和盾牌剩幾成、push 打退多遠、chain 招式、verb 動作鍵的字、perk 每一級學會什麼。最後一下是重擊。 */
+/** dmg 每一下的傷害、sp 揮多快、reach 打多遠、many 一次幾人、armor／wood 打重甲和盾牌剩幾成、push 打退多遠、chain 招式、verb 這一下叫什麼、perk 每一級學會什麼。最後一下是重擊。 */
 export const ARMS = {
   sword: { n: '長劍', icon: 'sword', cost: 0, st: 0, verb: '揮劍', d: '出手最快，三劍連砍。', dmg: [30, 30, 52, 62], sp: [2.7, 2.7, 2.2, 2.4], reach: 2.5, many: 4, armor: .65, wood: .6, push: [.4, .6, 1.5, 1.8], chain: ['slash', 'back', 'reap', 'lunge'],
     perk: ['傷害多 15%', '追魂刺：第四劍往前衝，刺穿一整排人', '追魂刺衝得更遠，傷害多五成'], edge: [.42, .9] },
@@ -31,14 +31,14 @@ export const toward = k => { const r = rank(k); return r > 2 ? 1 : (xp(k) - need
 export const chain = k => ARMS[k].chain.slice(0, k === 'sword' && rank(k) > 1 ? 4 : 3);
 export const canBuy = k => !!G.day && !own(k) && S.stage >= ARMS[k].st && S.gold >= ARMS[k].cost;
 export function buy(k) { if (!canBuy(k)) return false; S.gold -= ARMS[k].cost; S.arms.own.push(k); hold(k); return true; }
-export function hold(k) { if (k === 'bow' || !own(k)) return false; S.arms.hold = k; const h = G.hero; if (h) { h.look = null; h.cut = h.combo = 0; h.fury = 0; } if (G.day) save(); return true; }
+export function hold(k) { if (k === 'bow' || !own(k)) return false; S.arms.hold = k; for (const h of G.heroes || []) { h.look = null; h.cut = h.combo = 0; h.fury = 0; } if (G.day) save(); return true; }
 /** 架子上下一把：照買的順序輪流。 */
 export const nextArm = () => { const L = S.arms.own; return L.length > 1 ? L[(L.indexOf(held()) + 1) % L.length] : null; };
 export const atRack = h => { const m = MACH.rack; return !!m && h.zone === 'yard' && Math.hypot(h.x - m.x, h.z - m.z) < m.r; };
 /** 親手打倒一個人。via 是用什麼打倒的，丟石頭、操作器具不算。 */
 export function gain(k) {
   if (!k || !ARMS[k]) return; const r = rank(k); S.arms.xp[k] = xp(k) + (lives('smith') ? 1.5 : 1); const n = rank(k); if (n === r) return;
-  const h = G.hero; h.look = null; hooks.alert(`${ARMS[k].n}升到 ${n} 級・${ARMS[k].perk[n - 1]}`); hooks.sfx('heroCombo3', h); for (let i = 0; i < 3; i++) hooks.fx('spark', h.x, h.y + 1.4 + i * .5, h.z);
+  for (const h of G.heroes) h.look = null; const h = G.hero; hooks.alert(`${ARMS[k].n}升到 ${n} 級・${ARMS[k].perk[n - 1]}`); hooks.sfx('heroCombo3', h); for (let i = 0; i < 3; i++) hooks.fx('spark', h.x, h.y + 1.4 + i * .5, h.z);
 }
 /** 這一箭是不是重箭。 */
 export function heavy(h) { const r = rank('bow'); if (r < 2) return 0; h.nth = (h.nth || 0) + 1; if (h.nth < (r > 2 ? 3 : 4)) return 0; h.nth = 0; return 1; }

@@ -33,8 +33,8 @@ export function corner(o, p) {
   const at = q => q.z > 8.7 ? 0 : sign(q.x), a = at(o), b = at(p); if (a === b) return null;
   const s = a || b; return a === 0 && abs(o.x - s * BARB.x) < .35 ? null : { x: s * BARB.x, z: 9.3 };
 }
-/** 牆頂上有人（守軍或城主），敵人才會想爬上去。 */
-export const manned = () => S.men.some(m => m.zone === 'B') || G.hero.zone === 'B' && !(G.hero.down > 0);
+/** 牆頂上有人（守軍或英雄），敵人才會想爬上去。 */
+export const manned = () => S.men.some(m => m.zone === 'B') || G.heroes.some(h => h.zone === 'B' && !(h.down > 0));
 const climbers = () => G.foes.filter(o => !o.dead && (o.zone === 'B' || o.zone === 'bup' || o.stair));
 /** 外門破了之後，院子裡的人順著梯子爬上外堡牆頂，一次最多兩個，而且走同一邊。 */
 export function scale(f) {

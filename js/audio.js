@@ -2,7 +2,7 @@
 const ROOT = new URL('../assets/audio/', import.meta.url), KEY = 'castle.audio.1', MUTE = 'fortressMute';
 /** 分類：[名稱, 素材包建議的混音量]。玩家的滑桿 100% 就是這個音量。 */
 export const CATS = { weapons: ['武器與打鬥', .75], orc: ['獸人', .65], buildings: ['城牆與建造', .8], ui: ['介面', .6], battle: ['警報與號角', .8], ambience: ['環境風聲', .25] };
-const BACK = .6; // 其他人的打鬥退在城主後面
+const BACK = .6; // 其他人的打鬥退在英雄後面
 const read = k => { try { return localStorage.getItem(k); } catch (_) { return null; } }, write = (k, v) => { try { localStorage.setItem(k, v); } catch (_) { } };
 
 export class AudioManager {
@@ -25,7 +25,7 @@ export class AudioManager {
     let C; try { C = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { return; } this.ctx = C;
     const gain = (v, to) => { const g = C.createGain(); g.gain.value = v; g.connect(to); return g; };
     this.master = gain(this.on ? this.vol.master : 0, C.destination);
-    // 三條聲道：城主的打擊走 hero，最厚最響；其他人的打鬥走 crowd，城主打中人時再讓一下；警報、機械和介面走 out
+    // 三條聲道：英雄的打擊走 hero，最厚最響；其他人的打鬥走 crowd，英雄打中人時再讓一下；警報、機械和介面走 out
     const out = C.createDynamicsCompressor(); out.connect(gain(.55, this.master)); const hero = C.createDynamicsCompressor(); hero.threshold.value = -9; hero.ratio.value = 5; hero.attack.value = .002; hero.connect(gain(.6, this.master));
     this.lanes = { out, hero, crowd: gain(BACK, out), air: gain(1, this.master) };
     globalThis.document?.addEventListener('visibilitychange', () => document.hidden ? C.suspend() : C.resume()); this.ambience();

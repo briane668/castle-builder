@@ -1,4 +1,4 @@
-// 攻城器具、落石與粒子。主遊戲和城主試玩頁共用。
+// 攻城器具、落石與粒子。主遊戲和英雄試玩頁共用。
 import { particleLimit } from './quality.js';
 import * as T from '../lib/three.module.min.js';
 import { Batch, aimEngine, buildCatapult, ladder } from './castle.js';

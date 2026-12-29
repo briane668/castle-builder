@@ -6,14 +6,16 @@ import { pose } from './pose.js';
 import { S, G, FOE, bornFoe } from './game.js';
 import { CLASS } from './troops.js';
 import { CHIEF } from './warlord.js';
+import { HEROES } from './roster.js';
+import { held } from './arms.js';
 import { actor } from './realm.js';
 const W = 300, H = 250, base = { x: 0, z: 0, y: 0, phase: 0, mv: 0, t: 0, seed: .3, look: null, j: null, swing: 0, stag: 0, fall: 0, poise: 1 };
 const man = (k, tier) => { const c = CLASS[k], kind = c.kind; return { ...base, mine: 1, kind, cls: k, tier, act: kind === 'sword' ? 'melee' : kind === 'xbow' ? 'xbow' : 'bow', raise: kind === 'xbow' ? 1 : 0, shield: kind === 'sword' && k !== 'halberd' ? 1 : 0, spear: k === 'spear' ? 1 : 0, two: k === 'halberd' ? 1 : 0 }; };
 const foe = (k, orc, o = {}) => Object.assign(bornFoe(k, 0, 0, { orc, seed: k === 'militia' ? .9 : .3 }), { yaw: 0, spear: 0, roar: 0, phase: 0, poise: 1, look: null, j: null }, o);
 
-/** 守軍那一頁：城主、三個基本兵種在不同城堡階段的裝備、每一種晉階。 */
+/** 守軍那一頁：四位英雄、三個基本兵種在不同城堡階段的裝備、每一種晉階。 */
 export const OURS = [
-  { id: 'hero', n: '城主', d: '就是你，這座城的領主。升級「主角裝備」會換上整套新甲；武器用得越熟，樣子越好看。', make: () => ({ ...base, ...G.hero, ...base, yaw: 0, act: 'bow', raise: 0, draw: 0, gear: G.hero.gear }) },
+  ...Object.entries(HEROES).map(([k, q]) => ({ id: 'hero' + k, n: q.n, s: q.t, d: `${q.d}招式「${q.skill}」：${q.s}`, make: () => ({ ...base, hero: k, mine: 1, yaw: 0, act: k === 'ranger' ? 'bow' : 'melee', two: k === 'smith' || k === 'knight' && held() !== 'sword', raise: 0, draw: 0, gear: G.hero.gear }) })),
   ...['archer', 'xbow', 'sword'].flatMap(k => [
     ...eras.map(([s,d], t) => ({ id: k + t, n: CLASS[k].n, s, d, make: () => man(k, t) })),
     ...Object.keys(CLASS).filter(q => CLASS[q].lv && CLASS[q].kind === k).map(q => ({ id: q, n: CLASS[q].n, s: `由${CLASS[CLASS[q].from].n}晉階`, d: CLASS[q].d, make: () => man(q, S.stage) }))]),

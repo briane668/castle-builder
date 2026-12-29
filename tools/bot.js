@@ -1,4 +1,4 @@
-// 測試用的城主機器人：會走路、救火、買東西。check.js 用它玩整局。
+// 測試用的玩家機器人：會買東西、擺人、喊箭雨，也能直接操控一位英雄走路。check.js 用它玩整局。
 let V = { ready: () => false }; import('../js/volley.js').then(m => { V = m; });
 module.exports = (X, Q, K, LAY, E, D, BN, R, F) => {
   const { S, G } = X, I = Q.inp, dt = 1 / 30, press = v => { if (v && !I.act) I.hit = true; I.act = v; }, rel = () => { I.x = I.z = 0; I.act = I.hit = false; };
@@ -14,11 +14,8 @@ module.exports = (X, Q, K, LAY, E, D, BN, R, F) => {
     const g = K.nearNode(x, y, z, K.regOf(p)); if (B.goal !== g || !B.plan.length) { B.goal = g; const from = a.includes('>') ? a.split('>')[Math.abs(K.N[a.split('>')[0]][1] - h.y) < Math.abs(K.N[a.split('>')[1]][1] - h.y) ? 0 : 1] : K.nearNode(h.x, h.y, h.z, a); B.plan = K.route(from, g).path.slice(); }
     const n = K.N[B.plan[0]]; if (n[3] === a ? near(n[0], n[1], n[2]) : to(n[0], n[2])) { const was = B.plan.shift(); if (K.ladderTo(was, B.plan[0])) { if (Math.hypot(n[0] - h.x, n[2] - h.z) > .3) { B.plan.unshift(was); I.x = (n[0] - h.x) * 2; I.z = (n[2] - h.z) * 2; } else I.hit = true; } } return false; // 梯子要按動作鍵才會爬
   }
-  function fight(B) { K.nav(); if (V.ready() && G.foes.filter(f => !f.dead && f.zone === 'field' && f.z < 40).length > 7) V.call(); // 一格的決定：先顧眼前，再跑去最急的地方
-    const h = G.hero, c = Q.can(); if (c.k === 'push' || c.k === 'sap' || (c.k === 'sword' && G.foes.some(f => !f.dead && Math.hypot(f.x - h.x, f.y - h.y, f.z - h.z) < 2.6))) { press(c.k === 'push' || c.k === 'sap' ? true : !I.act); I.x = I.z = 0; return; }
-    const A = Q.alarms().filter(a => !a.who && a.t !== '雲梯架起中' && a.t !== '雲梯逼近' && a.t !== '雲梯繞到側面' && a.id[0] !== 't'), d = a => Math.hypot(a.x - h.x, (a.y - h.y) * 2, a.z - h.z) - a.lv * 14, a = A.sort((p, q) => d(p) - d(q))[0]; press(false);
-    if (a) { if (walk(B, a.x, a.y, a.z) && (c.k === 'stone' || c.k === 'door' || c.k === 'keep')) press(true); return; } const e = G.eng[0], m = e && LAY.MACH[e.id]; if (m ? walk(B, m.x, m.y, m.z) : walk(B, ...K.N.roof.slice(0, 3))) press(true);
-  }
+  /** 一格的決定：敵人靠近又成群就喊箭雨。四位英雄自己會打，不必下令。 */
+  function fight() { if (V.ready() && G.foes.filter(f => !f.dead && f.zone === 'field' && f.z < 40).length > 7) V.call(); }
   const ORDER = [['C2 SR1 SL1 WL2 WR2', 'stakes watchL watchR hoard'], ['C2 SR1 SL1 WL2 WR2 Y2', 'murder barb inner hoard hoard gloop door bow WL1 WR1 barracks port'], ['C2 SR1 SL1 WL2 WR2 Y2 Y3', 'murder barb barb inner hoard hoard gloop door bow barracks B3 B4 port Y4 WL1 WR1 bow door SL2 SR2 bow'], ['C2 SR1 SL1 WL2 WR2 Y2 Y3', 'murder barb barb barb inner hoard hoard hoard gloop gloop ER:bal EL:cat EY:cat door bow WL1 WR1 bow barracks SL2 SR2 Y4 TL2 port door Y5 Y6 bow WL3 WR3'], ['O1 O2 O3 O4 O9 O10 C2 SR1 SL1 WL2 WR2 Y2 Y3', 'murder barb barb barb inner hoard hoard hoard gloop gloop ER:bal EL:cat EY:cat door bow O5 O6 O7 O8 O11 O12 WL1 WR1 bow barracks SL2 SR2 Y4 port door bow cgate ctown cwall cgate cwall ctown cwall cgate ctown']];
   const kind = p => p[0] === 'S' || p[0] === 'Y' ? 'sword' : /[12]$/.test(p) && S.stage > 1 && p[0] !== 'C' ? 'xbow' : 'archer';
   const LIST = 'farm homes quarry farm homes mill lumber smithy quarry farm market homes smithy market lumber'.split(' ');
@@ -39,9 +36,9 @@ module.exports = (X, Q, K, LAY, E, D, BN, R, F) => {
     const V = S.stage > 3 ? 'U' : 'V', side = g => g[0] === 's' || g.slice(0, 2) === 'cS', f = X.waveOf(S.wave).flank, post = p => LAY.POSTS.find(q => q.id === p), at = p => ({ x: p.x, z: p.z, g: LAY.groupOf(p) }); for (const m of S.men) if (side(m.at.g)) { m.at = { x: 0, z: -11, g: 'yard' }; m.raw = 1; } X.muster();
     for (const k of ['L', 'R']) if (f && f[k]) for (const [i, z] of [[2, 'sword'], [1, 0], [3, 0], [4, 0]].slice(0, S.men.length < 9 ? 1 : S.men.length < 13 ? 2 : 3 + (S.men.length > 14))) { const m = S.men.filter(m => (m.kind === 'sword') === !!z && !side(m.at.g) && (z ? m.at.g === 'yard' : m.at.g !== 'yard')).sort((a, b) => (b.at.x * (k === 'L' ? -1 : 1)) - (a.at.x * (k === 'L' ? -1 : 1)))[0]; if (m) X.put(m, at(post(V + k + i))); }
   }
-  /** 玩整局。smart：城主會救火；否則站著不動。 */
+  /** 玩整局。smart：四位英雄上場，玩家會調人和喊箭雨；否則只有一位站著不動。 */
   function campaign(smart, crew = true, onStep, home = true, pick) { list = pick && pick.list;
-    X.load(true); Q.start(crew); const notes = []; let time = 0, stuck = false;
+    X.load(true); Q.start(crew, smart); const notes = []; let time = 0, stuck = false;
     while (S.wave < X.lastWave()) {
       if (S.offer.length) BN.take(S.offer[Math.random() * S.offer.length | 0]); const g0 = S.gold; if (!(pick && pick.freeze && S.wave)) shop(true, home); habits(pick); if (smart) flanks(); const n = S.men.length, w = S.wave, B = mk(); let t = 0, low = 1e9; X.startWave();
       for (; !G.day && !G.over; t++) { if (t > 30 * 420) { stuck = true; break; } if (smart) fight(B); X.step(dt); low = Math.min(low, G.keepHp); if (onStep) onStep(); }

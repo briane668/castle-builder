@@ -1,4 +1,4 @@
-// 箭雨：城主喊「放箭」，所有弓弩手停下手邊的瞄準，朝敵人最密的地方一起拋射。純規則，不碰畫面。
+// 箭雨：玩家下令「放箭」，所有弓弩手停下手邊的瞄準，朝敵人最密的地方一起拋射。純規則，不碰畫面。
 import { S, G, GRAV, shoot, hooks } from './game.js';
 import { reach, bowOf } from './range.js';
 import { pose } from './pose.js';
@@ -15,13 +15,14 @@ function thick(m, L) {
   let b = null, n = 0; const F = L.filter(f => hypot(f.x - m.x, f.z - m.z) < far(m) && hypot(f.x - m.x, f.z - m.z) > 7); if (!F.length) return null;
   for (let i = 0; i < 6; i++) { const f = F[random() * F.length | 0]; let q = 0; for (const o of F) if (hypot(o.x - f.x, o.z - f.z) < 4) q++; if (q > n) { n = q; b = f; } } return b;
 }
-export function call() {
-  if (!ready() || !archers().length) return false; G.rain = { n: 0, t: .7 }; G.rainAt = G.t + RAIN.cd; hooks.sfx('horn', G.hero); hooks.say(G.hero, '放箭！', 'gold'); return true;
+/** at 是玩家點的地方，省略就自己挑最密的一團。 */
+export function call(at) {
+  if (!ready() || !archers().length) return false; G.rain = { n: 0, t: .7, at: at ? { x: at.x, z: at.z } : null }; G.rainAt = G.t + RAIN.cd; hooks.sfx('horn', G.hero); hooks.say(G.hero, '放箭！', 'gold'); return true;
 }
 export function tick(dt) {
   const R = G.rain; if (!R || (R.t -= dt) > 0) return; const L = G.foes.filter(f => !f.dead && f.zone === 'field' && f.z > -30), men = archers(); let any = 0;
   for (const m of men) {
-    const f = thick(m, L); if (!f) continue; any = 1; m.st = 'look'; m.tm = .5 + random() * .6; m.target = null; m.act = m.kind === 'xbow' ? 'xbow' : 'bow'; m.raise = m.draw = 1;
+    const f = R.at ? hypot(R.at.x - m.x, R.at.z - m.z) < far(m) + 6 ? L.filter(f => hypot(f.x - R.at.x, f.z - R.at.z) < 5)[random() * 9 | 0] || R.at : null : thick(m, L); if (!f) continue; any = 1; m.st = 'look'; m.tm = .5 + random() * .6; m.target = null; m.act = m.kind === 'xbow' ? 'xbow' : 'bow'; m.raise = m.draw = 1;
     for (let i = 0; i < RAIN.arrows; i++) { // 固定飛行時間倒推角度，從天上落下來
       const T = 1.7 + random() * .5, x = f.x + (f.vx || 0) * T + gauss() * RAIN.wide, z = f.z + (f.vz || 0) * T + gauss() * RAIN.wide, dx = x - m.x, dz = z - m.z, d = hypot(dx, dz), vy = (.9 - m.y - 1.9 + .5 * GRAV * T * T) / T, v = hypot(d / T, vy);
       m.yaw = atan2(dx, dz); shoot(m, { yaw: m.yaw, pitch: asin(vy / v) }, v, RAIN.dmg, { rain: 1 });

@@ -20,7 +20,7 @@ export const BIND = {
   ballista: [['bow_release', 1.8, { rate: .5 }], ['arrow_shield_impact', 1, { rate: .6 }], ['arrow_whoosh', .8, { rate: .75 }]], catapult: [['gate_hit', .6, { rate: .85, len: .3 }], ['sword_swing', 1.2, { rate: .6, delay: .06 }]],
   // 人聲：獸人的悶哼升高，像一般人
   ouch: [['orc_hurt', .7, { rate: 1.4 }]], die: [['orc_hurt', .7, { rate: 1.22 }], ['orc_footstep', .5, { delay: .28 }]], cry: [['orc_attack', .8, { rate: 1.35 }]],
-  // 城主：疊兩層，比守軍厚；砍到人時混戰會退後
+  // 英雄：疊兩層，比守軍厚；砍到人時混戰會退後
   heroBow: [['bow_release', 1.8, { rate: .9 }], ['arrow_whoosh', .8, { delay: .04 }]], heroSwing: [['sword_swing', 1.3, { rate: 1.1 }]], heroFlesh: [['arrow_flesh_impact', 1.4, { rate: .8 }], ['orc_footstep', .8, { rate: .9 }]], heroMetal: [['metal_clash', 1.2, { rate: .9 }], ['arrow_shield_impact', .7, { rate: .7 }]], heroShield: [['arrow_shield_impact', 1.5, { rate: .75 }], ['orc_footstep', .6, { rate: .9 }]],
   heroArrow: [['arrow_flesh_impact', 1.4, { rate: .9 }]], heroPing: [['metal_clash', .8, { rate: 1.15 }], ['arrow_shield_impact', .6]], heroThud: [['arrow_shield_impact', 1.4, { rate: .9 }]], heroKill: [['orc_footstep', 1.2, { rate: .6, delay: .03 }]], heroHurt: [['arrow_flesh_impact', 1.2, { rate: .7 }], ['orc_hurt', .8, { rate: 1.25, delay: .03 }]], heroCombo: [['coin_pickup', .5, { rate: .7 }]],
   // 獸人
@@ -38,7 +38,7 @@ export const BIND = {
 for (const k of ['orcSwing', 'orcRoar']) CAT[k] = 'orc'; FIGHT.add('orcSwing').add('orcRoar');
 const GAP = { groan: 240, ouch: 130, orcOuch: 130, snarl: 1300, orcRoar: 1300, orcSwing: 160, swing: 70, step: 130, gateHit: 90 };
 /** pan 是聲音的方位：-1 在畫面左邊，1 在右邊。 */
-export function play(k, pan = 0, power = 1) { // 名稱尾巴的 1～3 是城主第幾劍，越大越重
+export function play(k, pan = 0, power = 1) { // 名稱尾巴的 1～3 是英雄第幾劍，越大越重
   const w = +(/^hero\D+(\d)$/.exec(k) || [0, 1])[1], own = k.startsWith('hero') || k === 'head'; k = k.replace(/\d$/, ''); const b = BIND[k];
   if (!b || !audio.ctx || !audio.on || !audio.gate(k, GAP[k] || 45)) return; const lane = own ? 'hero' : FIGHT.has(k) ? 'crowd' : 'out', deep = k === 'heroCombo' ? 1.19 ** (w - 1) : .92 ** (w - 1);
   if (own && k !== 'heroSwing' && k !== 'heroBow') audio.duck();

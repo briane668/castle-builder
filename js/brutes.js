@@ -58,7 +58,7 @@ export function topple(f) {
 /** 四個人一起挖要幾秒，和木棚的耐久。 */
 export const DIG = 26, SHED = 300; const ROCK = 78, W2 = 1.3, L2 = 2.1, TOP = 3;
 const SLOT = [[-.62, -1.2], [.62, -1.2], [-.62, .7], [.62, .7]];
-/** 守軍和城主丟石頭的位置：木棚正上方的牆頂。 */
+/** 守軍和英雄丟石頭的位置：木棚正上方的牆頂。 */
 export const above = t => t.fs ? { x: t.fs * SIDE.walk, y: SIDE.h, z: t.wz } : t.atCity ? { x: t.cx, y: CITY.h, z: CITY.z - .5 } : { x: t.wx, y: wallTop(), z: -4.55 };
 export const key = t => t.fs ? (t.fs < 0 ? 'L' : 'R') + t.wz : 'x' + (t.atCity ? t.cx : t.wx);
 export const digging = t => t.kind === 'sap' && t.st === 'dig' && t.hp > 0;
@@ -90,7 +90,7 @@ export function collapse(t) {
   const l = { rubble: 1, up: 1, push: 0, h: H + .1, len: hypot(H, run) + .2, ...s ? { fs: s, side: zoneOf(s), x: s * (SIDE.x + SIDE.t + run), z: t.wz, tx: s * SIDE.foe[1] } : city ? { city: 1, wx: t.wx, x: t.cx, side: 'C', foot: CITY.z + 1 + run, tz: CITY.z + .3 } : { wx: t.wx, x: t.wx, side: t.wx < 0 ? 'L' : 'R', foot: LAY.wallZ + 1.1 + run, tz: LAY.wallZ + .6 } };
   G.ladders.push(l); S.scars.piles.push({ pile: 1, n: 2, fix: 0, x: s ? s * (SIDE.x + SIDE.t) : l.x, z: s ? t.wz : city ? CITY.z + 1 : LAY.wallZ + 1.1, fs: s, h: H, run, wood: !city && LAY.stage < 3 ? 1 : 0 }); if (!s && !city) cave(l.x);
   hooks.alert(where(t) + '塌了！敵人從缺口衝上來'); hooks.sfx('wallFall', t); hooks.sfx('impact', t); G.shakeHit = .45; for (let i = 0; i < 7; i++) hooks.fx('dust', t.x + (random() - .5) * 4, i * W / 6, t.z + (random() - .5) * 3); hooks.fx('chips', p.x, W, p.z); hooks.fx('chips', t.x, 1.5, t.z);
-  for (const m of [...S.men, G.hero]) if (!m.dead && !(m.down > 0) && abs(m.y - W) < 1 && hypot(m.x - p.x, m.z - p.z) < 2.2) { hurtMan(m, 24); if (!m.dead) m.stag = .9; }
+  for (const m of [...S.men, ...G.heroes]) if (!m.dead && !(m.down > 0) && abs(m.y - W) < 1 && hypot(m.x - p.x, m.z - p.z) < 2.2) { hurtMan(m, 24); if (!m.dead) m.stag = .9; }
   for (const f of t.crew) { f.team = null; f.goal = s ? 'flank' : 'climb'; f.lad = l; f.swing = 0; f.act = 'melee'; } t.crew = [];
   for (const f of G.foes) if (!f.dead && !f.team && !f.huge && !f.beast && f.zone === 'field' && !f.fs && !s && f.goal === 'gate' && hypot(f.x - l.x, f.z - l.foot) < 24 && random() < .6) { f.goal = 'climb'; f.lad = l; }
 }

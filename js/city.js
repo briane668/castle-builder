@@ -45,7 +45,7 @@ export function hold(f) {
 }
 /** 潰逃的人從外城門出去；門還沒破就沒有路，只好繼續打。 */
 export function flee(f) { if (!LAY.city || f.z > CITY.z + 1.2) return null; if (G.cityHp > 0) { f.goal = 'gate'; return null; } return abs(f.x) > 1.2 ? { x: max(-1.1, min(1.1, f.lane)), z: min(f.z + 3, CITY.z - 2.2) } : { x: f.x, z: CITY.z + 3 }; }
-const wallMen = () => { const L = S.men.filter(m => m.zone === 'C'), h = G.hero; if (h.zone === 'C' && !(h.down > 0)) L.push(h); return L.filter(m => m.z > CITY.z - 1.2); };
+const wallMen = () => { const L = S.men.filter(m => m.zone === 'C'), H = G.heroes.filter(h => h.zone === 'C' && !(h.down > 0)); return L.concat(H).filter(m => m.z > CITY.z - 1.2); };
 /** 爬上外城牆的敵人：先打牆上的人，沒人了就從牆內的梯子下去。 */
 export function onWall(f, sp, dt, h) {
   if (f.zone === 'cdn') { if (rungs(f, false, dt, CITY.x0, CITY.h)) { f.zone = 'field'; f.goal = 'gate'; f.y = 0; f.z = CITY.z - 2.4; f.lad = null; } return; }

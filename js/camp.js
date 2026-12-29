@@ -49,16 +49,16 @@ export function trebStep(t, n, dt, mvTo) {
   const idle = !G.spawn.length && !S.men.some(m => !m.dead && !(m.down > 0)); t.lone = idle ? (t.lone || 0) + dt : 0; if (n && t.lone > 12) { hooks.alert('敵軍丟下投石車，衝過來了！'); return true; } // 守軍都倒了，牆上沒有目標，就跟著衝進城
   for (const f of G.foes) if (!f.dead && !f.team && f.zone === 'field' && abs(f.x - t.x) < 2.4 && abs(f.z - t.z) < 3) f.x += (f.x < t.x ? -1 : 1) * 3 * dt; // 後面的人從兩旁繞過去
   t.swing = max(0, (t.swing || 0) - dt * 1.1); t.load = min(1, t.load + dt * n / 4 / 16); if (t.load < 1 || !n) return;
-  t.load = 0; t.swing = 1; const s = t.wx < 0 ? -1 : 1, W = wallTop() + .1, men = x => S.men.concat(G.hero).filter(m => abs(m.x - x) < 2 && abs(m.y - W) < 1).length, X = GAPS.map(a => a * s).sort((a, b) => men(b) - men(a) + random() - .5)[random() < .6 ? 0 : 1];
+  t.load = 0; t.swing = 1; const s = t.wx < 0 ? -1 : 1, W = wallTop() + .1, men = x => S.men.concat(G.heroes).filter(m => abs(m.x - x) < 2 && abs(m.y - W) < 1).length, X = GAPS.map(a => a * s).sort((a, b) => men(b) - men(a) + random() - .5)[random() < .6 ? 0 : 1];
   const x = X + (random() - .5) * 1.2, z = LAY.wallZ + .3, y0 = 5; G.shots.push({ x: t.x, y: y0, z: t.z, vx: (x - t.x) / FLY, vz: (z - t.z) / FLY, vy: (W - y0) / FLY + GRAV * FLY / 2, t: FLY, at: [x, W, z], bx: X, r: .6 }); hooks.sfx('catapult', t);
 }
-/** 飛過來的石頭：落在牆頂，砸出缺口，震傷附近的人。落點先標出來，城主來得及閃開。 */
+/** 飛過來的石頭：落在牆頂，砸出缺口，震傷附近的人。落點先標出來，玩家來得及把英雄調開。 */
 export function shotsStep(dt) {
   G.shots = G.shots.filter(b => {
     if (b.done) { b.done += dt; return b.done < 5; }
     b.t -= dt; b.vy -= GRAV * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.t > 0) return true;
     const [x, y, z] = b.at; Object.assign(b, { x, y: y + b.r * .5, z, done: .01 }); breach(b.bx); G.shakeHit = max(G.shakeHit || 0, .3); hooks.sfx('wallHit', b); hooks.fx('dust', x, y, z); hooks.fx('chips', x, y + .5, z);
-    for (const m of [...S.men, G.hero]) { if (m.dead || m.down > 0 || abs(m.y - y) > 1.4) continue; const d = hypot(m.x - x, m.z - z); if (d < 2.3) { hurtMan(m, d < 1.1 ? 30 : 15); m.yaw = atan2(b.vx, b.vz) + PI; } }
+    for (const m of [...S.men, ...G.heroes]) { if (m.dead || m.down > 0 || abs(m.y - y) > 1.4) continue; const d = hypot(m.x - x, m.z - z); if (d < 2.3) { hurtMan(m, d < 1.1 ? 30 : 15); m.yaw = atan2(b.vx, b.vz) + PI; } }
     return true;
   });
 }

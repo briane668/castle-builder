@@ -21,7 +21,7 @@ export function toss(b, by) {
   const crowd = f => L.filter(o => hypot(o.x - f.x, o.z - f.z) < 1.2).length + (f.zone === 'climb' ? 3 : 0), f = L.reduce((a, c) => crowd(c) > crowd(a) ? c : a), up = f.zone === 'climb';
   const W = wallTop(), x = b, y = up ? W + 1.5 : W - .15, z = up ? -1.4 : -1.75, t = max(.22, sqrt(2 * max(.3, y - f.y - 1) / 16)); // 雲梯上的人從窗口丟，地上的人從地板孔丟
   G.stones.push({ x, y, z, vx: (f.x + f.vx * t - x) / t, vz: (f.z + (up ? 0 : f.vz * t) - z) / t, vy: 0, r: q.r * stoneK(), dmg: q.dmg, by, wall: 1, hit: new Set() });
-  G.bayCd[b] = q.cd * (by === G.hero ? .6 : 1) * (.9 + random() * .2); hooks.sfx('chain', by); return true;
+  G.bayCd[b] = q.cd * (by && by.hero ? .6 : 1) * (.9 + random() * .2); hooks.sfx('chain', by); return true;
 }
 /** 石頭砸中雲梯上的人：沒死也會滑下一截。回傳這一塊碰不碰得到 f。 */
 export const strikes = (s, f, r) => f.zone === 'field' ? s.y < 2.4 && hypot(f.x - s.x, f.z - s.z) < r : !!s.wall && f.zone === 'climb' && hypot(f.x - s.x, f.y + 1.1 - s.y, f.z - s.z) < 1.15;

@@ -1,4 +1,4 @@
-// 城主武器的模型：四種武器各四個樣子（沒升級到三級），弓的配件，還有內院的武器架。
+// 英雄武器的模型：四種武器各四個樣子（沒升級到三級），弓的配件，還有內院的武器架。
 import * as T from '../lib/three.module.min.js';
 import { S } from './game.js';
 import { MACH } from './layout.js';
@@ -18,7 +18,7 @@ const make = {
 const fit = ({ tint, box }, r) => [tint(box(.05, .13 + r * .02, .3, 0, 0, 0), GRIP[r]), ...[-1, 1].flatMap(s => [tint(box(.045, .05 + r * .012, .34, 0, s * .475, -.93), TRIM[r]), ...(r > 1 ? [tint(box(.05, .025, .3, 0, s * .1, -.02), TRIM[r])] : [])])];
 /** 給 people.js 併進人物零件。 */
 export const heroParts = P => { const o = {}; for (const k in make) for (let r = 0; r < 4; r++) o[`h_${k}${r}`] = P.merge(make[k](P, r)); for (let r = 1; r < 4; r++) o['h_bow' + r] = P.merge(fit(P, r)); return o; };
-/** 城主的行頭：金冠、胸前的城堡家徽和腰帶、白貂毛領、鑲金邊的長披風。人物座標和 people.js 相同。 */
+/** 騎士的行頭：胸前的城堡家徽和腰帶、白貂毛領、鑲金邊的長披風。人物座標和 people.js 相同。 */
 export const lordParts = P => {
   const { tint, box, at, merge } = P, GOLD = 0xe6b23e, NAVY = 0x1d3f8f, ring = (r, y, h, sq = 1) => at(new T.CylinderGeometry(r, r, h, 20, 1, true), 0, y, 0).scale(1, 1, sq), around = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * Math.PI * 2, i));
   const crown = (r, y, tall) => merge([tint(ring(r, y, .034, 1.04), GOLD), tint(ring(r + .003, y - .015, .008, 1.04), 0xb8862a), ...around(8, (a, i) => { const h = i % 2 ? tall * .6 : tall; return tint(at(new T.ConeGeometry(.021, h, 4).rotateY(Math.PI / 4), Math.sin(a) * r, y + .015 + h / 2, Math.cos(a) * r * 1.04), GOLD); }), ...around(8, (a, i) => tint(at(new T.OctahedronGeometry(.0105), Math.sin(a) * (r + .006), y, Math.cos(a) * (r + .006) * 1.04), i % 2 ? 0x9c1f1c : 0x2a5fc0))]);

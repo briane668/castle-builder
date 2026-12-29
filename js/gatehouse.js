@@ -16,7 +16,7 @@ function windlass(B, z, away) {
 function fittings(L, H, own) {
   for (const l of IN.loops) if (own(l.g)) { const B = l.y > 2 ? H : L, s = Math.sin(l.face), c = Math.cos(l.face), x = l.x + c * .75 + s * .35, z = l.z - s * .75 + c * .35; B.cyl('wood', x, l.y, z, .2, .24, .7, 9); for (let k = 0; k < 5; k++) B.beam('pale', V(x, l.y + .5, z), V(x + (k - 2) * .07, l.y + 1.25, z + (k % 2 - .5) * .12), .018, 4); }
 }
-/** 樓裡的東西。L 是底層，H 是樓上（城主在底層時會藏起來）。樓上絞盤、石堆、火盆；樓下兩側的射擊間。 */
+/** 樓裡的東西。L 是底層，H 是樓上（選取的英雄在底層時會藏起來）。樓上絞盤、石堆、火盆；樓下兩側的射擊間。 */
 export function buildInside(L, H, up) {
   if (!up.stage) return; const y = UPSTAIRS, s2 = up.stage > 1, G = LAY.gate; let B = L;
   // 看穿時留下的骨架：通道兩側矮牆、樓板的梁和殺人孔的木框

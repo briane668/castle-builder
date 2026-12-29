@@ -7,7 +7,7 @@ export const BOWS = {
   archer: { n: '短弓', v: 36, near: 13, far: 25 }, hunter: { n: '獵弓', v: 38, near: 14, far: 26 }, sniper: { n: '紫杉獵弓', v: 42, near: 21, far: 33 },
   longbow: { n: '長弓', v: 43, near: 21, far: 36 }, royal: { n: '王家長弓', v: 46, near: 25, far: 42 },
   xbow: { n: '弩', v: 50, near: 17, far: 29 }, pavise: { n: '弩', v: 50, near: 17, far: 29 }, bulwark: { n: '鋼弩', v: 52, near: 20, far: 32 }, arbalest: { n: '重弩', v: 54, near: 21, far: 34 }, breaker: { n: '絞盤重弩', v: 56, near: 24, far: 38 },
-  foe: { n: '粗製短弓', v: 35, near: 14, far: 26 }, hero: { n: '城主的弓', v: 50, near: 18, far: 34 },
+  foe: { n: '粗製短弓', v: 35, near: 14, far: 26 }, hero: { n: '英雄的弓', v: 50, near: 18, far: 34 },
 };
 export const bowOf = o => o.hero ? 'hero' : !o.mine ? 'foe' : BOWS[o.cls] ? o.cls : o.kind === 'xbow' ? 'xbow' : 'archer';
 const more = k => k === 'hero' ? 2 * (S.up?.bow || 0) : 0;

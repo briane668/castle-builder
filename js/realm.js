@@ -19,7 +19,7 @@ export const ROLE = {
   oldknight: { n: '老騎士', icon: 'knight', kind: 'sword', cls: () => S.wave > 6 ? 'knight' : 'squire', d: '打了一輩子的仗。直接加入守軍。' },
   hunter: { n: '獵戶', icon: 'hunter', kind: 'archer', cls: () => S.wave > 6 ? 'sniper' : 'hunter', d: '搭箭很快的弓手。直接加入守軍。' },
   guard: { n: '弩衛', icon: 'pavise', kind: 'xbow', cls: () => S.wave > 6 ? 'bulwark' : 'pavise', d: '背著大盾逃出來。直接加入守軍。' },
-  smith: { n: '鐵匠', icon: 'smithy', at: [-5.2, -13.4], act: 'melee', d: '每天替你磨武器，你的武器熟得快一半。' },
+  smith: { n: '鐵匠', icon: 'smithy', at: [-5.2, -13.4], act: 'melee', d: '每天替英雄磨武器，武器熟得快一半。' },
   healer: { n: '醫婆', icon: 'hurt', w: 1, at: [12.6, -14.6], act: 'tend', d: '傷兵包紮快一倍，起身時體力也多兩成。' },
   farmer: { n: '農婦和孩子', icon: 'farm', w: 1, at: [-13.3, -17.3], act: 'tend', d: '開一塊菜園，多養得起 4 名守軍。' },
   mason: { n: '石匠', icon: 'mason', at: [-6.2, -11], act: 'melee', d: '替你補強大門，城門耐久多 120。' },

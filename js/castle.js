@@ -303,7 +303,7 @@ export function updateGate(P, S, t) {
   P.doors.forEach((d, i) => { d.rotation.y = S.day ? (i ? 1 : -1) * 1.75 : S.shake > 0 ? Math.sin(t * 60) * .02 : 0; d.rotation.x = S.doorHp <= 0 ? -Math.PI / 2 * .97 : 0; if (S.doorHp <= 0) d.rotation.y = 0; });
   const open = S.day ? 1 : Math.max(0, 1 - Math.max(0, S.t - (S.t0 || 0) - 1.2)); P.outer.forEach((d, i) => { const out = S.barbHp <= 0; d.rotation.set(out ? -Math.PI / 2 * .97 : 0, out ? 0 : (i ? -1 : 1) * 1.6 * open, 0); });
   P.city.forEach((d, i) => { const out = S.cityHp <= 0; d.rotation.set(out ? -Math.PI / 2 * .97 : 0, out ? 0 : (i ? -1 : 1) * 1.6 * open, 0); }); P.grilles.forEach((o, i) => o.position.y = Math.max(open, i && S.arch ? S.arch[i === 1 ? 1 : 0] : 0) * 3.05);
-  if (P.kd) { const h = S.hero, near = h && Math.hypot(h.x - P.kd.x, h.z - P.kd.z) < 3.2, shut = !S.day && !near && S.foes.some(f => !f.dead && f.zone === 'yard'); P.shut = (P.shut || 0) + ((shut ? 1 : 0) - (P.shut || 0)) * .12; P.keep.forEach((d, i) => { d.rotation.y = (i ? 1 : -1) * 1.75 * (1 - P.shut); }); } // 敵人進了內院就關上，城主走近時打開
+  if (P.kd) { const near = S.heroes && S.heroes.some(h => Math.hypot(h.x - P.kd.x, h.z - P.kd.z) < 3.2), shut = !S.day && !near && S.foes.some(f => !f.dead && f.zone === 'yard'); P.shut = (P.shut || 0) + ((shut ? 1 : 0) - (P.shut || 0)) * .12; P.keep.forEach((d, i) => { d.rotation.y = (i ? 1 : -1) * 1.75 * (1 - P.shut); }); } // 敵人進了內院就關上，英雄走近時打開
   const p = P.flag.geometry.attributes.position, k = Math.max(0, S.flag / 100); for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, Math.sin(x * 2.4 - t * 5) * .16 * x); } p.needsUpdate = true; P.flag.position.y = 2 + 6.9 * k;
 }
 

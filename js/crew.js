@@ -71,7 +71,7 @@ export function travel(m, p, dt, r = .15, sp = 3.9) {
 }
 
 // ---- 工作單 ----
-const alive = f => !f.dead, inGate = f => alive(f) && f.zone === 'field' && abs(f.x) < 2.2 && f.z < -1.5, ramIn = () => G.teams.some(t => t.kind === 'ram' && t.z < -.8), mine = p => { const h = G.hero; return !(h.down > 0) && abs(h.y - p.y) < 1 && hypot(h.x - p.x, h.z - p.z) < 1.9; }; // 城主在那裡，就讓給城主
+const alive = f => !f.dead, inGate = f => alive(f) && f.zone === 'field' && abs(f.x) < 2.2 && f.z < -1.5, ramIn = () => G.teams.some(t => t.kind === 'ram' && t.z < -.8), mine = p => { return G.heroes.some(h => !(h.down > 0) && !h.stag && abs(h.y - p.y) < 1 && hypot(h.x - p.x, h.z - p.z) < 1.9); }; // 英雄在那裡，就讓給英雄
 const SHOUT = { push: '我去推雲梯！', fight: '擋住他們！', stone: '丟石頭！', drop: '砸他們！', sap: '他們在挖牆，砸爛那座木棚！', door: '我去修門！', keep: '我去補塔門！', winch: '放閘門！', bal: '弩砲交給我！', cat: '投石車交給我！' };
 /** 要攔住 f，該站到哪裡。 */
 const meet = f => ({ x: f.x, y: f.zone === 'yard' || f.zone === 'stairs' ? 0 : f.zone === 'B' ? BARB.h : f.zone === 'C' ? CITY.h : isSide(f.zone) ? SIDE.h : wallTop(), z: f.zone === 'stairs' ? min(f.z, -6 - LAY.run) : f.zone === 'yard' || f.zone === 'B' || f.zone === 'C' || isSide(f.zone) || bayOf(f) !== null ? f.z : min(f.z, -4.4) });
@@ -164,10 +164,10 @@ export function work(m, dt) {
   return true;
 }
 
-// ---- 攻城器具：有人操作才會動。k 是上弦時間的倍率，城主比較快 ----
+// ---- 攻城器具：有人操作才會動。k 是上弦時間的倍率，英雄比較快 ----
 const V = 58, inRange = f => alive(f) && f.z > 9 && f.z < 58;
 export function operate(e, o, dt, k) { (e.kind === 'bal' ? ballista : catapult)(e, o, dt, k); }
-const count = (o, big) => { if (o === G.hero) G.shakeHit = .12; else G.crewDid[big] = (G.crewDid[big] || 0) + 1; };
+const count = (o, big) => { if (o.hero) { if (o === G.sel || !o.auto) G.shakeHit = .12; } else G.crewDid[big] = (G.crewDid[big] || 0) + 1; };
 function ballista(b, o, dt, k) { // 一箭穿過好幾個人，所以找排成一直線的
   b.load = min(1, b.load + dt / (3.4 * k)); b.pick = (b.pick || 0) - dt;
   if (!b.f || !inRange(b.f) || b.pick < 0) { b.pick = 1; let s0 = 0; b.f = null; for (const f of G.foes) if (inRange(f)) { const dx = f.x - b.x, dz = f.z - b.z, d = hypot(dx, dz); let s = 1 + (f.armor ? 1.5 : 0) + (f.team ? 1 : 0) - d * .01; for (const q of G.foes) if (q !== f && inRange(q)) { const u = (q.x - b.x) * dx / d + (q.z - b.z) * dz / d, v = abs((q.x - b.x) * dz / d - (q.z - b.z) * dx / d); if (v < .7 && abs(u - d) < 6) s++; } if (s > s0) { s0 = s; b.f = f; } } }
@@ -181,7 +181,7 @@ function catapult(b, o, dt, k) { // 找人最多的一團，算好他們走到�
   b.load = min(1, b.load + dt / (6.5 * k)); b.pick = (b.pick || 0) - dt; const ok = f => alive(f) && f.z > 13 && f.z < 58;
   if (!b.f || !ok(b.f) || b.pick < 0) { b.pick = .8; let s0 = 0; b.f = null; for (const f of G.foes) if (ok(f)) { let s = f.team && f.team.kind === 'ram' ? 3 : f.team && f.team.kind === 'treb' ? 6 : 0; for (const q of G.foes) if (ok(q) && hypot(q.x - f.x, q.z - f.z) < BR) s += q.armor ? 1.6 : 1; if (s > s0) { s0 = s; b.f = f; } } }
   if (!b.f) return; const T = 2.6, x = b.f.x + b.f.vx * T, z = b.f.z + b.f.vz * T, yaw = atan2(x - b.x, z - b.z); b.yaw = turn(b.yaw, yaw, dt * 1.1);
-  if (b.load >= 1 && abs(b.yaw - yaw) < .04) { b.load = 0; b.swing = 1; const y0 = b.y + 4, ox = b.x + sin(yaw), oz = b.z + cos(yaw), e = () => (random() + random() - 1) * (o === G.hero ? .5 : 1.1); G.boulders.push({ x: ox, y: y0, z: oz, vx: (x + e() - ox) / T, vz: (z + e() - oz) / T, vy: (X.GRAV * T * T / 2 - y0) / T, by: o, r: .52 * stoneK() }); hooks.sfx('catapult'); count(o, 'cat'); }
+  if (b.load >= 1 && abs(b.yaw - yaw) < .04) { b.load = 0; b.swing = 1; const y0 = b.y + 4, ox = b.x + sin(yaw), oz = b.z + cos(yaw), e = () => (random() + random() - 1) * (o.hero ? .5 : 1.1); G.boulders.push({ x: ox, y: y0, z: oz, vx: (x + e() - ox) / T, vz: (z + e() - oz) / T, vy: (X.GRAV * T * T / 2 - y0) / T, by: o, r: .52 * stoneK() }); hooks.sfx('catapult'); count(o, 'cat'); }
 }
 function boulders(dt) {
   const K = stoneK(), BR = BR0 * (.5 + K / 2);
