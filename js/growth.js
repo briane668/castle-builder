@@ -64,7 +64,7 @@ export function earn(h, n) {
   if (!h.auto || level(h) >= TOP) return; const l = level(h); me(h).xp += n; const q = level(h); if (q === l) return; h.look = null;
   hooks.alert(`${h.name}升到 ${q} 級`); hooks.say(h, `${q} 級！`, 'gold'); hooks.sfx('heroCombo3', h); for (let i = 0; i < 3; i++) hooks.fx('spark', h.x, h.y + 1.4 + i * .5, h.z);
 }
-export const worth = f => f.boss ? 10 : f.huge || f.armor ? 3 : 1;
+export const worth = f => f.boss ? 10 : f.huge || f.armor || f.kind === 'boar' ? 3 : 1;
 /** 修好的耐久湊滿 40 點換 1 點經驗。 */
 export function mended(h, q) { h.mendN = (h.mendN || 0) + q; if (h.mendN >= 40) { h.mendN -= 40; earn(h, 1); } }
 /** 守住一波：四個人都有。 */

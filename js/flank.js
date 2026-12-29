@@ -20,7 +20,7 @@ export const tell = f => f ? ' ' + [['L', '西'], ['R', '東']].filter(([k]) => 
 export function muster(q, f) {
   if (!f) return; const cut = (kind, n, s) => { const L = q.filter(o => o.kind === kind && !o.fs && !o.boss); for (let i = 0; i < n && L.length > 2; i++) { const o = L.splice(L.length * (i * .37 % 1) | 0, 1)[0]; o.fs = s; o.x = s * rnd(16, 27); } };
   const all = k => q.filter(o => o.kind === k).length, m = all('militia'), h = all('shield'), b = all('bow');
-  for (const s of [-1, 1]) { const n = f[s < 0 ? 'L' : 'R']; if (!n) continue; for (let i = 0; i < n; i++) q.push({ t: 4 + i * 9 + random() * 3, team: 'ladder', fs: s, x: s * 25 }); cut('militia', min(m * .2, 5 + 5 * n) | 0, s); cut('shield', min(h * .2, 4 * n) | 0, s); cut('bow', min(b * .25, 1 + 2 * n) | 0, s); cut('berserk', all('berserk') * .2 | 0, s); cut('goblin', all('goblin') * .25 | 0, s); }
+  for (const s of [-1, 1]) { const n = f[s < 0 ? 'L' : 'R']; if (!n) continue; for (let i = 0; i < n; i++) q.push({ t: 4 + i * 9 + random() * 3, team: 'ladder', fs: s, x: s * 25 }); cut('militia', min(m * .2, 5 + 5 * n) | 0, s); cut('shield', min(h * .2, 4 * n) | 0, s); cut('bow', min(b * .25, 1 + 2 * n) | 0, s); cut('berserk', all('berserk') * .2 | 0, s); cut('goblin', all('goblin') * .25 | 0, s); cut('flayed', all('flayed') * .2 | 0, s); }
 }
 const live = f => !f.dead, crew = s => G.teams.filter(t => t.fs === s && (t.crew.length || !((t.idle || 0) > 15)));
 const FOE = (s, lad) => G.foes.filter(o => live(o) && o.fs === s && o.zone === 'field' && !o.team && o.lad === lad);
@@ -63,7 +63,7 @@ function street(f, sp, dt, h) {
   if (h.go(f, x, z, sp, dt) || hypot(f.x - x, f.z - z) < .5) f.way.shift();
 }
 /** 被擠到的人不能穿過外城的側牆。回傳 true 代表這個人歸側面管，不套用正面的限制。 */
-export function hold(f) { if (!f.fs) return false; if (LAY.city && !f.way && f.z < SIDE.cz + 2.5) f.x = f.fs * max(abs(f.x), SIDE.x + SIDE.t + (f.lad ? .5 : 1.6)); return true; }
+export function hold(f) { if (!f.fs) return false; if (LAY.city && !f.way && f.z < SIDE.cz + 2.5) f.x = f.fs * max(abs(f.x), SIDE.x + SIDE.t + (f.lad ? .5 : 1.6)); else if (!LAY.city && !f.way && f.z < -5 && abs(f.x) > SIDE.x - 1.5) f.x = f.fs * max(abs(f.x), SIDE.foe[0] - .38); return true; }
 /** 巡牆的人開戰後守自己那一側：一架梯子去一個人，從牆頂往梯上丟石頭；有人爬上來就躲進塔裡。回傳 true 代表這一格有事做。 */
 export function watch(o, dt, walk) {
   const s = sign(o.x); if (G.day || !alarmed(s)) return false; if (G.foes.some(f => live(f) && f.zone === zoneOf(s))) o.hide = G.t + 6; const up = o.hide > G.t, /* 敵人一個接一個上來，別在空檔跑出去 */ go = z => walk(o, o.x, z, up ? 3.6 : 2.8), first = z => !G.watch.some(q => q !== o && sign(q.x) === s && abs(q.z - z) + (q.b > 0 ? 0 : .01) < abs(o.z - z)), rest = () => { o.act = 'melee'; o.yaw = turn(o.yaw, s * PI / 2, dt * 5); return true; };
@@ -74,7 +74,7 @@ export function watch(o, dt, walk) {
 }
 /** 爬梯的一格。回傳 true 代表翻上牆頂了。 */
 export function climb(f, l) {
-  f.yaw = -l.fs * PI / 2; f.x = l.x + l.fs * -.35 + (l.tx - l.x) * f.s; f.z = l.z; f.y = f.s * (l.h - .1); if (f.s < 1) return false;
+  f.yaw = -l.fs * PI / 2; f.x = l.x + l.fs * (l.rubble ? -.35 : .35 - .7 * max(0, (f.s - .92) / .08)) /* 人在梯子外側，最後一步才跨進來 */ + (l.tx - l.x) * f.s; f.z = l.z; f.y = f.s * (l.h - .1); if (f.s < 1) return false;
   l.over = (l.over || 0) + 1; f.zone = l.side; f.y = SIDE.h; f.x = l.fs * (SIDE.walk + .1); if (l.over % 4 === 0) { hooks.fx('chip', l.tx, f.y + 1, l.z); hooks.sfx('stone', f); } return true;
 }
 /** 上了側牆：先打牆上的人，沒人了就從牆內的木梯下去。 */

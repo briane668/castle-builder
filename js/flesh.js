@@ -1,8 +1,10 @@
 // 模型真的會破：傷口把衣服、皮膚、盔甲挖掉一塊，露出裡面的肌肉、肋骨、頭骨。傷口的資料在 gore.js 的 hole()，這裡只管畫。
+import { WEAPON } from './weapon.js';
 import * as T from '../lib/three.module.min.js';
 import { HEADS } from './horrors.js';
+import { HELM_NAME } from './helms.js';
 /** meat 是裡面的部位；unit 是三個方向同尺度的部件（頭、手上的東西），其餘的 y 是沿著骨頭 0～1。 */
-export const LAYER = { meat: new Set(['mbody', 'mribs', 'mskull', 'mbrain', 'mflesh', 'mbone', 'mstump', 'mwaist']), unit: new Set(['head', 'hair', 'kettle', 'great', 'hood', 'scrap', 'foot', 'sabaton', 'bascinet', 'visored', 'sallet', 'armet', 'aventail', 'ostrich', 'couter', 'poleyn', 'band', 'mskull', 'mbrain', 'mstump', 'mwaist', 'quiver', 'arrow', 'sword', 'axe', 'cleaver', 'maul', 'spear', 'halberd', ...HEADS]) };
+export const LAYER = { meat: new Set(['mbody', 'mribs', 'mskull', 'mbrain', 'mflesh', 'mbone', 'mstump', 'mwaist']), unit: new Set(['head', 'hair', 'kettle', 'great', 'hood', 'scrap', 'foot', 'sabaton', 'bascinet', 'visored', 'sallet', 'armet', 'aventail', 'ostrich', 'couter', 'poleyn', 'band', 'mskull', 'mbrain', 'mstump', 'mwaist', 'quiver', 'arrow', 'scrapBucket', 'scrapCage', 'scrapSkull', 'scrapMaw', ...Object.keys(HELM_NAME), ...Object.keys(WEAPON), ...HEADS]) };
 const hash = (x, y, z) => { const q = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5; return q - Math.floor(q); };
 export function fleshParts({ merge, lathe, at, tint, box, paint }) {
   const C = (h, k = 1) => new T.Color(h).multiplyScalar(k), RED = 0x9a1a16, FAT = 0xd9a77a, BONE = 0xe3d6b8;

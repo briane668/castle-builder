@@ -1,7 +1,8 @@
 // 命中反應：倒下的人用關節物理，頭盔、盾牌、武器會脫手飛出去。純規則，不碰畫面。
 import { LAY, floors } from './layout.js';
 import { r2 } from './util.js';
-import { SCALE as K, HIT, shieldOf } from './pose.js';
+import { SCALE as K, HIT, shieldOf, tip } from './pose.js';
+import { WEAPON, wield, howOf, MARKS } from './weapon.js';
 import { G, hooks, solid, hurtFoe } from './game.js';
 import { nextMove, MOVES } from './moves.js';
 import { split, bleed, wound } from './gore.js';
@@ -53,11 +54,12 @@ export function ragdoll(A, dt) {
 
 // ---- 近戰的打擊 ----
 /** 出手：rate 是 swing 每秒走多快。武器真的揮到了才執行 fn。 */
-export function blow(A, rate, fn) { A.swing = .01; A.poise = 1.6; nextMove(A); if (!A.beast) hooks.sfx(A.orc ? 'orcSwing' : 'swing', A); A.blow = { t: HIT / rate, fn }; }
+export function blow(A, rate, fn) { A.swing = .01; A.poise = 1.6; A.balk = 0; nextMove(A); if (!A.beast) hooks.sfx(A.orc ? 'orcSwing' : 'swing', A); A.blow = { t: HIT / rate, fn }; }
 /** 揮出去的武器落下、被打退的人滑行、命中的亮光退掉。每一格每人呼叫一次。 */
 export function land(A, dt) {
   if (A.poise) A.poise = max(0, A.poise - dt * .5); if (A.parry) A.parry = max(0, A.parry - dt / .38);
   if (A.flash) A.flash = max(0, A.flash - dt / .13);
+  if (A.stick > 0) { A.stick -= dt; if (A.held && A.swing) A.swing = A.held; if (A.stick > 0) return; A.held = 0; } // 砍中的一瞬間兩個人都頓住，才有砍進去的感覺
   const b = A.blow; if (b) { if (A.dead || A.kd > 0) A.blow = null; else if ((b.t -= dt) <= 0) { A.blow = null; b.fn(); } }
   const v = A.shove; if (!v) return; if (A.dead || hypot(v.x, v.z) < .4) { A.shove = null; return; }
   const x = A.x + v.x * dt, z = A.z + v.z * dt, k = 1 - min(1, dt * 10); v.x *= k; v.z *= k; if (A.zone === 'yard' || A.zone === 'field' ? !solid(x, A.y + 1, z) : floors(x, z).some(f => abs(f[0] - A.y) < .3)) { A.x = x; A.z = z; } else A.shove = null;
@@ -68,6 +70,30 @@ export function shove(A, dx, dz, m) { if (A.huge) m *= .25; A.shove = A.zone ===
 /** 依對方出的招，把人打得往那一邊歪。 */
 export const knockAside = (f, by) => { const m = by.swing && MOVES[by.move]; if (m) f.jolt = m.side * .95; };
 export function gash(A, x, y, z, dx = 0, dz = 0, block = 0, how) { if (!block) wound(A, x, y, z, dx, dz, how); A.flash = block ? .5 : 1; if (block) A.parry = 1; hooks.fx(block ? 'chip' : A.armor ? 'spark' : 'blood', x, y, z, dx, dz); }
+
+/** 兵器在 (dx, dz) 方向打到 A 的哪一點：照揮砍的高度和左右，貼在他身體的表面上。 */
+function touch(by, A, dx, dz) {
+  const w = by.hero ? null : WEAPON[wield(by)], r = w && w.edge ? w.edge[1] * .85 : w ? 1.2 : by.hero ? .75 : .4, Z = A.size || 1, q = by.beast ? [by.x + dx, by.y + .8, by.z + dz] : tip(by, HIT, r), side = max(-.22, min(.22, (q[0] - A.x) * dz - (q[2] - A.z) * dx));
+  return [A.x - dx * .27 * Z + dz * side, max(A.y + (A.beast ? .5 : .95) * Z, min(A.y + (A.beast ? 1.1 : 2.15) * Z, q[1])), A.z - dz * .27 * Z - dx * side];
+}
+/** 穿著板甲或布面鐵甲，刀砍上去是金屬聲。 */
+const plated = A => A.armor || A.mine && !A.bare && (A.hero ? A.gear > 1 : A.kind === 'sword' && (A.tier || 0) > 1);
+/**
+ * 近戰打中的那一刻。kind：hit 打進身體、shield 被盾擋下、parry 被兵器架開。
+ * 兩個人都頓一下，血和火花從接觸的那一點、順著刀走的方向噴出去，聲音照兵器和對方的盔甲分開；沒打進去的兵器會彈回來。
+ */
+export function bite(by, A, kind = 'hit', o = {}) {
+  const l = hypot(A.x - by.x, A.z - by.z), dx = l > .05 ? (A.x - by.x) / l : sin(by.yaw), dz = l > .05 ? (A.z - by.z) / l : cos(by.yaw), how = o.how || howOf(by), hard = plated(A), m = MOVES[by.move], side = m ? m.side : 0, fx = dx * .55 + dz * side * .8, fz = dz * .55 - dx * side * .8;
+  let [x, y, z] = touch(by, A, dx, dz); if (kind === 'shield' && A.j) { const s = shieldOf(A); x = (x + s.x) / 2; y = (y + s.y) / 2; z = (z + s.z) / 2; }
+  if (kind === 'hit') {
+    gash(A, x, y, z, dx, dz, 0, { by, arm: o.arm || MARKS[how], big: o.big }); if (!hard || how === 'bash' || o.big) hooks.fx(A.beast || !hard ? 'cut' : 'spurt', x, y, z, fx, fz); if (hard) hooks.fx('spark', x, y, z, fx, fz);
+    hooks.sfx(hard ? 'cutPlate' : how === 'bash' ? 'bash' : how === 'stab' ? 'stab' : 'cut', A);
+  } else { gash(A, x, y, z, -dx, -dz, 1); if (kind === 'parry') hooks.fx('spark', x, y, z, -dx * .4 + dz * side * .5, -dz * .4 - dx * side * .5); hooks.sfx(kind === 'parry' ? 'sword' : 'cutShield', A); by.balk = 1; }
+  const t = (kind === 'hit' ? how === 'bash' || by.huge ? .095 : how === 'chop' ? .085 : .07 : .05) + (o.big ? .03 : 0); if (by.swing) { by.stick = t; by.held = max(by.swing, HIT + .01); } if (!A.huge) { A.stick = max(A.stick || 0, t * .8); if (A.swing && !A.held) A.held = A.swing; }
+  return [dx, dz];
+}
+/** 被打得往後踉蹌一步，出到一半的招不會因此取消。 */
+export function reel(A, dx, dz, m) { if (A.dead || A.huge || A.team || A.zone !== 'yard' && A.zone !== 'field' && abs(dx) < .7) return; const b = A.blow; shove(A, dx, dz, m); A.blow = b; }
 
 // ---- 脫手的裝備 ----
 function toss(A, k, joint, vx, vy, vz, o = {}) { const j = joint * 3, s = sin(A.yaw), c = cos(A.yaw); G.props.push({ k, src: A, x: A.j[j], y: A.j[j + 1], z: A.j[j + 2], vx, vy, vz, u: [0, 1, 0], r: [s, 0, c], w: [r2(9), r2(5), r2(9)], ...o }); if (G.props.length > 260) G.props.shift(); }

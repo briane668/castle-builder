@@ -2,7 +2,7 @@
 import { AudioManager, CATS } from './audio.js';
 export const audio = new AudioManager(), snd = audio; audio.preload();
 export const unlock = () => audio.unlock(), toggle = () => audio.toggle();
-const FIGHT = new Set(['sword', 'swing', 'step', 'hit', 'metal', 'shield', 'clang', 'pierce', 'bow', 'xbow', 'die', 'groan', 'dirt', 'splinter', 'heavy', 'ouch', 'orcOuch', 'slay', 'slice', 'squelch']);
+const FIGHT = new Set(['sword', 'swing', 'step', 'hit', 'metal', 'shield', 'clang', 'pierce', 'bow', 'xbow', 'die', 'groan', 'dirt', 'splinter', 'heavy', 'ouch', 'orcOuch', 'slay', 'slice', 'squelch', 'cut', 'stab', 'bash', 'cutPlate', 'cutShield']);
 /** 事件歸哪個音量滑桿，沒列的算武器。 */
 const CAT = {}; for (const [c, L] of Object.entries({ orc: 'orcOuch groan horde snarl step', buildings: 'wood crash impact chain latch build ladder stone hammer splinter anvil saw mill gateHit gateBreak wallHit wallFall upgrade', ui: 'coin buy poor click', battle: 'tocsin march bell breach alarm cry horn waveStart victory waveWon defeat' })) for (const k of L.split(' ')) CAT[k] = c;
 /** 同一個素材在幾個時間點各敲一下。 */
@@ -15,7 +15,11 @@ export const BIND = {
   bow: [['bow_release', 1.3], ['arrow_whoosh', .4, { delay: .05 }]], xbow: [['bow_release', 1.2, { rate: .72 }], ['arrow_shield_impact', .3, { rate: 1.5 }], ['arrow_whoosh', .4, { delay: .04 }]],
   volley: [...beat([0, .05, .11, .18], 'bow_release', 1, { as: 'volley', cap: 8 }), ...beat([.08, .16, .3, .45], 'arrow_whoosh', .6, { rate: .85, as: 'volleyAir', cap: 8 })],
   hit: [['arrow_flesh_impact', .8]], pierce: [['arrow_flesh_impact', .8, { rate: .9 }], ['metal_clash', .4, { rate: 1.25, len: .14 }]], metal: [['metal_clash', .4, { rate: 1.3, len: .16 }]], shield: [['arrow_shield_impact', .9]],
-  swing: [['sword_swing', .4]], sword: [['metal_clash', .6]], clang: [['metal_clash', .8]], heavy: [['orc_footstep', .9, { rate: .72 }]], dirt: [['orc_footstep', .3, { rate: 1.5 }]], splinter: [['arrow_shield_impact', .9, { rate: .8 }], ['arrow_shield_impact', .6, { rate: 1.3, delay: .07 }]],
+  swing: [['sword_swing', .4]], sword: [['metal_clash', .7]],
+  // 近戰命中：砍進肉裡、砍在鐵甲上、砸中、捅進去、劈在木盾上，各有各的聲音
+  cut: [['arrow_flesh_impact', 1.15, { rate: .78 }], ['sword_swing', .5, { rate: 1.35, len: .16 }], ['orc_footstep', .45, { rate: 1.1 }]], stab: [['arrow_flesh_impact', 1.2, { rate: .92 }], ['arrow_flesh_impact', .6, { rate: .6, delay: .05 }]],
+  bash: [['orc_footstep', .95, { rate: .82 }], ['arrow_flesh_impact', .9, { rate: .6 }], ['arrow_shield_impact', .3, { rate: .7 }]], cutPlate: [['metal_clash', .55, { rate: .86, len: .3 }], ['arrow_shield_impact', .6, { rate: .72 }], ['arrow_flesh_impact', .4, { rate: .7 }]],
+  cutShield: [['arrow_shield_impact', 1, { rate: .74 }], ['gate_hit', .22, { rate: 1.9, len: .16 }]], clang: [['metal_clash', .8]], heavy: [['orc_footstep', .9, { rate: .72 }]], dirt: [['orc_footstep', .3, { rate: 1.5 }]], splinter: [['arrow_shield_impact', .9, { rate: .8 }], ['arrow_shield_impact', .6, { rate: 1.3, delay: .07 }]],
   slay: [['arrow_flesh_impact', 1.2, { rate: .7 }], ['sword_swing', .5, { rate: .85 }]], slice: [['sword_swing', .8, { rate: 1.3 }], ['arrow_flesh_impact', .9, { rate: .85, delay: .04 }]], squelch: [['arrow_flesh_impact', 1.2, { rate: .6 }], ['orc_footstep', .5, { rate: 1.3, delay: .06 }]], head: [['arrow_flesh_impact', 1.1, { rate: .8 }], ['arrow_shield_impact', .7, { rate: 1.2 }]],
   ballista: [['bow_release', 1.8, { rate: .5 }], ['arrow_shield_impact', 1, { rate: .6 }], ['arrow_whoosh', .8, { rate: .75 }]], catapult: [['gate_hit', .6, { rate: .85, len: .3 }], ['sword_swing', 1.2, { rate: .6, delay: .06 }]],
   // 人聲：獸人的悶哼升高，像一般人
@@ -36,7 +40,7 @@ export const BIND = {
   horn: [['wave_start', .8, { rate: 1.12, spread: 0, as: 'horn', cap: 1 }]], waveStart: [['wave_start', 1, { spread: 0, cap: 1 }]], waveWon: [['victory', .9, { spread: 0, cap: 1 }]], victory: [['victory', .7, { len: 1.3, spread: 0, as: 'fanfare', cap: 1 }]], defeat: [['defeat', 1, { spread: 0, cap: 1 }]],
 };
 for (const k of ['orcSwing', 'orcRoar']) CAT[k] = 'orc'; FIGHT.add('orcSwing').add('orcRoar');
-const GAP = { groan: 240, ouch: 130, orcOuch: 130, snarl: 1300, orcRoar: 1300, orcSwing: 160, swing: 70, step: 130, gateHit: 90 };
+const GAP = { groan: 240, ouch: 130, orcOuch: 130, snarl: 1300, orcRoar: 1300, orcSwing: 160, swing: 70, cut: 55, bash: 70, cutPlate: 60, cutShield: 60, step: 130, gateHit: 90 };
 /** pan 是聲音的方位：-1 在畫面左邊，1 在右邊。 */
 export function play(k, pan = 0, power = 1) { // 名稱尾巴的 1～3 是英雄第幾劍，越大越重
   const w = +(/^hero\D+(\d)$/.exec(k) || [0, 1])[1], own = k.startsWith('hero') || k === 'head'; k = k.replace(/\d$/, ''); const b = BIND[k];

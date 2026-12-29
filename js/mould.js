@@ -8,7 +8,7 @@ import { bornFoe } from './game.js';
 export const CLIP = { walk: [0, 16], idle: [16, 8], roar: [24, 8] }, FRAMES = 32;
 /** 站著呼吸一次幾秒、吼一聲幾秒。 */
 export const BREATH = Math.PI * 2 / 1.7, ROAR = .75;
-const SHINY = /^(scrap|cleaver|axe|spear|plates|kettle|great|sword|cuirass|fauld|bascinet)/, RAGS = /^tatters/;
+const SHINY = /^(scrap|cleaver|axe|spear|plates|kettle|great|sword|hook|mace|cuirass|fauld|bascinet)/, RAGS = /^tatters/;
 
 /** cast：[{ kind, seed, spear }]。回傳每個人的遠近兩種模型，和共用的動作貼圖。 */
 export function castMoulds(cast) {

@@ -1,5 +1,6 @@
 // 揮砍的招式。純數學：每一招是幾個關鍵姿勢，pose.js 照它擺身體，trail.js 照它畫刀光。
 // 位置以兩肩中間為原點，+z 正面、+x 人物的左手邊，單位公尺。
+import { WEAPON, wield } from './weapon.js';
 const { sin, PI, hypot, max, min } = Math;
 /** 揮砍的節奏（swing 走 0～1）：WIND 蓄滿力，走到 HIT 才碰到人，THRU 帶過去，最後收回。傷害和畫面都用這個時間點。 */
 export const HIT = .36, WIND = .2, THRU = .48;
@@ -35,7 +36,7 @@ const blend = (a, b, u) => ({ h: mix3(a.h, b.h, u), b: unit(mix3(a.b, b.b, u)), 
 function hold(A) { const one = !A.spear && !A.two && !A.huge && (A.orc || !A.fast), idle = A.spear && !A.shield ? CARRY : A.huge ? SHOULDER : one ? A.orc ? DRAG : LOW : REST; if (!A.poise && !A.parry) return idle; const p = A.poise || 0, base = blend(idle, A.spear ? LEVEL : A.huge ? SHOULDER : one ? A.orc ? RAISE : GUARD : READY, min(1, p * 2)); return A.parry && !A.shield ? blend(base, PARRY, min(1, A.parry * 2)) : base; }
 /** A 揮到 w 時的樣子。 */
 export function moveAt(A, w = A.swing) {
-  const rest = hold(A); if (!w || w >= 1) return rest; const M = MOVES[A.move] || MOVES[A.spear ? A.shield ? 'over' : 'thrust' : 'chop'], [a, b, c] = M.k;
+  const rest = hold(A); if (!w || w >= 1) return rest; if (A.balk && w > HIT) { const M = MOVES[A.move] || MOVES.chop, u = (w - HIT) / (1 - HIT), k = min(1, u * 5); return u < .2 ? blend(M.k[1], M.k[0], .42 * (1 - (1 - k) ** 2)) : blend(blend(M.k[1], M.k[0], .42), rest, (u - .2) / .8); } /* 被擋下：兵器彈回來，不會穿過去 */ const M = MOVES[A.move] || MOVES[A.spear ? A.shield ? 'over' : 'thrust' : 'chop'], [a, b, c] = M.k;
   if (w < WIND) { const u = w / WIND; return blend(rest, a, sin(u * PI / 2)); }
   if (w < HIT) { const u = (w - WIND) / (HIT - WIND); return blend(a, b, u ** 1.7); }
   if (w < THRU) { const u = (w - HIT) / (THRU - HIT); return blend(b, c, 1 - (1 - u) ** 2); }
@@ -46,7 +47,7 @@ export const grip = A => A.shield || !A.swing && !A.spear && !A.two ? null : (MO
 /** 每種兵器會用的招，輪流出，不會一直重複同一招。 */
 const SETS = { spear: ['thrust'], shieldSpear: ['over'], halberd: ['reap', 'smash', 'thrust'], heavy: ['smash', 'slash', 'back'], axe: ['chop', 'slash', 'back', 'smash'], shield: ['chop', 'slash', 'stab'], sword: ['slash', 'back', 'stab', 'chop'], tool: ['chop'], maul: ['smash', 'reap'], twin: ['slash', 'back', 'chop'] };
 export function nextMove(A) {
-  const L = SETS[A.huge ? 'maul' : A.fast ? 'twin' : A.cls === 'halberd' ? 'halberd' : A.cls === 'spear' || A.spear ? A.shield ? 'shieldSpear' : 'spear' : A.mine && A.kind !== 'sword' ? 'tool' : A.shield ? 'shield' : A.armor ? 'heavy' : A.mine ? 'sword' : 'axe'];
+  const w = !A.spear && !A.huge && !A.fast && WEAPON[wield(A)], L = w && w.set ? A.shield ? w.set.filter(k => !['reap', 'smash', 'lunge'].includes(k)) : A.armor && !A.mine ? [...w.set, 'smash'] : w.set : SETS[A.huge ? 'maul' : A.fast ? 'twin' : A.cls === 'halberd' ? 'halberd' : A.cls === 'spear' || A.spear ? A.shield ? 'shieldSpear' : 'spear' : A.mine && A.kind !== 'sword' ? 'tool' : A.shield ? 'shield' : A.armor ? 'heavy' : A.mine ? 'sword' : 'axe'];
   const i = L.indexOf(A.move), n = Math.floor(Math.random() * (L.length - (i >= 0 && L.length > 1 ? 1 : 0))); return A.move = L[i >= 0 && n >= i && L.length > 1 ? n + 1 : n];
 }
 

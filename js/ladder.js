@@ -1,8 +1,9 @@
 // 雲梯：架好就一直靠在牆上。梯口有守軍擋著，敵人要先打倒他才翻得過去，後面的人只能掛在梯上挨箭。純規則。
 import { LAY, SIDE, CITY, wallTop } from './layout.js';
 import { S, G, hurtFoe, killFoe } from './game.js';
+import { RUNG } from './pose.js';
 import { slant } from './city.js';
-const { abs, hypot } = Math;
+const { abs, hypot, max, min } = Math;
 
 /** 守這架雲梯的梯口要站在哪裡。 */
 export const rungTop = (l, dx = 0) => l.fs ? { x: l.fs * SIDE.walk, y: SIDE.h, z: (l.wz ?? l.z) + dx } : ({ x: l.x + dx, y: l.city ? CITY.h : wallTop(), z: l.city ? CITY.z - .5 : -4.55 });
@@ -20,6 +21,8 @@ export function doorman(l) { let b = null, d = 1.15; for (const m of [...S.men, 
 export function facing(m) { for (const l of G.ladders) if (l.up >= 1 && !l.rubble && by(m, l) < 1.15) { const f = topMan(l); if (f) return f; } return null; }
 /** 爬多快。外城牆的斜腳讓梯子架得更斜，爬起來更遠。 */
 export const pace = l => 1 / (l.city ? slant() : 1);
+/** 手腳要對準這架梯子的梯級：間距、斜度，還有停下來時把手腳收回梯級上。 */
+export function cling(f, l, dt) { const n = Math.round(l.len / RUNG); f.rung = l.h / n; f.rungs = n - 1; f.slope = abs(l.fs ? l.tx - l.x : l.tz - (l.foot ?? LAY.ladderFoot)) / l.h; f.away = .35; f.cling = f.vy ? max(0, (f.cling || 0) - dt * 6) : min(1, (f.cling || 0) + dt * 5); }
 /** 把梯上的人全部搖下去，梯子還在。梯腳的人摔得輕，爬起來再上。回傳搖下幾個。 */
 export function shake(l, who) { const L = riders(l); for (const f of L) if (f.s < .4 || f.boss) { Object.assign(f, { zone: 'field', y: 0, x: f.x + (l.fs || 0) * 1.5, z: f.z + (l.fs ? 0 : 1.5), lad: null, goal: l.fs ? 'flank' : 'climb', kd: 2.2, perch: 0 }); hurtFoe(f, f.boss ? 60 : 15, who); } else killFoe(f, who); return L.length; }
 
@@ -30,4 +33,4 @@ export function drop(l) {
 }
 /** 地上的梯子還有沒有人會來扛。等太久沒人來，排隊的人就改攻城門。 */
 export const usable = t => t.kind === 'ladder' && !t.fs && (t.crew.length > 0 || !((t.idle || 0) > 15));
-export const carriers = t => f => !f.dead && !f.team && !f.boss && f.zone === 'field' && f.goal !== 'flee' && !f.way && (f.fs || 0) === (t.fs || 0) && !f.ret && (f.kind === 'militia' || t.kind === 'ladder' && f.kind !== 'bow' && f.kind !== 'berserk' && f.kind !== 'goblin' && f.kind !== 'drum' && !f.beast && !f.huge);
+export const carriers = t => f => !f.dead && !f.team && !f.boss && f.zone === 'field' && f.goal !== 'flee' && !f.way && (f.fs || 0) === (t.fs || 0) && !f.ret && (f.kind === 'militia' || t.kind === 'ladder' && f.kind !== 'bow' && f.kind !== 'berserk' && f.kind !== 'goblin' && f.kind !== 'flayed' && f.kind !== 'iron' && f.kind !== 'drum' && !f.beast && !f.huge);

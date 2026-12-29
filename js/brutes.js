@@ -2,7 +2,7 @@
 import { S, G, hooks, hurtMan, hurtFoe } from './game.js';
 import { LAY, CITY, SIDE, wallTop } from './layout.js';
 import { stoneK, tally } from './estate.js';
-import { shove, gash } from './react.js';
+import { shove, bite } from './react.js';
 import { cave } from './scars.js';
 import { turnIn, zoneOf, nameOf } from './flank.js';
 import { carry } from './city.js';
@@ -10,14 +10,17 @@ import { turn } from './util.js';
 const { abs, hypot, min, max, sin, cos, sqrt, random, PI } = Math;
 
 /** 每一波有幾個，從 0 算。工兵是幾座木棚。 */
-const COUNT = { goblins: [0, 4, 6, 8, 10, 12, 14, 18, 22, 26, 30, 36, 36, 42, 48], wargs: [0, 0, 0, 0, 3, 4, 5, 6, 8, 9, 10, 12, 12, 15, 18], drums: [0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4], berserks: [0, 0, 0, 4, 5, 6, 8, 10, 12, 14, 16, 20, 20, 24, 30], brutes: [0, 0, 0, 0, 0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 6], saps: [0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 2, 3, 3] };
-const FIRST = { goblins: '哥布林第一次出現：又小又快，一碰就死，會成群搶著爬雲梯。', wargs: '座狼第一次出現：跑得最快，會撲倒守軍。牠不會爬牆，守住城門就擋得住。', drums: '戰鼓手第一次出現：鼓聲讓附近的敵人跑得更快、打得更急，先射倒他。', berserks: '狂戰士第一次出現：跑得快，沒穿盔甲，趁還沒靠近就射倒。', brutes: '巨漢第一次出現：很耐射，瞄準頭，或用石頭和弩砲。', saps: '挖牆工兵第一次出現：箭射不穿木棚，要從牆上丟石頭砸。' };
+const COUNT = { flayed: [0, 0, 3, 4, 5, 6, 8, 8, 10, 12, 14, 16, 16, 18, 22], boars: [0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 3, 3, 4, 5, 6], irons: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 3, 4, 6], goblins: [0, 4, 6, 8, 10, 12, 14, 18, 22, 26, 30, 36, 36, 42, 48], wargs: [0, 0, 0, 0, 3, 4, 5, 6, 8, 9, 10, 12, 12, 15, 18], drums: [0, 0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4], berserks: [0, 0, 0, 4, 5, 6, 8, 10, 12, 14, 16, 20, 20, 24, 30], brutes: [0, 0, 0, 0, 0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 6], saps: [0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 2, 3, 3] };
+const FIRST = { flayed: '剝皮者第一次出現：兩把鐵鉤，爬梯比誰都快，砍中人會越打越有精神，趁還在梯上就射下來。', boars: '戰豬第一次出現：頭上綁鐵板，箭射頭沒用，一頭就把人撞飛，撞門也快。用弩、弩砲和石頭對付。', irons: '黑鐵衛第一次出現：從頭包到腳，弓箭射不太進去，要靠弩、石頭和鈍器。', goblins: '哥布林第一次出現：又小又快，一碰就死，會成群搶著爬雲梯。', wargs: '座狼第一次出現：跑得最快，會撲倒守軍。牠不會爬牆，守住城門就擋得住。', drums: '戰鼓手第一次出現：鼓聲讓附近的敵人跑得更快、打得更急，先射倒他。', berserks: '狂戰士第一次出現：跑得快，沒穿盔甲，趁還沒靠近就射倒。', brutes: '巨漢第一次出現：很耐射，瞄準頭，或用石頭和弩砲。', saps: '挖牆工兵第一次出現：箭射不穿木棚，要從牆上丟石頭砸。' };
 export const mix = n => Object.fromEntries(Object.keys(COUNT).map(k => [k, COUNT[k][n] || 0]));
 export const news = n => Object.keys(COUNT).filter(k => COUNT[k].findIndex(v => v) === n).map(k => ' ' + FIRST[k]).join('');
 /** 每座木棚去哪一面：後期有一座繞到側牆，0 是正面。 */
 export const sapSides = w => Array.from({ length: w.saps }, (_, i) => w.flank && i === 1 ? w.flank.L >= w.flank.R ? -1 : 1 : 0);
 export function muster(q, w) {
   for (let i = 0; i < w.goblins; i++) q.push({ t: 5 + (i / 6 | 0) * 6 + random() * 1.5, kind: 'goblin', x: ((i / 6 | 0) % 3 - 1) * 11 + (random() - .5) * 7, z: LAY.spawnZ - 1 + random() * 4 }); // 六隻一群
+  for (let i = 0; i < w.flayed; i++) q.push({ t: 7 + (i / 4 | 0) * 8 + random() * 2, kind: 'flayed', x: (i % 2 ? 1 : -1) * (7 + random() * 9), z: LAY.spawnZ + random() * 3 });
+  for (let i = 0; i < w.boars; i++) q.push({ t: 8 + i * 6, kind: 'boar', x: (random() - .5) * 20, z: LAY.spawnZ + 2 });
+  for (let i = 0; i < w.irons; i++) q.push({ t: 10 + i * 5, kind: 'iron', x: (random() - .5) * 14, z: LAY.spawnZ });
   for (let i = 0; i < w.wargs; i++) q.push({ t: 3 + (i / 3 | 0) * 9 + random(), kind: 'warg', x: ((i / 3 | 0) % 2 ? 1 : -1) * 13 + (random() - .5) * 6, z: LAY.spawnZ + random() * 3 });
   for (let i = 0; i < w.drums; i++) q.push({ t: 6 + i * 14, kind: 'drum', x: (i % 2 ? 1 : -1) * (5 + i * 2), z: LAY.spawnZ });
   for (let i = 0; i < w.berserks; i++) q.push({ t: 1 + i * .5, kind: 'berserk', x: (random() - .5) * 30, z: LAY.spawnZ - 3 + random() * 4 });
@@ -25,9 +28,9 @@ export function muster(q, w) {
   sapSides(w).forEach((fs, i) => q.push({ t: 4 + i * 11, team: 'sap', side: i % 2 ? 'L' : 'R', ...fs ? { fs, x: fs * 25 } : {} }));
 }
 /** 剛上場時提醒一次。 */
-const CRY = { brute: '巨漢上陣！瞄準他的頭', berserk: '狂戰士衝過來了！趁還沒靠近射倒他們', goblin: '哥布林一窩蜂衝過來了！別讓他們爬上牆', warg: '座狼來了！守住城門', drum: '戰鼓響了！先射倒戰鼓手' };
-export const nameFor = k => S.orcs ? { goblin: '哥布林', warg: '座狼', drum: '戰鼓手' }[k] : { goblin: '輕步卒', warg: '戰犬', drum: '戰鼓手' }[k];
-export function cry(f) { const k = f.kind; if (!CRY[k] || G.cried === undefined || G.cried[k]) return; G.cried[k] = 1; hooks.alert(f.orc ? CRY[k] : CRY[k].replace('哥布林', '輕步卒').replace('座狼', '戰犬')); hooks.sfx(f.orc ? 'horde' : 'horn'); }
+const CRY = { flayed: '剝皮者來了！趁還在梯上射下來', boar: '戰豬衝過來了！用弩和石頭', iron: '黑鐵衛上陣！弓箭射不太進去', brute: '巨漢上陣！瞄準他的頭', berserk: '狂戰士衝過來了！趁還沒靠近射倒他們', goblin: '哥布林一窩蜂衝過來了！別讓他們爬上牆', warg: '座狼來了！守住城門', drum: '戰鼓響了！先射倒戰鼓手' };
+export const nameFor = k => S.orcs ? { flayed: '剝皮者', boar: '戰豬', iron: '黑鐵衛', goblin: '哥布林', warg: '座狼', drum: '戰鼓手' }[k] : { flayed: '亡命徒', boar: '戰豬', iron: '黑騎士', goblin: '輕步卒', warg: '戰犬', drum: '戰鼓手' }[k];
+export function cry(f) { const k = f.kind; if (!CRY[k] || G.cried === undefined || G.cried[k]) return; G.cried[k] = 1; hooks.alert(f.orc ? CRY[k] : CRY[k].replace('哥布林', '輕步卒').replace('座狼', '戰犬').replace('剝皮者', '亡命徒').replace('黑鐵衛', '黑騎士')); hooks.sfx(f.orc ? 'horde' : 'horn'); }
 
 // ---- 戰鼓手 ----
 export const DRUM = 18, HASTE = 1.3;
@@ -37,13 +40,22 @@ export function beat(f, dt) { f.beating = 1; f.yaw = turn(f.yaw, PI, dt * 4); co
 /** 聽得到鼓聲的敵人快三成。 */
 export function roused(f) { if (f.kind !== 'drum' && G.drums) for (const d of G.drums) if (!d.dead && !(d.kd > 0) && hypot(f.x - d.x, f.z - d.z) < DRUM) return HASTE; return 1; }
 // ---- 座狼 ----
-/** 咬中時有三成機會把守軍撲倒。 */
-export function pounce(f, m) { if (m.hero || random() > .3) return; m.stag = 1.1; m.stagDir = 1; shove(m, sin(f.yaw), cos(f.yaw), .8); hooks.say(m, '被撲倒！', 'hot'); }
+/** 咬中時有三成機會把守軍撲倒。戰豬每次都撞飛人。 */
+export function pounce(f, m) {
+  if (f.kind === 'boar') { if (m.dead || f.t < (f.gored || 0)) return; f.gored = f.t + 3.5; m.stag = .8; m.stagDir = -1; shove(m, sin(f.yaw), cos(f.yaw), 2); hooks.sfx('heavy', f); hooks.fx('dust', m.x, m.y + .1, m.z); return void hooks.say(m, '被撞飛！', 'hot'); }
+  if (m.hero || random() > .3) return; m.stag = 1.1; m.stagDir = 1; shove(m, sin(f.yaw), cos(f.yaw), .8); hooks.say(m, '被撲倒！', 'hot'); }
+// ---- 剝皮者 ----
+/** 一有架好的雲梯就改去爬牆，不擠城門。 */
+export function scent(f) { if (f.kind === 'flayed' && f.goal === 'gate' && !f.fs && f.z > 6 && G.ladders.some(l => !l.fs && !l.gone && l.up >= 1)) f.goal = 'climb'; }
+/** 砍中人就回一點血。 */
+export function feast(f) { if (f.kind === 'flayed' && !f.dead) f.hp = min(f.max, f.hp + f.max * .08); }
+/** 黑鐵衛的甲：弓箭只剩四成力道；弩穿得過一些。戰豬頭上的鐵板連爆頭都擋掉。 */
+export const shell = (f, a, part) => f.kind === 'iron' ? a.by && a.by.kind === 'xbow' ? .8 : a.by && a.by.hero ? .7 : .4 : f.kind === 'boar' && part === 'head' ? .12 : 1;
 // ---- 巨漢 ----
 /** 大錘橫掃：面前的人全部挨打，被打飛出去。 */
 export function sweep(f, list, d) {
   const s = sin(f.yaw), c = cos(f.yaw); let n = 0; hooks.sfx('heavy', f); hooks.fx('dust', f.x + s * 1.6, f.y + .1, f.z + c * 1.6); G.shakeHit = max(G.shakeHit || 0, .14);
-  for (const m of [...list]) { const dx = m.x - f.x, dz = m.z - f.z, q = hypot(dx, dz) || .01; if (m.dead || m.down > 0 || q > 2.9 || abs(m.y - f.y) > 1.8 || (dx * s + dz * c) / q < .2) continue; n++; const ux = dx / q, uz = dz / q; gash(m, m.x, m.y + 1.6, m.z, ux, uz); hurtMan(m, d * (n > 1 ? .6 : 1), f);
+  for (const m of [...list]) { const dx = m.x - f.x, dz = m.z - f.z, q = hypot(dx, dz) || .01; if (m.dead || m.down > 0 || q > 2.9 || abs(m.y - f.y) > 1.8 || (dx * s + dz * c) / q < .2) continue; n++; const ux = dx / q, uz = dz / q; bite(f, m, 'hit', { how: 'bash', big: 1 }); hurtMan(m, d * (n > 1 ? .6 : 1), f);
     if (m.dead) Object.assign(m, { falling: 1, vx: ux * 6, vz: uz * 6, vy: 3.6 }); else { shove(m, ux, uz, 2.4); m.stag = .7; hooks.say(m, '被打飛！', 'hot'); } }
   return n;
 }

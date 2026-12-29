@@ -15,7 +15,7 @@ import { maxBarb } from './outer.js';
 import { maxCity } from './city.js';
 import { trebZ } from './camp.js';
 import { bayFor, ready, toss } from './wall.js';
-import { splitShield, shove, gash } from './react.js';
+import { splitShield, shove, bite } from './react.js';
 import { lv } from './boon.js';
 import { above, key, digging, hurl } from './brutes.js';
 import { isSide, inTown } from './flank.js';
@@ -100,7 +100,7 @@ function strikeFoes(h) { // 一劍掃過面前的人，一劍比一劍重；連�
   h.combo = h.cut || nextCut(h); h.lastHit = G.t; const big = h.combo > 2, w = min(2, h.combo - 1), i = h.combo - 1, stab = h.combo > 3; const spin = K === 'great' && big && rk > 1 ? rk - 1 : 0, wh = big && !stab ? lv('whirl') + spin : 0, R = stab ? 3.4 + (rk > 2 ? .8 : 0) : W.reach + wh * .5, many = (stab ? 6 : W.many) + wh * 2; let n = 0, dead = 0, off = null, offs = 0, hard = 0, wood = 0, cut = 0;
   for (const f of G.foes) {
     if (!alive(f) || f.team || dist(h, f) > R || abs(f.y - h.y) > 1.8 || n >= many) continue; const dx = f.x - h.x, dz = f.z - h.z, d = hypot(dx, dz) || 1; if (!wh && d > .7 && (dx * sin(h.yaw) + dz * cos(h.yaw)) / d < .1) continue; if (stab && abs(dx * cos(h.yaw) - dz * sin(h.yaw)) > 1.1) continue; n++;
-    const split = big || K === 'axe', block = f.shield && !split; gash(f, f.x - (block ? dx / d * .4 : 0), f.y + 1.6, f.z - (block ? dz / d * .4 : 0), dx / d * (1 + w * .6), dz / d * (1 + w * .6), block, { by: h, arm: K, big }); if (big && f.armor) hooks.fx('blood', f.x, f.y + 1.6, f.z, dx / d, dz / d); if (f.armor) hard = 1; else if (f.shield) wood = 1; const wall = f.zone === 'L' || f.zone === 'R' || isSide(f.zone) || f.zone === 'climb', out = isSide(f.zone) ? (f.zone === 'sL' ? -1 : 1) : f.zone === 'climb' && f.lad ? f.lad.fs || 0 : 0;
+    const split = big || K === 'axe', block = f.shield && !split; bite(h, f, block ? 'shield' : 'hit', { how: K === 'hammer' ? 'bash' : K === 'axe' ? 'chop' : 'cut', arm: K, big }); if (big && f.armor) hooks.fx('blood', f.x, f.y + 1.6, f.z, dx / d, dz / d); if (f.armor) hard = 1; else if (f.shield) wood = 1; const wall = f.zone === 'L' || f.zone === 'R' || isSide(f.zone) || f.zone === 'climb', out = isSide(f.zone) ? (f.zone === 'sL' ? -1 : 1) : f.zone === 'climb' && f.lad ? f.lad.fs || 0 : 0;
     // 只在第一個接觸點迸出碎片，橫掃不重複堆疊粒子。
     if (n === 1) {
       if (block || f.armor) hooks.fx(block ? 'chip' : 'spark', f.x-dx/d*.36, f.y+1.55, f.z-dz/d*.36, -dx/d, -dz/d);
@@ -113,6 +113,7 @@ function strikeFoes(h) { // 一劍掃過面前的人，一劍比一劍重；連�
     if (!f.dead && f.zone !== 'climb') { f.stag = max(f.stag, [.35, .45, .7][w]); f.stagDir = dx * sin(f.yaw) + dz * cos(f.yaw) > 0 ? -1 : 1; shove(f, dx / d, dz / d, (f.armor ? .7 : 1) * W.push[i]); if (K === 'hammer' && big) floor(f); }
   }
   if (K === 'hammer' && big && rk > 1) { const r = rk > 2 ? 4.8 : 3.6; let k = 0; for (const f of G.foes) if (alive(f) && !f.team && abs(f.y - h.y) < 1.2 && f.zone !== 'climb' && hypot(f.x - h.x, f.z - h.z) < r) { if (rk > 2) X.hurtFoe(f, 25, h); if (alive(f)) { floor(f); k++; } } for (let q = 0; q < 8; q++) hooks.fx('dust', h.x + sin(q * .785) * r * .7, h.y + .1, h.z + cos(q * .785) * r * .7); hooks.sfx('impact', h); G.shakeHit = .3; if (k) hooks.say(h, `震倒 ${k} 人`, 'hot'); }
+  if (n) { h.balk = 0; h.held = stab ? 0 : h.held; h.stick = stab ? 0 : [.06, .08, .12][w]; } // 英雄的刀不會被彈回來，越重的一劍頓越久
   if (K === 'axe' && dead && rk > 1) { h.fury = rk > 2 ? 2 : 1; hooks.say(h, '開山！', 'hot'); } h.via = null;
   if (off) hooks.say(off, offs > 1 ? `踢下城牆 ×${offs}` : '踢下城牆', 'hot');
   if (n) { hooks.sfx((hard ? 'heroMetal' : wood ? 'heroShield' : 'heroFlesh') + min(3, h.combo + (K === 'hammer' || K === 'great' ? 1 : 0)), h); if (dead) hooks.sfx('heroKill', h); if (h === G.sel || !h.auto) G.shakeHit = [.1, .14, .28][w] + (dead ? .06 : 0); } // 只有選取中的英雄會震動畫面

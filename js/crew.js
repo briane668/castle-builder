@@ -16,7 +16,8 @@ import { turn } from './util.js';
 import { rescues, rescue, reach, letGo } from './medic.js';
 import { stoneK, tally } from './estate.js';
 import { pose } from './pose.js';
-import { blow, gash } from './react.js';
+import { blow, bite } from './react.js';
+import { bites } from './weapon.js';
 const { G, S, hooks } = X, { hypot, atan2, min, max, abs, sin, cos, random, ceil, round } = Math;
 
 // ---- 路線：路點連成網，守軍和測試機器人共用。換階段就重建 ----
@@ -147,7 +148,7 @@ export function work(m, dt) {
   if (m.job && m.job.k === 'med') { const f = rescue(m, m.job, dt, travel, stride, turn); if (f === true) done(m); else if (f) { const z = f.zone === 'stairs' ? 'yard' : f.zone; done(m); m.job = { id: 'fight' + z, k: 'fight', x: f.x, y: z === 'yard' ? 0 : f.y, z: f.zone === 'stairs' ? min(f.z, -6 - LAY.run) : f.z, u: 95, n: 1, zone: z, f }; } if (!m.job || m.job.k === 'med') return true; }
   let f = null, fd = sword ? 1.9 : 1.4; for (const q of G.foes) if (alive(q) && !q.team && abs(q.y - m.y) < 1.2) { const d = hypot(q.x - m.x, q.z - m.z); if (d < fd) { fd = d; f = q; } } // 有人擋路先打
   if (f && f.zone !== 'climb' && f.zone !== 'field' && !(m.zone === 'B' && !sword && !m.job)) { // 正在撤出外堡的弓弩手不停下來打
-    m.mv = 0; m.act = 'melee'; m.guard = sword ? .9 : 0; m.yaw = turn(m.yaw, atan2(f.x - m.x, f.z - m.z), dt * 9); if (m.cd < 0) { m.cd = 1; blow(m, 2, () => { if (!alive(f) || hypot(f.x - m.x, f.z - m.z) > 2.3) return; hooks.sfx('sword', m); if (sword && m.cls) return X.cleave(m, f); gash(f, f.x, f.y + 1.6, f.z, sin(m.yaw), cos(m.yaw), 0, { by: m, arm: sword ? 'blade' : 'fist' }); X.hurtFoe(f, (sword ? 21 : 9) * (f.armor ? .6 : 1), m); if (f.dead && sword) slash(f, 0, sin(m.yaw), cos(m.yaw)); }); } return true; }
+    m.mv = 0; m.act = 'melee'; m.guard = sword ? .9 : 0; m.yaw = turn(m.yaw, atan2(f.x - m.x, f.z - m.z), dt * 9); if (m.cd < 0) { m.cd = 1; blow(m, 2, () => { if (!alive(f) || hypot(f.x - m.x, f.z - m.z) > 2.3) return; if (sword && m.cls) return X.cleave(m, f); bite(m, f); X.hurtFoe(f, (sword ? 21 : 9) * bites(m, f), m); if (f.dead && sword) slash(f, 0, sin(m.yaw), cos(m.yaw)); }); } return true; }
   const j = m.job; if (!j) { const p = m.door || X.postOf(m); if (travel(m, p, dt)) { m.away = 0; if (m.door) { m.door = null; X.place(m); return true; } m.y = p.y; m.zone = p.zone; } return true; }
   if (j.k === 'fight') { let b = null, d = 1e9; for (const q of G.foes) if (alive(q) && (q.zone === j.zone || j.zone === 'yard' && q.zone === 'stairs')) { const s = hypot(q.x - m.x, q.z - m.z) + (S.men.some(o => o !== m && o.hunt === q) ? 4 : 0); if (s < d) { d = s; b = q; } } m.hunt = b; if (b) Object.assign(j, meet(b)); } // 各找各的對手，不全擠在同一個人身上
   if (!travel(m, j, dt, j.k === 'fight' ? 1.2 : j.k === 'hold' ? .25 : .15)) return true;

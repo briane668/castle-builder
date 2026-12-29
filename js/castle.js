@@ -5,6 +5,7 @@ import * as T from '../lib/three.module.min.js';
 import { rand, noise } from './tex.js';
 import { gapW } from './scars.js';
 import { toRoad } from './village.js';
+import { wilds, ruined } from './wilds.js';
 import { buildKeep } from './donjon.js';
 import { hollow, leaf } from './hollow.js';
 import { buildInside, buildOutside, buildCorner } from './gatehouse.js';
@@ -14,6 +15,7 @@ import { buildBarbican, outerLeaf } from './barbican.js';
 import { buildCity, sideGrille, GRILLES } from './cityview.js';
 import { buildHoard } from './hoarding.js';
 import { CITY, BARB, bayList, BAYW, LAY, TOWERH, CORNERH, WATCHH, MACH, SLOTS, wallTop, MED } from './layout.js';
+import { RUNG } from './pose.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z), smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -96,7 +98,7 @@ function drum(B, cx, cz, r, h, o = {}) { // 圓塔：厚牆、樓板、屋頂平
 }
 export function barrel(B, x, y, z) { B.cyl('wood', x, y, z, .36, .44, .5, 12); B.cyl('wood', x, y + .5, z, .44, .36, .5, 12); B.cyl('iron', x, y + .2, z, .425, .43, .07, 12); B.cyl('iron', x, y + .75, z, .43, .42, .07, 12); }
 export function ladder(B, a, b, w = .4, k = 'log') {
-  const d = b.clone().sub(a), side = V(d.z, 0, -d.x); if (side.lengthSq() < .01) side.set(1, 0, 0); side.normalize().multiplyScalar(w); const n = Math.round(d.length() / .55);
+  const d = b.clone().sub(a), side = V(d.z, 0, -d.x); if (side.lengthSq() < .01) side.set(1, 0, 0); side.normalize().multiplyScalar(w); const n = Math.round(d.length() / RUNG);
   B.beam(k, a.clone().add(side), b.clone().add(side), .07, 6); B.beam(k, a.clone().sub(side), b.clone().sub(side), .07, 6);
   for (let i = 1; i < n; i++) { const p = a.clone().lerp(b, i / n); B.beam(k, p.clone().add(side), p.clone().sub(side), .045, 5); }
 }
@@ -390,12 +392,13 @@ export function buildTerrain(mats) {
   }
   const rocks = []; for (let i = 0; i < 90; i++) { const x = (R() - .5) * 110, z = R() * 95 - 40; if (damp(x, z) || sd(x, z) < 6 || Math.abs(x) < 4 || home(x, z) > .9 || town(x, z, 2) > .1) continue; rocks.push({ x, y: ground(x, z) - .1, z, r: R() * 6, s: .2 + R() ** 3 * 1.1, h: .7 }); } inst(new T.DodecahedronGeometry(1, 0), new T.MeshStandardMaterial({ color: 0x837d70, roughness: 1, flatShading: true }), rocks);
   // 樹：樹幹加幾團葉子
-  const tr = [], ev = []; for (let i = 0; i < 1500 && tr.length + ev.length < 330; i++) { const x = (R() - .5) * 230, z = R() * 220 - 115, d = sd(x, z); if (damp(x, z) || d < (miniature ? 11 : 17) || town(x, z, 4) > .1 || (Math.abs(x) < 31 && z > 0 && z < 96) || noise(x * .05 + 3, z * .05) < .42 || (home(x, z) > .6 && !(z < -57 && x < 50))) continue; (noise(x * .03, z * .03 + 40) > .5 ? ev : tr).push({ x, y: ground(x, z) - .2, z, r: R() * 6, s: .8 + R() * .7, c: new T.Color().setHSL((miniature ? .30 : .21) + R() * .07, (miniature ? .52 : .34) + R() * .1, (miniature ? .115 : .29) + R() * .1) }); }
+  const tr = [], ev = []; for (let i = 0; i < 1500 && tr.length + ev.length < 330; i++) { const x = (R() - .5) * 230, z = R() * 220 - 115, d = sd(x, z); if (damp(x, z) || ruined(x, z) || d < (miniature ? 11 : 17) || town(x, z, 4) > .1 || (Math.abs(x) < 31 && z > 0 && z < 96) || noise(x * .05 + 3, z * .05) < .42 || (home(x, z) > .6 && !(z < -57 && x < 50))) continue; (noise(x * .03, z * .03 + 40) > .5 ? ev : tr).push({ x, y: ground(x, z) - .2, z, r: R() * 6, s: .8 + R() * .7, c: new T.Color().setHSL((miniature ? .30 : .21) + R() * .07, (miniature ? .52 : .34) + R() * .1, (miniature ? .115 : .29) + R() * .1) }); }
   const blob = B => { const g = []; for (const [x, y, z, r] of B) { const q = new T.IcosahedronGeometry(r, miniature ? 0 : 2), a = q.attributes.position; for (let i = 0; i < a.count; i++) { const k = .78 + noise(a.getX(i) * 2.6 + x * 9 + 40, a.getY(i) * 2.6 + a.getZ(i) * 2.1 + 40) * .5; a.setXYZ(i, a.getX(i) * k + x, a.getY(i) * k + y, a.getZ(i) * k + z); } q.computeVertexNormals(); g.push(q); } return g; };
   const join = L => { const C = new Batch(); for (const q of L) C.geo('a', q); const a = C.m.a, g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(a.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(a.n, 3)); return g; };
   const leaf = new T.MeshStandardMaterial({ roughness: 1, flatShading: true }), bark = new T.MeshStandardMaterial({ color: 0x5b4632, roughness: 1 }), trunk = new T.CylinderGeometry(.14, .3, 3, 7); trunk.translate(0, 1.5, 0);
   inst(join(blob([[0, 4.2, 0, 1.9], [1.1, 3.5, .5, 1.3], [-1.1, 3.6, .3, 1.35], [.1, 3.4, -1.1, 1.3], [.2, 5.3, .1, 1.2]])), leaf, tr); inst(trunk, bark, [...tr, ...ev].map(o => ({ ...o, c: null })));
   const cones = [0, 1, 2, 3].map(i => { const g = new T.ConeGeometry(1.75 - i * .38, 2.3, 9); g.translate(0, 2.3 + i * 1.25, 0); return g; }); inst(join(cones), leaf, ev.map(o => ({ ...o, c: o.c.clone().offsetHSL(.06, 0, -.06) })));
+  wilds({ G, inst, ground, sd, damp, home, town, channel, noise, toRoad, rand });
   return G;
 }
 

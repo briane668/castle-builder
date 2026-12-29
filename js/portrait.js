@@ -20,10 +20,10 @@ export const OURS = [
     ...eras.map(([s,d], t) => ({ id: k + t, n: CLASS[k].n, s, d, make: () => man(k, t) })),
     ...Object.keys(CLASS).filter(q => CLASS[q].lv && CLASS[q].kind === k).map(q => ({ id: q, n: CLASS[q].n, s: `由${CLASS[CLASS[q].from].n}晉階`, d: CLASS[q].d, make: () => man(q, S.stage) }))]),
 ];
-const USE = { militia: '人數最多，會架雲梯、扛攻城槌，也會躲在木棚下挖牆腳。', shield: '舉著大盾擋箭，盾牌中太多箭會裂開。', knight: '一身重甲，走得慢但打得痛。', bow: '停在城外往牆頭射箭。', berserk: '沒穿盔甲，跑得最快，兩把斧頭連砍。趁還沒靠近就射倒。', brute: '一錘把人打飛，砸門也最快。很耐射，頭是弱點，怕石頭和弩砲，倒下會壓到自己人。', goblin: '個子矮、一碰就死，六個一群衝過來，搶著爬雲梯上牆。', warg: '跑得最快，咬中會把守軍撲倒。牠不會爬牆，只能從城門進來。', drum: '停在後面打鼓，附近的敵人跑得更快、打得更急。先射倒他。' };
+const USE = { militia: '人數最多，會架雲梯、扛攻城槌，也會躲在木棚下挖牆腳。', shield: '舉著大盾擋箭，盾牌中太多箭會裂開。', knight: '一身重甲，走得慢但打得痛。', bow: '停在城外往牆頭射箭。', berserk: '沒穿盔甲，跑得最快，兩把斧頭連砍。趁還沒靠近就射倒。', brute: '一錘把人打飛，砸門也最快。很耐射，頭是弱點，怕石頭和弩砲，倒下會壓到自己人。', goblin: '個子矮、一碰就死，六個一群衝過來，搶著爬雲梯上牆。', warg: '跑得最快，咬中會把守軍撲倒。牠不會爬牆，只能從城門進來。', drum: '停在後面打鼓，附近的敵人跑得更快、打得更急。先射倒他。', flayed: '兩把鐵鉤，爬雲梯最快，砍中人就越打越有精神。趁還在梯上射下來。', boar: '頭上綁著鐵板，箭射頭沒用。一頭把人撞飛，撞門也快。用弩、弩砲和石頭。', iron: '從頭包到腳的黑鐵甲，弓箭只剩四成力道。走得慢，用弩、石頭和鈍器對付。' };
 /** 敵人那一頁：獸人和人類各一張，加上敵將。 */
 export const THEIRS = [1, 0].flatMap(orc => [
-  ...Object.keys(USE).map(k => ({ id: k + orc, n: ['goblin', 'warg', 'drum'].includes(k) && !orc ? { goblin: '輕步卒', warg: '戰犬', drum: '戰鼓手' }[k] : FOE[k].n, s: orc ? '獸人' : '人類', d: USE[k], make: () => foe(k, !!orc) })),
+  ...Object.keys(USE).map(k => ({ id: k + orc, n: !orc && { goblin: '輕步卒', warg: '戰犬', flayed: '亡命徒', iron: '黑騎士' }[k] || FOE[k].n, s: orc ? '獸人' : '人類', d: USE[k], make: () => foe(k, !!orc) })),
   { id: 'chief' + orc, n: '敵將', s: orc ? '獸人' : '人類', d: '每三波帶頭來攻，體型大一圈，披著自己旗色的披風。', make: () => { const f = foe('knight', !!orc, { boss: CHIEF.ram }); if (orc) f.build = 1.45; return f; } }]);
 /** 門口的倖存者。 */
 export const caller = c => ({ id: 'c' + c.seed, make: () => ({ ...base, ...actor(c), x: 0, yaw: 0, poise: 0, look: null, j: null }) });
