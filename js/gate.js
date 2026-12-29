@@ -58,7 +58,7 @@ const JOB = {
   loop(o, dt) {
     const s = sign(o.post[0]), bow = o.kind === 'archer'; o.knee = 0; o.act = bow ? 'bow' : 'xbow'; if (!to(o, ...o.post, dt)) { o.raise = o.draw = o.wind = 0; return; }
     if (!bow) o.knee = 1; o.cd -= dt; let b = null, d = 2.4; for (const f of hall()) { const q = abs(f.z - o.z); if (q < d) { d = q; b = f; } }
-    o.wind = !bow && o.cd > 0 ? (o.wind || 0) + dt : 0; o.loaded = o.cd <= 0;
+    o.wind = !bow && o.cd > 0 ? max(.001, 1 - o.cd / 3.2) : 0; o.loaded = o.cd <= 0;
     if (!b || o.cd > 0 || hush()) { o.draw = 0; o.raise = max(0, (o.raise || 0) - dt * 3); o.yaw = turn(o.yaw, -s * PI / 2, dt * 6); return; }
     const muz = { ...o, x: s * 2.5, y: bow ? 0 : -.7 }, v = BOWS[bow ? 'archer' : 'xbow'].v, a = aimFrom(muz, b, 'torso', v); o.yaw = turn(o.yaw, a.yaw, dt * 10); o.pitch = a.pitch; o.raise = min(1, (o.raise || 0) + dt * 4); o.draw = min(1, (o.draw || 0) + dt * (bow ? 1.3 : 3)); if (o.draw < 1 || o.raise < 1) return;
     shoot(o.muz = Object.assign(o.muz || { mine: 1, kind: o.kind, warder: 1 }, muz, { j: null }), a, v, bow ? 26 : 46, { by: o }); hooks.sfx('bow', o); o.draw = 0; o.cd = bow ? .7 + random() * .4 : 3.2;

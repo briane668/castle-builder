@@ -9,7 +9,7 @@ export const BOON = {
   whirl: { n: '旋風斬', who: 'hero', icon: 'sword', max: 2, d: '英雄的第三劍掃過四周所有方向，打得更遠、更多人' },
   swift: { n: '飛毛腿', who: 'hero', icon: 'boot', max: 3, d: '英雄跑得快 12%' },
   leech: { n: '越戰越勇', who: 'hero', icon: 'hp', max: 3, d: '英雄每擊倒一人，回復 8 點體力' },
-  strong: { n: '神力', who: 'hero', icon: 'push', max: 3, d: '英雄推雲梯和修門快 35%' },
+  strong: { n: '神力', who: 'hero', icon: 'push', max: 3, d: '英雄修門快 35%，打梯上的敵人也多痛 35%' },
   skin: { n: '鐵骨', who: 'hero', icon: 'armor', max: 3, d: '英雄受到的傷害少 15%' },
   atk: { n: '磨刀霍霍', who: 'men', icon: 'dmg', max: 3, d: '全體守軍傷害多 6%' },
   quick: { n: '號令如山', who: 'men', icon: 'speed', max: 3, d: '全體守軍出手快 5%' },

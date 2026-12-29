@@ -5,7 +5,7 @@ const { round, random } = Math;
 /** more：這一波加強什麼，直接改 waveOf 的數量。 */
 export const CHIEF = {
   ram: { t: '破門者', kind: 'knight', goal: 'gate', orc: '格羅克', man: '羅德里克', flag: 0x7a2a18, d: '直衝城門，手下帶的步卒更多', more: w => { w.militia = round(w.militia * 1.2); if (w.r) w.r++; } },
-  wall: { t: '登城者', kind: 'shield', goal: 'climb', orc: '史卡格', man: '蓋洛德', flag: 0x3d5a2c, d: '親自爬雲梯，多帶一架梯子。把梯子推倒最省事', more: w => { w.ladders++; } },
+  wall: { t: '登城者', kind: 'shield', goal: 'climb', orc: '史卡格', man: '蓋洛德', flag: 0x3d5a2c, d: '親自爬雲梯，多帶一架梯子。在梯口攔住他，讓弓箭手射', more: w => { w.ladders++; } },
   eye: { t: '鷹眼', kind: 'bow', goal: 'shoot', orc: '納茲古', man: '弗爾克', flag: 0x3b4a78, d: '躲在人群後面放冷箭，弓手更多。用你的弓對付他', more: w => { w.bows = round(w.bows * 1.3); } },
   iron: { t: '鐵伯爵', kind: 'knight', goal: 'gate', orc: '摩格達', man: '康拉德', flag: 0x23262c, d: '最耐打的一位，身邊的重甲護衛更多', hp: 1.3, more: w => { w.knights = round(w.knights * 1.3) + 1; } },
 };

@@ -1,31 +1,29 @@
-// 雲梯的物理：推不推得動看梯上的人有多重、爬多高；倒了不會壞，躺在地上等人撿起來重架。純規則。
-import { LAY } from './layout.js';
-import { G } from './game.js';
+// 雲梯：架好就一直靠在牆上。梯口有守軍擋著，敵人要先打倒他才翻得過去，後面的人只能掛在梯上挨箭。純規則。
+import { LAY, SIDE, CITY, wallTop } from './layout.js';
+import { S, G, hurtFoe, killFoe } from './game.js';
 import { slant } from './city.js';
-const { max, min } = Math;
+const { abs, hypot } = Math;
 
-/** 一個人推得動多少。一個人掛在梯頂是 1，重甲兵 1.4，越靠近梯腳力矩越小；SELF 是梯子自己的重量，靠著牆要先撐離才翻得過去。 */
-const LIFT = 1.3, SELF = .25;
+/** 守這架雲梯的梯口要站在哪裡。 */
+export const rungTop = (l, dx = 0) => l.fs ? { x: l.fs * SIDE.walk, y: SIDE.h, z: (l.wz ?? l.z) + dx } : ({ x: l.x + dx, y: l.city ? CITY.h : wallTop(), z: l.city ? CITY.z - .5 : -4.55 });
 /** 雲梯的編號：正面用 x，側牆用哪一面加 z。 */
 export const lid = l => l.fs ? (l.fs < 0 ? 'L' : 'R') + l.z : l.x;
 export const riders = l => G.foes.filter(f => !f.dead && f.zone === 'climb' && f.lad === l);
-/** 站在梯腳扶著的人，最多算四個。 */
-const brace = l => { const z = l.fs ? l.z : l.foot ?? LAY.ladderFoot; let n = 0; for (const f of G.foes) if (!f.dead && !f.team && f.zone === 'field' && f.goal === (l.fs ? 'flank' : 'climb') && Math.hypot(f.x - l.x, f.z - z) < 4) n++; return min(4, n) * .2; };
-export const load = l => brace(l) + riders(l).reduce((a, f) => a + (f.armor ? 1.4 : 1) * max(.1, f.s), 0);
-const hands = (l, not) => { let n = 0; if (l.hands) for (const [m, [t, k]] of l.hands) if (m !== not && G.t - t < .15) n += k; return n; };
-const spare = (l, n) => l.rubble ? 0 : max(0, 1 - (SELF + load(l)) / (LIFT * (l.city ? slant() : 1) * n));
-/** by 用力氣 k 推這一格，回傳推的速度倍率。大家的力氣加在一起，0 代表推不動。 */
-export function heave(l, by, k = 1) { (l.hands ||= new Map()).set(by, [G.t, k]); return spare(l, hands(l)) * (l.city ? slant() : 1); }
-/** by 加進去之後還是推不動。 */
-export const stuck = (l, by, k = 1) => spare(l, hands(l, by) + k) <= 0;
-/** 最靠近牆頂、砍得到的那個人。 */
-export const topMan = l => riders(l).filter(f => (1 - f.s) * l.h < 1.6).sort((a, b) => b.s - a.s)[0];
-/** 牆頂的人居高臨下，打中就把他逼退一截，底下的人也跟著卡住。 */
-export const beat = (f, k = .16) => { if (f.zone === 'climb' && !f.dead) f.s = max(.05, f.s - (f.armor ? k * .6 : k)); };
-/** 沒人推就慢慢靠回牆上。 */
-export const settle = (l, dt) => { if (!l.gone && !hands(l)) l.push = max(0, l.push - dt * .3); };
+/** 爬到這裡就是梯頂：上面有人擋著就過不去。 */
+export const HALT = .93;
+/** 最靠近牆頂、砍得到的那個人。同一格時間只算一次。 */
+export function topMan(l) { if (l.topT !== G.t || l.top && l.top.dead) { l.topT = G.t; l.top = riders(l).filter(f => (1 - f.s) * l.h < 1.6).sort((a, b) => b.s - a.s)[0] || null; } return l.top; }
+const by = (m, l) => { const p = rungTop(l); return abs(m.y - p.y) < 1 && m.zone !== 'in' ? hypot(m.x - p.x, m.z - p.z) : 9; };
+/** 擋在梯口的守軍或英雄，最近的那個。他們都倒下，敵人才翻得過牆。 */
+export function doorman(l) { let b = null, d = 1.15; for (const m of [...S.men, ...G.heroes]) { if (m.dead || m.down > 0 || m.lift) continue; const q = by(m, l); if (q < d) { d = q; b = m; } } return b; }
+/** m 剛好站在哪架梯子的梯口，而且有敵人爬到面前：回傳那個敵人。 */
+export function facing(m) { for (const l of G.ladders) if (l.up >= 1 && !l.rubble && by(m, l) < 1.15) { const f = topMan(l); if (f) return f; } return null; }
+/** 爬多快。外城牆的斜腳讓梯子架得更斜，爬起來更遠。 */
+export const pace = l => 1 / (l.city ? slant() : 1);
+/** 把梯上的人全部搖下去，梯子還在。梯腳的人摔得輕，爬起來再上。回傳搖下幾個。 */
+export function shake(l, who) { const L = riders(l); for (const f of L) if (f.s < .4 || f.boss) { Object.assign(f, { zone: 'field', y: 0, x: f.x + (l.fs || 0) * 1.5, z: f.z + (l.fs ? 0 : 1.5), lad: null, goal: l.fs ? 'flank' : 'climb', kd: 2.2, perch: 0 }); hurtFoe(f, f.boss ? 60 : 15, who); } else killFoe(f, who); return L.length; }
 
-/** 倒在地上的梯子變回一支沒有人的隊伍，附近的敵人會過來扛。 */
+/** 還沒架好、扛的人就死光的梯子會倒回地上，變回一支沒有人的隊伍，附近的敵人會過來扛。 */
 export function drop(l) {
   if (l.fs) return void G.teams.push({ kind: 'ladder', st: 'march', down: 1, fs: l.fs, wz: l.z, yaw: -l.fs * Math.PI / 2, len: l.len, x: l.x + l.fs * l.len / 2, z: l.z, hp: 260, tm: 0, crew: [], swing: 0, need: 5 });
   const foot = l.foot ?? LAY.ladderFoot, wx = l.wx ?? l.x; G.teams.push({ kind: 'ladder', st: 'march', down: 1, side: wx < 0 ? 'L' : 'R', wx, cx: l.city ? l.x : 0, wp: l.city ? 0 : 1, len: l.len, x: l.x, z: foot + l.len / 2, hp: 260, tm: 0, crew: [], swing: 0, need: 5 });

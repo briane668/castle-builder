@@ -4,7 +4,7 @@ export const audio = new AudioManager(), snd = audio; audio.preload();
 export const unlock = () => audio.unlock(), toggle = () => audio.toggle();
 const FIGHT = new Set(['sword', 'swing', 'step', 'hit', 'metal', 'shield', 'clang', 'pierce', 'bow', 'xbow', 'die', 'groan', 'dirt', 'splinter', 'heavy', 'ouch', 'orcOuch', 'slay', 'slice', 'squelch']);
 /** 事件歸哪個音量滑桿，沒列的算武器。 */
-const CAT = {}; for (const [c, L] of Object.entries({ orc: 'orcOuch groan horde snarl step', buildings: 'wood crash impact chain build ladder stone hammer splinter anvil saw mill gateHit gateBreak wallHit wallFall upgrade', ui: 'coin buy poor click', battle: 'tocsin march bell breach alarm cry horn waveStart victory waveWon defeat' })) for (const k of L.split(' ')) CAT[k] = c;
+const CAT = {}; for (const [c, L] of Object.entries({ orc: 'orcOuch groan horde snarl step', buildings: 'wood crash impact chain latch build ladder stone hammer splinter anvil saw mill gateHit gateBreak wallHit wallFall upgrade', ui: 'coin buy poor click', battle: 'tocsin march bell breach alarm cry horn waveStart victory waveWon defeat' })) for (const k of L.split(' ')) CAT[k] = c;
 /** 同一個素材在幾個時間點各敲一下。 */
 const beat = (times, g, v, o) => times.map(delay => [g, v, { ...o, delay }]);
 /** 鐘聲：兵器相擊放慢成金屬長鳴。自己算同時幾個，混戰再吵也不會被擠掉。 */
@@ -28,7 +28,7 @@ export const BIND = {
   // 城牆、建造和工坊
   gateHit: [['gate_hit', 1, { cap: 3 }]], gateBreak: [['gate_break', 1.2]], wallHit: [['wall_hit', 1.3]], wallFall: [['wall_collapse', 1.2, { cap: 2 }]], upgrade: [['building_upgrade', 1, { cap: 2 }]],
   wood: [['gate_hit', .5, { rate: 1.5, len: .22 }]], crash: [['gate_break', .9, { rate: 1.1 }]], impact: [['wall_hit', 1.2, { rate: .7 }], ['gate_hit', .5, { rate: .7 }]], stone: [['wall_hit', .5, { rate: 1.4 }]], ladder: [['gate_hit', .8, { rate: 1.2, len: .3 }], ...beat([.22, .36], 'arrow_shield_impact', .5, { rate: .9 })],
-  chain: beat([0, .11, .22, .33], 'purchase_success', .4, { rate: .55 }), build: beat([0, .16, .34], 'arrow_shield_impact', .7, { rate: 1.1 }), hammer: [['arrow_shield_impact', .3, { rate: 1.4 }]], anvil: beat([0, .3, .45], 'metal_clash', .45, { rate: .8, as: 'anvil', len: .3 }), saw: beat([0, .26, .52], 'sword_swing', .7, { rate: 1.6 }), mill: beat([0, .4], 'gate_hit', .4, { rate: .6, len: .35 }),
+  latch: [['arrow_shield_impact', .28, { rate: 2.1, len: .12 }]], chain: beat([0, .11, .22, .33], 'purchase_success', .4, { rate: .55 }), build: beat([0, .16, .34], 'arrow_shield_impact', .7, { rate: 1.1 }), hammer: [['arrow_shield_impact', .3, { rate: 1.4 }]], anvil: beat([0, .3, .45], 'metal_clash', .45, { rate: .8, as: 'anvil', len: .3 }), saw: beat([0, .26, .52], 'sword_swing', .7, { rate: 1.6 }), mill: beat([0, .4], 'gate_hit', .4, { rate: .6, len: .35 }),
   // 介面
   coin: [['coin_pickup', 1.4]], buy: [['purchase_success', 1]], poor: [['insufficient_resources', .8]], click: [['button_click', .6]],
   // 警報各有各的節奏：警鐘慢敲三下，敵人上牆是急促小鐘，進城是低沉大鐘，告急是兩聲短號

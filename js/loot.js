@@ -5,7 +5,7 @@ const { random, hypot, abs } = Math;
 /** by 哪一位敵將掉的，arm 是哪一種武器（傷害多 25%，另外改 plus 那幾項），wear 是穿在身上的。hue 是外觀的顏色。 */
 export const LOOT = {
   rift: { n: '裂門', by: 'ram', arm: 'hammer', hue: 0xffa27a, d: '戰鎚傷害多 25%，對重甲更痛', plus: { armor: 1.6 } },
-  boots: { n: '破門者鐵靴', by: 'ram', wear: 'boots', icon: 'boot', hue: 0x8a5a48, d: '英雄推雲梯和修門快 40%' },
+  boots: { n: '破門者鐵靴', by: 'ram', wear: 'boots', icon: 'boot', hue: 0x8a5a48, d: '英雄修門快 40%，打梯上的敵人也多痛 40%' },
   climber: { n: '攀城者', by: 'wall', arm: 'axe', hue: 0xc6d0a8, d: '戰斧傷害多 25%，一斧能砍三個人', plus: { many: 3 } },
   mantle: { n: '戰旗披風', by: 'wall', wear: 'cape', icon: 'wave', hue: 0x8c1f24, d: '英雄跑得快 12%' },
   hawk: { n: '鷹眼', by: 'eye', arm: 'bow', hue: 0x3f5fa8, d: '弓的傷害多 25%，每箭多射穿一人' },

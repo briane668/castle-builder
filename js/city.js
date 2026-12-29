@@ -10,7 +10,7 @@ import { sideOf, watch, isSide } from './flank.js';
 import { turn } from './util.js';
 const { abs, hypot, atan2, min, max, sign, sin, PI, random } = Math;
 
-/** 三條強化的效果：外城門耐久、垛口擋板擋箭的機率、斜腳讓雲梯多好推、百姓搬箭讓弓弩手多快。 */
+/** 三條強化的效果：外城門耐久、垛口擋板擋箭的機率、斜腳讓雲梯多難爬、百姓搬箭讓弓弩手多快。 */
 export const maxCity = () => 750 + [0, 250, 400, 650][S.up.cgate], cover = () => S.up.cwall ? .5 : 0, slant = () => S.up.cwall > 1 ? 1.5 : 1;
 export const supplied = m => LAY.city && m.zone === 'C' && G.cityHp > 0 ? [1, 1, 1.2, 1.35][S.up.ctown] : 1;
 export const open = () => !LAY.city || G.cityHp <= 0, outside = f => LAY.city > 0 && f.z > CITY.z - 1.1;

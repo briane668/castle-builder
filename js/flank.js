@@ -2,7 +2,6 @@
 // 走側面的敵人都有 fs（-1 西、1 東），正面的規則不會碰他們；側牆頂的 zone 是 sL／sR，牆內木梯是 sdn。
 import { S, G, hooks } from './game.js';
 import { LAY, SIDE } from './layout.js';
-import { heave } from './ladder.js';
 import { turn } from './util.js';
 const { abs, hypot, min, max, sign, random, PI, round } = Math, rnd = (a, b) => a + random() * (b - a);
 
@@ -65,13 +64,13 @@ function street(f, sp, dt, h) {
 }
 /** 被擠到的人不能穿過外城的側牆。回傳 true 代表這個人歸側面管，不套用正面的限制。 */
 export function hold(f) { if (!f.fs) return false; if (LAY.city && !f.way && f.z < SIDE.cz + 2.5) f.x = f.fs * max(abs(f.x), SIDE.x + SIDE.t + (f.lad ? .5 : 1.6)); return true; }
-/** 巡牆的人開戰後守自己那一側：一架梯子去一個人推，他一個人只能拖住，要有人一起推才會倒；有人爬上來就躲進塔裡。回傳 true 代表這一格有事做。 */
+/** 巡牆的人開戰後守自己那一側：一架梯子去一個人，從牆頂往梯上丟石頭；有人爬上來就躲進塔裡。回傳 true 代表這一格有事做。 */
 export function watch(o, dt, walk) {
   const s = sign(o.x); if (G.day || !alarmed(s)) return false; if (G.foes.some(f => live(f) && f.zone === zoneOf(s))) o.hide = G.t + 6; const up = o.hide > G.t, /* 敵人一個接一個上來，別在空檔跑出去 */ go = z => walk(o, o.x, z, up ? 3.6 : 2.8), first = z => !G.watch.some(q => q !== o && sign(q.x) === s && abs(q.z - z) + (q.b > 0 ? 0 : .01) < abs(o.z - z)), rest = () => { o.act = 'melee'; o.yaw = turn(o.yaw, s * PI / 2, dt * 5); return true; };
   if (up) return go(o.b > 0 ? SIDE.cz : -21) ? rest() : true;
   const l = G.ladders.filter(l => l.fs === s && !l.gone && !l.rubble && l.up > .5 && first(l.z)).sort((a, b) => abs(a.z - o.z) - abs(b.z - o.z))[0]; const c = !l && G.teams.find(t => t.fs === s && t.crew.length && t.z < SIDE.seen && first(t.wz)); if (!l) return go((c ? c.wz : o.b > 0 ? 9 : -12) + (o.b > 0 ? .5 : -.5)) ? rest() : true;
-  if (!go(l.z + (o.b > 0 ? .5 : -.5))) return true; rest(); o.act = 'push'; if (l.up < 1) return true;
-  l.push += dt * .17 * heave(l, o); if (l.push >= 1) { l.gone = 1; l.pusher = o; hooks.sfx('wood', o); hooks.say(o, '推倒雲梯！', 'hot'); } return true;
+  if (!go(l.z + (o.b > 0 ? .5 : -.5))) return true; rest(); o.act = 'carry'; const f = l.up >= 1 && G.foes.filter(f => live(f) && f.zone === 'climb' && f.lad === l).sort((a, b) => b.s - a.s)[0]; o.toss = max(0, (o.toss ?? 2) - dt); if (o.toss > 3.2) o.act = 'drag'; if (!f || o.toss) return true;
+  o.toss = 4; const y = SIDE.h + 1.5, x = s * (abs(o.x) + .9), t = max(.22, Math.sqrt(2 * max(.3, y - f.y - 1) / 16)); G.stones.push({ x, y, z: o.z, vx: (f.x - x) / t, vz: (l.z - o.z) / t, vy: 0, r: .26, dmg: 45, by: o, wall: 1, hit: new Set() }); hooks.sfx('chain', o); return true;
 }
 /** 爬梯的一格。回傳 true 代表翻上牆頂了。 */
 export function climb(f, l) {

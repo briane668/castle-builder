@@ -3,7 +3,8 @@ import * as X from './game.js';
 import * as RG from './range.js';
 import * as D from './keep.js';
 import { LAY, MACH, HERO } from './layout.js';
-import { alarms, answer, near, shooting, topple, stun } from './hero.js';
+import { alarms, answer, near, shooting, stun } from './hero.js';
+import { riders, shake } from './ladder.js';
 import { woodMax } from './estate.js';
 import { HEROES } from './roster.js';
 import * as GW from './growth.js';
@@ -25,9 +26,9 @@ const SKILL = {
     const yaw = h.yaw, shots = []; for (const f of L.slice(0, 20)) { if (shots.length >= (GW.has(h, 'hail') ? 10 : 6)) break; const a = X.heroAim({ f, part: f.shield || f.armor ? 'head' : 'torso' }, h), hit = X.foresee(a, h); if (hit && hit !== 'shield') shots.push(a); } if (shots.length < 4) return false;
     for (const a of shots) X.shoot(h, a, a.v, 50 * X.bowPower(h) * GW.force(h), { bow: 'hero', thru: 1 + (GW.has(h, 'thread') ? 1 : 0), gold: 1 }); h.yaw = shots[0].yaw ?? yaw; h.cool = .5; hooks.sfx('volley', h); return true;
   },
-  /** 撬翻面前的雲梯，或把破門當場補起來。 */
+  /** 把面前梯子上的人全搖下去，或把破門當場補起來。 */
   smith(h) {
-    const l = G.ladders.find(l => !l.gone && !l.rubble && l.up >= 1 && l.side === h.zone && abs(l.fs ? l.z - h.z : l.x - h.x) < 1.6); if (l) { topple(l, h); if (GW.has(h, 'stock')) G.wood = min(woodMax(), G.wood + woodMax() * .4); return true; }
+    const l = G.ladders.find(l => l.up >= 1 && !l.rubble && l.side === h.zone && abs(l.fs ? l.z - h.z : l.x - h.x) < 1.6 && riders(l).length > 1); if (l) { hooks.say(h, `搖下 ${shake(l, h)} 人！`, 'hot'); hooks.sfx('wood', h); G.shakeHit = .2; if (GW.has(h, 'stock')) G.wood = min(woodMax(), G.wood + woodMax() * .4); return true; }
     for (const [m, k, most] of [[MACH.door, 'doorHp', X.maxDoor()], [MACH.keep, 'keepHp', D.maxKeep()]]) if (level(h, m, m.r + .4) && G[k] > 0 && G[k] < most * .65) { G[k] = min(most, G[k] + most * (GW.has(h, 'patch') ? .4 : .25) * GW.force(h)); if (GW.has(h, 'stock')) G.wood = min(woodMax(), G.wood + woodMax() * .4); hooks.sfx('build', h); hooks.fx('chips', m.x, 1.4, m.z); return true; } return false;
   },
   /** 扶起倒下的英雄，幫附近的人包紮。 */
@@ -43,7 +44,7 @@ export const wait = h => max(0, ceil(h.skillAt - G.t));
 // ---- 判斷：沒有命令時去最需要自己的地方 ----
 /** 警示的種類（alarms 的代號第一個字）對誰比較對味。沒寫的是 0。 */
 const TASTE = { knight: { w: 14, y: 14, a: 8, k: 6, d: -12, s: -12 }, ranger: { w: -24, y: -20, l: -24, a: -20, p: -16, d: -40, s: -30, k: -30 }, smith: { l: 10, d: 24, k: 18, p: 12, s: 14, w: -6 }, healer: { w: -20, y: -18, l: -20, d: -6, a: -20, p: -20, k: -20 } };
-const LATER = ['雲梯架起中', '雲梯逼近', '雲梯繞到側面'];
+const LATER = ['雲梯靠在牆上', '雲梯架起中', '雲梯逼近', '雲梯繞到側面'];
 function worth(h, a) {
   if (a.id[0] === 't' || a.id[0] === 'c' || a.id[0] === 'b' || LATER.includes(a.t) || a.who && a.lv < 2) return -1;
   const others = G.heroes.filter(o => o !== h && up(o) && o.task === a.id).length; if (others > ('wy'.includes(a.id[0]) ? 1 : 0)) return -1;
@@ -84,5 +85,5 @@ export const pick = h => { G.sel = h && G.sel !== h ? h : null; return G.sel; };
 /** 他現在在做什麼，給介面用。 */
 export function doing(h) {
   if (h.down > 0) return `倒下，${ceil(h.down)} 秒後起身`; const o = h.order; if (o && !o.soft) return '趕過去'; if (h.post) return '守在這裡'; if (!o) return '自由行動';
-  return { ladder: '去推雲梯', sap: '去砸木棚', mach: '去操作', foe: '去迎敵', go: '走動中' }[o.k] || '自由行動';
+  return { ladder: '去守梯口', sap: '去砸木棚', mach: '去操作', foe: '去迎敵', go: '走動中' }[o.k] || '自由行動';
 }

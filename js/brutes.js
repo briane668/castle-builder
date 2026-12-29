@@ -84,10 +84,10 @@ export function dig(t, n, dt, mvTo, h) {
   return false;
 }
 function begin(t) { t.st = 'dig'; t.dig = 0; hooks.alert(`敵方工兵在挖${where(t)}！從牆上丟石頭砸木棚`); hooks.sfx('alarm', t); }
-/** 牆塌了：碎石堆成一道斜坡，敵人直接跑上牆頂。它當成一架推不倒的雲梯。 */
+/** 牆塌了：碎石堆成一道斜坡，敵人直接跑上牆頂。它當成一架特別寬的雲梯。 */
 export function collapse(t) {
   const s = t.fs || 0, city = t.atCity ? 1 : 0, W = s ? SIDE.h : city ? CITY.h : wallTop(), H = s || city ? W + 1 : W, run = 2 + W * .42, p = above(t);
-  const l = { rubble: 1, up: 1, push: 0, h: H + .1, len: hypot(H, run) + .2, ...s ? { fs: s, side: zoneOf(s), x: s * (SIDE.x + SIDE.t + run), z: t.wz, tx: s * SIDE.foe[1] } : city ? { city: 1, wx: t.wx, x: t.cx, side: 'C', foot: CITY.z + 1 + run, tz: CITY.z + .3 } : { wx: t.wx, x: t.wx, side: t.wx < 0 ? 'L' : 'R', foot: LAY.wallZ + 1.1 + run, tz: LAY.wallZ + .6 } };
+  const l = { rubble: 1, up: 1, h: H + .1, len: hypot(H, run) + .2, ...s ? { fs: s, side: zoneOf(s), x: s * (SIDE.x + SIDE.t + run), z: t.wz, tx: s * SIDE.foe[1] } : city ? { city: 1, wx: t.wx, x: t.cx, side: 'C', foot: CITY.z + 1 + run, tz: CITY.z + .3 } : { wx: t.wx, x: t.wx, side: t.wx < 0 ? 'L' : 'R', foot: LAY.wallZ + 1.1 + run, tz: LAY.wallZ + .6 } };
   G.ladders.push(l); S.scars.piles.push({ pile: 1, n: 2, fix: 0, x: s ? s * (SIDE.x + SIDE.t) : l.x, z: s ? t.wz : city ? CITY.z + 1 : LAY.wallZ + 1.1, fs: s, h: H, run, wood: !city && LAY.stage < 3 ? 1 : 0 }); if (!s && !city) cave(l.x);
   hooks.alert(where(t) + '塌了！敵人從缺口衝上來'); hooks.sfx('wallFall', t); hooks.sfx('impact', t); G.shakeHit = .45; for (let i = 0; i < 7; i++) hooks.fx('dust', t.x + (random() - .5) * 4, i * W / 6, t.z + (random() - .5) * 3); hooks.fx('chips', p.x, W, p.z); hooks.fx('chips', t.x, 1.5, t.z);
   for (const m of [...S.men, ...G.heroes]) if (!m.dead && !(m.down > 0) && abs(m.y - W) < 1 && hypot(m.x - p.x, m.z - p.z) < 2.2) { hurtMan(m, 24); if (!m.dead) m.stag = .9; }
