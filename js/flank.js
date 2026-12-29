@@ -1,4 +1,4 @@
-// 左右側牆的進攻：完整城堡打城堡的側牆，王城打外城的側牆，尺寸都讀 layout.js 的 SIDE。純規則，不碰畫面。
+// 左右側牆的進攻：王城以前打城堡的側牆，王城打外城的側牆，尺寸都讀 layout.js 的 SIDE。純規則，不碰畫面。
 // 走側面的敵人都有 fs（-1 西、1 東），正面的規則不會碰他們；側牆頂的 zone 是 sL／sR，牆內木梯是 sdn。
 import { S, G, hooks } from './game.js';
 import { LAY, SIDE } from './layout.js';
@@ -6,17 +6,15 @@ import { heave } from './ladder.js';
 import { turn } from './util.js';
 const { abs, hypot, min, max, sign, random, PI, round } = Math, rnd = (a, b) => a + random() * (b - a);
 
-/** 側牆有沒有在打：完整城堡和王城。 */
-export const on = () => LAY.stage === 3;
 /** 這一片牆頂（分區名）朝哪一側挨打，-1 西、1 東、0 不會。王城的內側牆外面是街道，不算。 */
-export const sideOf = g => !on() ? 0 : g === (LAY.city ? 'cSL' : 'sL') ? -1 : g === (LAY.city ? 'cSR' : 'sR') ? 1 : 0;
+export const sideOf = g => g === (LAY.city ? 'cSL' : 'sL') ? -1 : g === (LAY.city ? 'cSR' : 'sR') ? 1 : 0;
 /** 已經翻過外城側牆、走在城郊街上的人。 */
 export const inTown = f => LAY.city > 0 && !!f.fs && !!f.way;
 export const zoneOf = s => s < 0 ? 'sL' : 'sR', isSide = z => z === 'sL' || z === 'sR';
 export const nameOf = s => s < 0 ? '西' : '東';
-/** 第 n 波（從 0 算）兩側各有幾架雲梯：平常一側，輪流換邊；後期或「搶攻城牆」時兩側都來。 */
+/** 第 n 波（從 0 算）兩側各有幾架雲梯：第一波只打正面，第二波先來一側，第三波起三面都來。 */
 export function sides(n, tactic) {
-  if (S.stage < 3 || n < 1) return null; const k = n > 9 || tactic === 'flank' && n > 6 ? 2 : 1; return { L: k, R: k }; // 完整城堡以後每一波都三面圍攻
+  if (n < 1) return null; if (n < 2) return { L: 0, R: 1 }; const k = n > 9 || tactic === 'flank' && n > 6 ? 2 : 1; return { L: k, R: k };
 }
 export const tell = f => f ? ' ' + [['L', '西'], ['R', '東']].filter(([k]) => f[k]).map(([k, n]) => `${n}側 ${f[k]} 架`).join('、') + '雲梯會繞過來，' + (S.stage > 3 ? '外城' : '') + '側牆頂要有人。' : '';
 /** 把一部分的人改派到側面，總人數不變；多出來的只有雲梯隊。 */

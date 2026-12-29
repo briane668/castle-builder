@@ -98,7 +98,7 @@ const off = c => Math.round(c * (1 - .15 * S.up.lumber));
 /** 家鄉每波的收成，留糧時穀倉不賣錢。回傳 [[設施, 金額], …]。 */
 export function harvest() { const u = S.up, k = 1 + .25 * u.market; return [['farm', Math.round((S.use.farm === 'store' ? 0 : 26) * u.farm * (1 + .5 * u.mill) * k)], ['homes', Math.round(20 * u.homes * k)], ['ctown', 40 * u.ctown]].filter(a => a[1]); }
 export const WAVES = [
-  { m: 8, tip: '一小隊民兵盯上了你的木寨。' }, { m: 12, b: 2, l: 1, tip: '第一架雲梯。跑過去推倒它。' }, { m: 14, s: 4, b: 2, l: 1, tip: '敵弓手會在遠處壓制牆上的人。' },
+  { m: 4, tip: '一小隊民兵盯上了你的木寨。' }, { m: 12, b: 2, l: 1, tip: '第一架雲梯。跑過去推倒它。' }, { m: 14, s: 4, b: 2, l: 1, tip: '敵弓手會在遠處壓制牆上的人。' },
   { m: 15, s: 5, b: 3, l: 2, tip: '雲梯會同時攻東西兩面牆。' }, { m: 16, s: 7, b: 4, l: 2, r: 1, tip: '攻城槌來了，直衝城門。' }, { m: 20, s: 8, b: 5, k: 2, l: 3, tip: '重甲兵混在人群裡，擋得住一般的箭。' },
   { m: 26, s: 14, b: 8, k: 5, l: 3, r: 1, tip: '城門和城牆會一起告急。' }, { m: 32, s: 18, b: 10, k: 10, l: 4, r: 1, tip: '敵軍的前鋒到了。' }, { m: 38, s: 24, b: 13, k: 16, l: 4, r: 2, tip: '兩台攻城槌。先砸掉第一台。' },
   { m: 44, s: 30, b: 16, k: 24, l: 6, r: 2, tip: '敵人在整面牆上同時架梯。' }, { m: 50, s: 34, b: 20, k: 34, l: 7, r: 3, tip: '最後的前哨戰。主力明天就到。' }, { m: 60, s: 44, b: 26, k: 48, l: 9, r: 4, tip: '最後一戰。敵軍主力全數壓上。' },
@@ -129,7 +129,7 @@ export function waveOf(n) {
     bows: ['弓手壓制', '弓手增援，城主優先射殺敵弓手。'],
     flank: ['搶攻城牆', '雲梯提早抵達，兩翼都要留人。']
   }[tactic];
-  const chief = WL.chiefOf(n), o = { ...w, militia, shields: many(w.s), knights: many(w.k), bows, ladders, tactic, name, chief, ...BT.mix(n) }; o.militia -= o.goblins * .6 | 0; o.rabble = [16, 20, 24, 28, 30, 32, 28, 20, 12][n] || 0; o.flank = F.sides(n, tactic); o.tip = tip + F.tell(o.flank) + BT.news(n); if (chief) chief.more(o); if (n && o.ladders > 1 && R.lives('scout')) { o.ladders--; o.tip += '斥候昨夜鋸斷了一架雲梯。'; } return o;
+  const chief = WL.chiefOf(n), o = { ...w, militia, shields: many(w.s), knights: many(w.k), bows, ladders, tactic, name, chief, ...BT.mix(n) }; o.militia -= o.goblins * .6 | 0; o.rabble = [0, 6, 14, 22, 30, 34, 32, 24, 14][n] || 0; o.flank = F.sides(n, tactic); o.tip = tip + F.tell(o.flank) + BT.news(n); if (chief) chief.more(o); if (n && o.ladders > 1 && R.lives('scout')) { o.ladders--; o.tip += '斥候昨夜鋸斷了一架雲梯。'; } return o;
 }
 
 export const paths = {
@@ -381,7 +381,7 @@ function lead(px, py, pz, f, part, v) { const at = PT[part] || PT.torso, j = f.j
 export const aimFrom = (o, f, part, v) => { const p = o.nook ? { x: o.nook.nx, z: o.nook.nz } : o, a = solve(p.x, o.y + 1.95, p.z, f.x, f.y + 1, f.z, v), [x, y, z] = muzzle(o, a.yaw); return lead(x, y, z, f, part, v); };
 const PT = { head: 2, torso: 1, arm: 7, leg: 11 };
 export function solid(x, y, z) { // 城堡擋箭的部分
-  if (F.on() && y > 0 && y < SIDE.h - .1 && abs(abs(x) - SIDE.x) < SIDE.t && z < (LAY.city ? CITY.z : LAY.wallZ) && z > (LAY.city ? CITY.back : LAY.back)) return true;
+  if (y > 0 && y < SIDE.h - .1 && abs(abs(x) - SIDE.x) < SIDE.t && z < (LAY.city ? CITY.z : LAY.wallZ) && z > (LAY.city ? CITY.back : LAY.back)) return true;
   if (LAY.city && y > 0 && z > -.4) { const a = abs(x); // 外城牆、塔和階梯牆
     if (y < CITY.h - .1 && (abs(z - CITY.z) < .95 && a < CITY.x + .9 || hypot(a - 4.5, z - CITY.z - .7) < 2 || hypot(a - CITY.spur, z - CITY.z - .7) < 2.1)) return a > 1.75 || y > 3.2 || G.cityHp > 0 && abs(z - CITY.z) < .2;
     if (abs(a - CITY.spur) < .85 && z < CITY.z && y < spurY(z) - .1) return true; }

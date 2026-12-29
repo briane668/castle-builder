@@ -41,7 +41,7 @@ export function furnish(st = LAY.stage) {
   // ---- 城牆頂：繞城一圈都走得到 ----
   for (const [k, s] of [['L', -1], ['R', 1]]) {
     if (st < 3) {
-      lane('_s' + k, 's' + k, W, [s * 23.2, -4.65], [s * 23.2, -31.7], .6, { zone: 'top' }); link('i' + k, `_s${k}0`); link(`_s${k}1`, k === 'L' ? '_z0' : '_z1');
+      lane('_s' + k, 's' + k, W, [s * 23.2, -4.65], [s * 23.2, -31.7], .6, { zone: 's' + k }); link('i' + k, `_s${k}0`); node('cy' + k, s * 21.5, 0, -7.4, 'yard'); link('cy' + k, 'e' + k); link(lift('_i' + k, 'yard', [s * SIDE.foot, 0, SIDE.z], 's' + k, [s * SIDE.top, W, SIDE.z], '上側牆', '下內院', { yaw: s * PI / 2, open: 1, wall: s }) + 'a', 'cy' + k); link(`_s${k}0`, `_i${k}b`, `_s${k}1`); link(`_s${k}1`, k === 'L' ? '_z0' : '_z1');
       if (LAY.watch && LAY.watch[k]) { disc('k' + k, WATCHH, s * 23.5, -4, 1.4, { zone: 'top' }); link(lift('_w' + k, 's' + k, [s * 22.65, W, -6.5], 'k' + k, [s * 22.65, WATCHH, -4.95], '上瞭望台', '下瞭望台', { yaw: 0, open: 1 }) + 'a', node('_v' + k, s * 23.2, W, -6.7, 's' + k)); link(`_s${k}0`, '_v' + k, `_s${k}1`); }
       if (st) { disc('q' + k, W + 2.3, s * 23.5, -32, 1.15, { zone: 'top' }); link(lift('_q' + k, 's' + k, [s * 23.2, W, -29.7], 'q' + k, [s * 23.2, W + 2.3, -31.1], '上瞭望台', '下瞭望台', { open: 1 }) + 'a', `_s${k}1`); link(`_q${k}a`, `_s${k}0`); }
     } else { lane('_s' + k, 's' + k, W, [s * 23.25, -7.9], [s * 23.25, -28.6], .62, { zone: LAY.city ? 'top' : 's' + k }); link(lift('_i' + k, 'yard', [s * SIDE.foot, 0, SIDE.z], 's' + k, [s * SIDE.top, W, SIDE.z], '上側牆', '下內院', { yaw: s * PI / 2, open: 1, wall: s }) + 'a', 'cy' + k); link(`_s${k}0`, `_i${k}b`, `_s${k}1`); }

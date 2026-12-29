@@ -36,14 +36,14 @@ module.exports = (X, Q, K, LAY, E, D, BN, R, F) => {
   }
   /** 照軍情擺人：哪一側有雲梯要來，就派一名步兵和幾名弓弩手上側牆，沒事就調回正面。 */
   function flanks() {
-    if (S.stage < 3) return; const V = S.stage > 3 ? 'U' : 'V', side = g => g[0] === 's' || g.slice(0, 2) === 'cS', f = X.waveOf(S.wave).flank, post = p => LAY.POSTS.find(q => q.id === p), at = p => ({ x: p.x, z: p.z, g: LAY.groupOf(p) }); for (const m of S.men) if (side(m.at.g)) { m.at = { x: 0, z: -11, g: 'yard' }; m.raw = 1; } X.muster();
-    for (const k of ['L', 'R']) if (f && f[k]) for (const [i, z] of [[2, 'sword'], [1, 0], [3, 0], [4, 0]].slice(0, 3 + (S.men.length > 14))) { const m = S.men.filter(m => (m.kind === 'sword') === !!z && !side(m.at.g) && (z ? m.at.g === 'yard' : m.at.g !== 'yard')).sort((a, b) => (b.at.x * (k === 'L' ? -1 : 1)) - (a.at.x * (k === 'L' ? -1 : 1)))[0]; if (m) X.put(m, at(post(V + k + i))); }
+    const V = S.stage > 3 ? 'U' : 'V', side = g => g[0] === 's' || g.slice(0, 2) === 'cS', f = X.waveOf(S.wave).flank, post = p => LAY.POSTS.find(q => q.id === p), at = p => ({ x: p.x, z: p.z, g: LAY.groupOf(p) }); for (const m of S.men) if (side(m.at.g)) { m.at = { x: 0, z: -11, g: 'yard' }; m.raw = 1; } X.muster();
+    for (const k of ['L', 'R']) if (f && f[k]) for (const [i, z] of [[2, 'sword'], [1, 0], [3, 0], [4, 0]].slice(0, S.men.length < 9 ? 1 : S.men.length < 13 ? 2 : 3 + (S.men.length > 14))) { const m = S.men.filter(m => (m.kind === 'sword') === !!z && !side(m.at.g) && (z ? m.at.g === 'yard' : m.at.g !== 'yard')).sort((a, b) => (b.at.x * (k === 'L' ? -1 : 1)) - (a.at.x * (k === 'L' ? -1 : 1)))[0]; if (m) X.put(m, at(post(V + k + i))); }
   }
   /** 玩整局。smart：城主會救火；否則站著不動。 */
   function campaign(smart, crew = true, onStep, home = true, pick) { list = pick && pick.list;
     X.load(true); Q.start(crew); const notes = []; let time = 0, stuck = false;
     while (S.wave < X.lastWave()) {
-      if (S.offer.length) BN.take(S.offer[Math.random() * S.offer.length | 0]); const g0 = S.gold; shop(true, home); habits(pick); if (smart) flanks(); const n = S.men.length, w = S.wave, B = mk(); let t = 0, low = 1e9; X.startWave();
+      if (S.offer.length) BN.take(S.offer[Math.random() * S.offer.length | 0]); const g0 = S.gold; if (!(pick && pick.freeze && S.wave)) shop(true, home); habits(pick); if (smart) flanks(); const n = S.men.length, w = S.wave, B = mk(); let t = 0, low = 1e9; X.startWave();
       for (; !G.day && !G.over; t++) { if (t > 30 * 420) { stuck = true; break; } if (smart) fight(B); X.step(dt); low = Math.min(low, G.keepHp); if (onStep) onStep(); }
       rel(); time += t / 30; notes.push(`  波${w + 1} 階${S.stage} 金${g0}>${S.gold} 人${n}>${S.men.length} ${t / 30 | 0}秒 門${G.doorHp | 0} 塔${G.keepHp | 0}/${low | 0}${G.over ? ' 輸' : ''}`); if (G.over || stuck) break;
     } return { win: S.wave >= X.lastWave(), wave: S.wave, stage: S.stage, time, stuck, notes };
