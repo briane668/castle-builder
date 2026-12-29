@@ -188,7 +188,7 @@ export function muster() { for (const m of S.men) if (m.raw) { const p = POSTS.f
 export const maxPort = () => S.stage < 1 ? 0 : 200 + 200 * S.up.port, maxDoor = () => 150 + 60 * S.stage + 130 * S.up.door + 100 * pathLevel('gate') + (R.lives('mason') ? 120 : 0);
 export const postOpen = p => (p.st || 0) <= S.stage && (!p.only || p.only === S.stage) && (!p.need || S.up[p.need] > 0 || (p.id[0] === 'T' && S.stage > 2));
 
-export function save() { try { localStorage.setItem(KEY, JSON.stringify({ ...S, men: S.men.map(m => ({ at: m.at, raw: m.raw, vet: m.vet, kind: m.kind, cls: m.cls, name: m.name, from: m.from, served: m.served, kills: m.kills, shots: m.shots, hits: m.hits, downs: m.downs, memories: m.memories, seed: m.seed })) })); } catch (_) { } }
+export function save() { if (G.sandbox) return; /* 測試場景不動玩家的存檔 */ try { localStorage.setItem(KEY, JSON.stringify({ ...S, men: S.men.map(m => ({ at: m.at, raw: m.raw, vet: m.vet, kind: m.kind, cls: m.cls, name: m.name, from: m.from, served: m.served, kills: m.kills, shots: m.shots, hits: m.hits, downs: m.downs, memories: m.memories, seed: m.seed })) })); } catch (_) { } }
 /** 開局的六個人：城門兩名、東西牆各一名弓箭手，內院兩名步兵。 */
 const START = ['C1', 'Y1', 'WL2', 'WR2', 'C2', 'Y2'];
 export function load(reset) {
