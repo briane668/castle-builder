@@ -21,7 +21,7 @@ const SKILL = {
   },
   /** 一口氣射倒六個人，每支箭還能再穿一人。 */
   ranger(h) {
-    if (!shooting(h) || h.shoot) return false; const L = G.foes.filter(f => alive(f) && RG.can(h, f) && f.z > .6).sort((a, b) => hypot(a.x - h.x, a.z - h.z) - hypot(b.x - h.x, b.z - h.z)); if (L.length < 5) return false;
+    if (!shooting(h) || h.shoot) return false; const L = X.prey(h).filter(f => alive(f) && RG.can(h, f) && f.z > .6).sort((a, b) => hypot(a.x - h.x, a.z - h.z) - hypot(b.x - h.x, b.z - h.z)); if (L.length < 5) return false;
     const yaw = h.yaw, shots = []; for (const f of L.slice(0, 20)) { if (shots.length >= (GW.has(h, 'hail') ? 10 : 6)) break; const a = X.heroAim({ f, part: f.shield || f.armor ? 'head' : 'torso' }, h), hit = X.foresee(a, h); if (hit && hit !== 'shield') shots.push(a); } if (shots.length < 4) return false;
     for (const a of shots) X.shoot(h, a, a.v, 50 * X.bowPower(h) * GW.force(h), { bow: 'hero', thru: 1 + (GW.has(h, 'thread') ? 1 : 0), gold: 1 }); h.yaw = shots[0].yaw ?? yaw; h.cool = .5; hooks.sfx('volley', h); return true;
   },

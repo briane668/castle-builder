@@ -111,7 +111,7 @@ const shift = (m, p, t) => { m.spot = p; m.away = 1; m.way = null; Object.assign
 /** 弓弩手在現在的位置沒得射（人在內院，或箭會撞到自己的城牆），就近換到空的前緣。 */
 const safe = p => (p.zone !== 'B' || G.barbHp > 0) && p.zone !== 'C' && (!isSide(p.zone) || !LAY.city && alarmed(Math.sign(p.x))); // 外門破了就不再往外堡派人
 /** 站到 p 真的射得到人：在射程內，箭也不會撞到自己的城牆。 */
-const clear = (m, p) => { const o = { ...m, x: p.x, y: p.y, z: p.z, nook: null }, v = RG.BOWS[RG.bowOf(m)].v; return G.foes.some((f, i) => i < 24 && alive(f) && f.zone !== 'yard' && RG.can(o, f) && !X.walled(o, X.aimFrom(o, f, 'torso', v), v)); };
+const clear = (m, p) => { const o = { ...m, x: p.x, y: p.y, z: p.z, nook: null }, v = RG.BOWS[RG.bowOf(m)].v; return X.prey(o).some((f, i) => i < 24 && alive(f) && f.zone !== 'yard' && RG.can(o, f) && !X.walled(o, X.aimFrom(o, f, 'torso', v), v)); };
 function seek() {
   if (!G.foes.some(f => alive(f) && f.zone === 'field' && f.z < 50)) return; let free = null;
   // 一邊的牆被大批敵人爬上來，另一邊閒著的弓弩手過來幫忙射
@@ -188,7 +188,7 @@ function boulders(dt) {
   for (const e of G.eng) e.swing = max(0, e.swing - dt * 1.1);
   G.boulders = G.boulders.filter(b => {
     if (b.done) { b.done += dt; b.x += b.vx * dt; b.z += b.vz * dt; b.vx *= 1 - dt * 3; b.vz *= 1 - dt * 3; return b.done < 9; } b.vy -= X.GRAV * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.y > .5) return true;
-    b.y = b.r * .8; b.done = .01; b.vx *= .12; b.vz *= .12; let n = 0; hooks.fx('dust', b.x, .2, b.z); hooks.fx('chips', b.x, .4, b.z); hooks.sfx('crash', b); G.shakeHit = max(G.shakeHit || 0, .16);
+    b.y = b.r * .8; b.done = .01; b.vx *= .12; b.vz *= .12; let n = 0; hooks.fx('dust', b.x, .2, b.z); hooks.fx('chips', b.x, .4, b.z); hooks.sfx('crash', b); G.shakeHit = max(G.shakeHit || 0, .16); if (G.horde) G.horde.wake(b.x, b.z, BR + 1);
     for (const f of G.foes) if (alive(f)) { const d = hypot(f.x - b.x, f.z - b.z); if (d > BR || f.y > 3) continue; X.hurtFoe(f, (d < 1.3 ? 150 : 82) * K * (f.armor && d > 1.3 ? .8 : 1), b.by); if (f.dead) { n++; tally('stone'); f.falling = 1; f.imp = null; f.vy = 3.5 + random() * 3; f.vx = (f.x - b.x) / (d || 1) * 3.5; f.vz = (f.z - b.z) / (d || 1) * 3.5 + 1.2; if (d < 2.6) burst(f, (f.x - b.x) / (d || 1), (f.z - b.z) / (d || 1)); } else if (!f.team) floor(f, b); else f.stag = .8; }
     for (const f of G.foes) if (alive(f) && !f.team && !f.kd && f.y < 3 && f.zone !== 'climb' && hypot(f.x - b.x, f.z - b.z) < BR + 1.6) floor(f, b); for (const t of G.teams) if (t.kind !== 'ladder' && hypot(t.x - b.x, t.z - b.z) < BR + 1) t.hp -= 130;
     if (n > 1) {

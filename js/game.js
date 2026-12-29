@@ -1,6 +1,6 @@
 // 遊戲規則：建造、雇兵、守軍 AI、敵軍、箭矢。不碰畫面，畫面由 main.js 讀這裡的狀態。
 import { wade, setMoat } from './land.js';
-import { tick as rain } from './volley.js';
+import { tick as rain, draw as lob } from './volley.js';
 import { duty } from './daylife.js';
 import { GROW } from './roster.js';
 import * as GW from './growth.js';
@@ -416,6 +416,7 @@ function stepArrow(a, dt) {
     const x = a.x, y = a.y, z = a.z; a.vy -= GRAV * h; a.x += a.vx * h; a.y += a.vy * h; a.z += a.vz * h; a.age += h;
     if (a.by.mine) {
       let best = null, bf; for (const f of G.foes) { if (f.dead || (a.past && a.past === f) || (a.big && a.hits.has(f))) continue; const r = hitActor(f, x, y, z, a.x, a.y, a.z); if (r && (!best || r.s < best.s)) { best = r; bf = f; } }
+      if (G.horde) { const o = G.horde.touch(x, y, z, a.x, a.y, a.z); if (o && (!best || o.h.s < best.s)) { best = o.h; bf = G.horde.join(o.f); } }
       const tm = ramHit(x, y, z, a.x, a.y, a.z); if (tm) { tm.hp -= a.dmg * (a.big ? .8 : tm.kind === 'sap' ? 0 : .12); hooks.sfx('wood', a); return true; }
       if (best) { a.x = x + (a.x - x) * best.s; a.y = y + (a.y - y) * best.s; a.z = z + (a.z - z) * best.s; spend(a, bf); const end = hitFoe(bf, best, a); if (a.big) { a.hits.add(bf); if (a.hits.size > 5) return true; } else { if (end && !(best.part !== 'shield' && a.thru-- > 0)) return true; if (end) a.dmg *= .75; a.past = bf; } }
     } else for (const m of [...G.heroes, ...S.men]) {
@@ -473,10 +474,15 @@ export function hurtMan(m, d, by, head) { if (m.dead) return; m.ouch = 1; m.ouch
 
 // ---- 守軍：弓箭手與弩手 ----
 const canSee = f => !f.dead && !(LAY.stage > 0 && abs(f.x) < 2.3 && f.z < .5 && f.z > LAY.gate.back) && f.z < 72;
+/** 射手看得到的敵人：場上的，加上大軍裡射得到的幾個。 */
+export const prey = m => G.horde ? G.foes.concat(G.horde.prey(m)) : G.foes;
+/** 這個人射一支箭的力道。 */
+export const power = m => (m.kind === 'xbow' ? 38 : 16) * (1 + .12 * pathLevel('arrow')) * (1 + rank(m) * .15 + S.stage * .1) * D.attack() * U.of(m, 'dmg');
 function pick(m) {
-  if (m.nook) { let b = null, s = 1e9; const v = RG.BOWS[RG.bowOf(m)].v, L = G.foes.filter(f => !f.dead).map(f => [hypot(f.x - m.x, f.z - m.z) - (f.zone === 'climb' ? 12 : 0) - (f.kind === 'bow' ? 5 : 0) + S.men.filter(o => o !== m && o.target === f).length * 5, f]).sort((a, b) => a[0] - b[0]).slice(0, 14); for (const [q, f] of L) if (q < s && through(m, m.nook, f, v)) { s = q; b = f; } return b; }
+  const FOES = prey(m);
+  if (m.nook) { let b = null, s = 1e9; const v = RG.BOWS[RG.bowOf(m)].v, L = FOES.filter(f => !f.dead).map(f => [hypot(f.x - m.x, f.z - m.z) - (f.zone === 'climb' ? 12 : 0) - (f.kind === 'bow' ? 5 : 0) + S.men.filter(o => o !== m && o.target === f).length * 5, f]).sort((a, b) => a[0] - b[0]).slice(0, 14); for (const [q, f] of L) if (q < s && through(m, m.nook, f, v)) { s = q; b = f; } return b; }
   const top = m.at.g === 'donjon', v = RG.BOWS[RG.bowOf(m)].v; let best = null, bs = 1e9;
-  for (const f of G.foes) {
+  for (const f of FOES) {
     if (!canSee(f) || f === m.skip || (m.zone === 'yard' && (f.zone === 'field' || f.zone === 'climb'))) continue; const d = hypot(f.x - m.x, f.z - m.z); if (d < 2 || !RG.can(m, f)) continue; const a = atan2(f.x - m.x, f.z - m.z); if (m.zone !== 'yard' && m.zone !== 'B' && m.zone !== 'C' && f.zone !== 'yard' && angDiff(a, postOf(m).face) > 1.75 && !(f.fs && m.x * f.fs > 20)) continue; /* 角塔頂也顧得到自己那一側 */
     let s = d + ((f.seed * 97 + m.seed * 31) % 1) * 14; if (f.zone === 'climb' || f.zone === m.zone) s -= 16; else if (f.zone !== 'field') s -= 22; if (f.kind === 'bow') s -= 5; if (f.kind === 'drum') s -= 12; if (m.kind === 'xbow') s -= f.armor ? 18 : f.shield ? 9 : 0; else s += f.armor ? 16 : f.shield ? 6 : 0;
     for (const o of S.men) if (o !== m && o.target === f) s += 6; if (s < bs && !((top || m.blind || LAY.city && f.fs && !F.isSide(m.zone) || LAY.city && f.z > 0 && (f.z > 12) !== (m.zone === 'C') || LAY.barb && f.z > 0 && f.z < 14 && abs(f.x) < 9) && walled(m, aimFrom(m, f, 'torso', v), v))) { // 主塔頂常被城門塔擋住視線，只挑射得到的人
@@ -490,6 +496,7 @@ function shooter(m, dt) {
   m.tm -= dt; if (m.scare) { if (m.st !== 'duck' && random() < .75 - sk * .2) { m.st = 'duck'; m.tm = rnd(.5, 1.3); } m.scare = 0; }
   m.crouch += ((m.st === 'duck' ? 1 : m.st === 'nock' && G.foes.some(f => f.kind === 'bow' && !f.dead) ? .3 : 0) - m.crouch) * min(1, dt * 9);
   if (foeHere) { m.yaw = turn(m.yaw, atan2(foeHere.x - m.x, foeHere.z - m.z), dt * 7); m.raise = max(0, m.raise - dt * 4); m.draw = 0; m.act = 'melee'; m.cd -= dt; if (m.cd < 0) { m.cd = 1.3; blow(m, 2, () => { if (!inReach(m, foeHere)) return; hooks.sfx('sword', m); gash(foeHere, foeHere.x, foeHere.y + 1.7, foeHere.z, sin(m.yaw), cos(m.yaw), 0, { arm: 'fist' }); hurtFoe(foeHere, 8, m); }); } return; }
+  if (m.rain && lob(m, dt)) return;
   m.act = xb ? 'xbow' : 'bow'; const T = m.target; if (T && (!see(T))) { m.target = null; if (m.st === 'draw' || m.st === 'hold') { m.st = 'look'; m.tm = rnd(.3, .7); } }
   const bow = RG.bowOf(m), v = RG.BOWS[bow].v, aim = () => { const f = m.target, [x, y, z] = muzzle(m, m.yaw), a = lead(x, y, z, f, m.part, v); return a; };
   switch (m.st) {
@@ -508,7 +515,7 @@ function shooter(m, dt) {
       else if (m.tm < 0) {
         if (!a.ok || (m.nook ? !through(m, m.nook, m.target, v) : walled(m, a, v))) { if (a.ok) { const z = m.target.zone; if (z === 'field' || z === 'climb') m.blind = (m.blind || 0) + 1; else m.skip = m.target; } m.target = null; m.st = 'look'; m.tm = .3; break; } m.blind = 0;
         const sg = (.03 - sk * .008) * (xb ? .75 : 1) * U.of(m, 'sg') * (1 - min(.45, m.bias)); const e = RG.drift(bow, hypot(m.target.x - m.x, m.target.z - m.z), m.y - m.target.y); a.yaw += gauss() * sg * e; a.pitch += gauss() * sg * .8 * e; // 誤差來自手抖和提前量，連射同一人會修正
-        shoot(m, a, v, (xb ? 38 : 16) * (1 + .12 * pathLevel('arrow')) * (1 + sk * .15 + S.stage * .1) * D.attack() * U.of(m, 'dmg'), { bow, pierce: xb, thru: U.of(m, 'thru', 0) }); m.shots++; m.bias = m.last === m.target ? m.bias + .15 : 0; m.last = m.target; m.loaded = 0; m.draw = 0; hooks.sfx(xb ? 'xbow' : 'bow', m);
+        shoot(m, a, v, power(m), { bow, pierce: xb, thru: U.of(m, 'thru', 0) }); m.shots++; m.bias = m.last === m.target ? m.bias + .15 : 0; m.last = m.target; m.loaded = 0; m.draw = 0; hooks.sfx(xb ? 'xbow' : 'bow', m);
         const level = pathLevel('arrow');
         const tower = abs(m.y - (S.stage > 2 ? CORNERH : WATCHH)) < .1 && hypot(abs(m.x) - LAY.wallOut, m.z - LAY.wallZ) < 3;
         // 保留目標，下一箭仍須通過視線、遮擋與存活檢查。
@@ -592,6 +599,7 @@ function foe(f, dt) {
   if (f.zone === 'C' || f.zone === 'cdn') return C.onWall(f, sp, dt, ACTS);
   if (F.isSide(f.zone) || f.zone === 'sdn') return F.onWall(f, sp, dt, ACTS);
   if (f.zone === 'field') {
+    if (f.ranked && G.horde && G.horde.held(f)) { f.mv = max(0, (f.mv || 0) - dt * 4); f.vx = f.vz = 0; f.yaw = turn(f.yaw, PI, dt * 4); return; }
     if (f.fs) return void F.step(f, sp, dt, ACTS);
     if (LAY.city && C.approach(f, sp, dt, ACTS)) return;
     if (f.goal === 'shoot') { if (f.z > f.stand) { go(f, f.x, f.stand - .1, sp, dt); f.guard = 0; return; } f.mv = 0; f.vx = f.vz = 0; return f.kind === 'drum' ? BT.beat(f, dt) : enemyBow(f, dt); }
@@ -701,7 +709,7 @@ export function heroAim({ f, part }, h = G.hero) {
 }
 export function foresee(a, h = G.hero) { // 先把這一箭飛完，回傳會射中敵人的哪個部位，射不到就是 null
   const c = cos(a.pitch); let [x, y, z] = muzzle(h, a.yaw), vx = sin(a.yaw) * c * a.v, vy = sin(a.pitch) * a.v, vz = cos(a.yaw) * c * a.v, t = 0; const dt = .02;
-  while (t < 4) { const X = x, Y = y, Z = z; vy -= GRAV * dt; x += vx * dt; y += vy * dt; z += vz * dt; let b = null; for (const f of G.foes) if (!f.dead) { const ox = f.vx * t, oy = f.vy * t, oz = f.vz * t, r = hitActor(f, X - ox, Y - oy, Z - oz, x - ox, y - oy, z - oz); if (r && (!b || r.s < b.s)) b = r; } if (ramHit(X, Y, Z, x, y, z)) return null; if (b) return b.part; if (y < 0 || solid(x, y, z)) return null; t += dt; }
+  while (t < 4) { const X = x, Y = y, Z = z; vy -= GRAV * dt; x += vx * dt; y += vy * dt; z += vz * dt; let b = null; for (const f of G.foes) if (!f.dead) { const ox = f.vx * t, oy = f.vy * t, oz = f.vz * t, r = hitActor(f, X - ox, Y - oy, Z - oz, x - ox, y - oy, z - oz); if (r && (!b || r.s < b.s)) b = r; } if (!b && G.horde) b = G.horde.touch(X, Y, Z, x, y, z)?.h; if (ramHit(X, Y, Z, x, y, z)) return null; if (b) return b.part; if (y < 0 || solid(x, y, z)) return null; t += dt; }
   return null;
 }
 /** 四位英雄跟著城堡一起變強。 */
