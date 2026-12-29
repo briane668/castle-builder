@@ -66,7 +66,7 @@
 | `js/castle.js` | 城堡、城門機關、地形。城堡朝 +z |
 | `js/land.js` | 地勢變形、護城河、水面、點擊和射線的換算 |
 | `js/volley.js` | 箭雨 |
-| `js/horde.js`、`js/hordeview.js`、`js/hordetest.js` | 人海的規則、畫法和測試場景 |
+| `js/horde.js`、`js/mould.js`、`js/hordeview.js`、`js/hordetest.js` | 人海的規則、從真敵人翻模、畫法和測試場景 |
 | `js/village.js` | 基地：內院 `courtyard`、城外位置 `SITE`、村路、建築、村民、風車和炊煙 |
 | `js/tex.js` | 程式產生的材質，沒有圖片 |
 | `js/audio.js` | 聲音引擎 `AudioManager`：預載、分類音量、隨機變體和音高、同時發聲上限、環境音循環 |
@@ -130,7 +130,7 @@
 - **強化預覽**：`main.js` 的 `ghost()` 把強化前後的城堡各蓋一次，只留下多出來的三角形，所以新的強化項目不用另外做預覽模型。
 - **地勢**：規則、走路和碰撞都在方正平坦的座標裡算，`land.js` 改寫 three.js 的 `project_vertex` 和 `worldpos_vertex`，所有網格和陰影在畫的時候才彎曲、隨山坡升降、陷進河床。算式 `SHAPE` 只寫一次，JS 和著色器共用。畫面轉回規則用 `straighten()`，點擊用 `pick()` 或 `scan()`。長三角形由 `subdivide()` 切開才彎得過去。護城河狀態 `MOAT` 由 `setMoat()` 設定，橋下的河床是地形自己挖的。河在高度 2 公尺以上漸漸不影響，飛過的箭才不會往下掉。
 - **箭雨**：`volley.js` 的 `call()` 發動，`tick()` 由 `game.step()` 每格呼叫，固定飛行時間倒推角度。每波的 `rabble` 是一箭就倒的炮灰，不算進 `militia`。
-- **人海**：`makeHorde(n)` 用格子排人，一格一人，前面空了才往前走，不找路也不算骨架。走到 `HORDE.front` 就由 `promote()` 換成 `G.foes` 的完整敵人，同時最多 `HORDE.real` 個。`hordeview.js` 把一個獸人合併成單一模型，一次繪圖畫完全部，走路、倒下和血泊在頂點著色器裡算；箭的軌跡也是，規則只在落地時判定命中。測試場景會設 `G.sandbox`，`save()` 看到就不寫存檔。
+- **人海**：`makeHorde(n)` 用格子排人，一格一人，前面空了才往前走，不找路也不算骨架。走到 `HORDE.front` 就由 `promote()` 換成 `G.foes` 的完整敵人，同時最多 `HORDE.real` 個。每個人帶著固定的兵種和長相（`MIX`、`CAST`），`hand()` 連步伐、呼吸、吼叫一起交出去，`hordetest.js` 的 `wear()` 照樣生出完整的敵人，所以換手時看不出來。雲梯隊排在方陣走道裡等，之後的由 `rear()` 從隊伍後面找人來抬，人群用 `aside()` 讓路。**人海的模型不另外做**：`mould.js` 開場時拿真正的敵人演一遍走路、站著、吼叫、中箭倒下，把每個部件的位置錄進貼圖；`hordeview.js` 每種長相一次繪圖，近的用原模型、遠的用 `coarse()` 簡化。跑不動時 `save()` 自動省。箭的軌跡也是，規則只在落地時判定命中。測試場景會設 `G.sandbox`，`save()` 看到就不寫存檔。
 - **基地**：`layout.js` 的 `PLOTS` 是 `[x, z, 朝向]`，房子靠城牆、轉向主塔，不排成行列；`TRAILS` 是每塊地門口到大路的小路，白天有人沿路挑東西。`village.js` 的 `lot()` 先朝 +z 蓋好，`courtyard()` 再整塊轉向。已開放地塊的房子腳下由 `onLot()` 擋住，走不進去。`PLOT_LIMIT` 控制各階可用數。地塊存 `S.plots`，等級仍存 `S.up`。`restorePlots()` 依序補入舊檔已購設施，第七格只為舊檔保留。`buy(k, plot)` 驗證位置，省略時自動選空地或原址。`demolish` 先核對兵額，再退半價並清除等級。被鎖定的舊地塊拆後不能重新建設。
 - **生產**：`buildVillage` 先依地塊畫城內房屋，再畫城外資源，預覽只比較內院。村莊快取包含階段、地塊順序與等級。`harvest()` 算收成，`price()`、`stagePrice()` 計算實際扣款。
 - **外挑棚**：`layout.js` 的 `bayList()` 給出每間中心的 x，目前有的放在 `LAY.bays`；有棚時雲梯改架在 `GAPS`。棚裡的地面和牆頂同一分區，但中間隔著牆頂，所以直走之前都要先問 `viaBay()` 該不該繞到入口（守軍的 `travel()`、步兵和敵人的近戰都會問）。工作單的 `drop` 只派步兵和六步內的弓弩手。`toss()` 的石頭放進 `G.stones`，帶 `vx`、`vz`、`wall`，打得到 `climb` 的敵人。每間的冷卻在 `G.bayCd`。

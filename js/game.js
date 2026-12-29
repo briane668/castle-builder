@@ -662,7 +662,7 @@ function team(t, dt) {
   if (t.kind === 'ladder') { // 一個人搬不動長梯，等不到幫手就放下，改攻城門
     if (n > 1) t.down = t.solo = 0; else if (n && (t.solo = (t.solo || 0) + dt) > 12) { t.crew[0].goal = 'gate'; release(t); t.solo = 0; t.down = 1; t.need = 8; return !!t.lad; }
   }
-  const v = n > (t.kind === 'ladder') ? (t.kind === 'ram' ? 1.7 : t.kind === 'treb' ? 1.9 : t.kind === 'sap' ? 2 : 3) * (.5 + .125 * n) * slowAt(t.z, t.x) : 0; let vx = 0, vz = 0;
+  let v = n > (t.kind === 'ladder') ? (t.kind === 'ram' ? 1.7 : t.kind === 'treb' ? 1.9 : t.kind === 'sap' ? 2 : 3) * (.5 + .125 * n) * slowAt(t.z, t.x) : 0; if (t.pace < v) v = t.pace; let vx = 0, vz = 0;
   const mvTo = (x, z) => { const dx = x - t.x, dz = z - t.z, d = hypot(dx, dz); if (d < .1) return true; const k = min(1, v * dt / d); t.x += dx * k; t.z += dz * k; if (d) { vx = dx / d * v; vz = dz / d * v; } return false; };
   if (t.kind === 'sap') return BT.dig(t, n, dt, mvTo, ACTS);
   if (t.fs) return F.team(t, n, dt, mvTo, ACTS);
