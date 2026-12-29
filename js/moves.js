@@ -6,7 +6,7 @@ export const HIT = .36, WIND = .2, THRU = .48;
 const T = [0, WIND, HIT, THRU, .6, 1];
 // 每個關鍵姿勢：h 右手、b 兵器指的方向、t 扭腰（正的是右肩往後拉）、l 前傾、q 蹲低、f 重心往前、s 整個人轉
 const K = (h, b, t = 0, l = 0, q = 0, f = 0, s = 0) => ({ h, b, t, l, q, f, s });
-const REST = K([-.28, -.3, .28], [-.12, .92, .38]), READY = K([-.2, -.2, .36], [.16, .8, .58], .22, .08, .07, .03), CARRY = K([-.2, -.24, .1], [.02, .86, .5]), LEVEL = K([-.22, -.3, .02], [.1, .1, 1], .5, .1, .08, .02);
+const REST = K([-.28, -.3, .28], [-.12, .92, .38]), READY = K([-.2, -.2, .36], [.16, .8, .58], .22, .08, .07, .03), CARRY = K([-.2, -.24, .1], [.02, .86, .5]), LOW = K([-.29, -.46, .13], [-.06, -.5, .86]), GUARD = K([-.37, -.13, .2], [-.13, .95, .28], .24, .03, .025, .02), DRAG = K([-.4, -.42, .2], [-.12, -.42, .9]), RAISE = K([-.44, -.14, .24], [-.3, .9, .3], .2, .05, .04, .02), SHOULDER = K([-.44, -.12, .3], [-.22, .72, -.66]), LEVEL = K([-.22, -.3, .02], [.1, .1, 1], .5, .1, .08, .02);
 /** 每一招：蓄力、命中、帶過。two 是左手握在離右手多遠的地方（沒有盾才會雙手握）。side 是把對方打歪的方向。 */
 export const MOVES = {
   // 右上往左下斜劈
@@ -31,8 +31,8 @@ export const MOVES = {
 const PARRY = K([-.02, .06, .4], [.94, .3, .14], -.25, -.16, .1, -.1);
 const mix = (a, b, u) => a + (b - a) * u, mix3 = (a, b, u) => [mix(a[0], b[0], u), mix(a[1], b[1], u), mix(a[2], b[2], u)], unit = v => { const l = hypot(...v) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 const blend = (a, b, u) => ({ h: mix3(a.h, b.h, u), b: unit(mix3(a.b, b.b, u)), t: mix(a.t, b.t, u), l: mix(a.l, b.l, u), q: mix(a.q, b.q, u), f: mix(a.f, b.f, u), s: mix(a.s, b.s, u) });
-/** 沒在揮的時候怎麼拿：平常隨手提著，剛打過就擺出架勢，被擋的那一下橫起兵器。 */
-function hold(A) { if (!A.poise && !A.parry) return A.spear && !A.shield ? CARRY : REST; const p = A.poise || 0, base = blend(A.spear && !A.shield ? CARRY : REST, A.spear ? LEVEL : READY, min(1, p * 2)); return A.parry && !A.shield ? blend(base, PARRY, min(1, A.parry * 2)) : base; }
+/** 沒在揮的時候怎麼拿：平常隨手提著，剛打過就擺出架勢，被擋的那一下橫起兵器。人類單手拿劍時，平常劍尖朝前下垂在身側，備戰時舉在右肩旁，不擋在胸前。獸人把斧頭垂在腿邊，要打才舉到肩外；巨漢把大錘扛在肩上。 */
+function hold(A) { const one = !A.spear && !A.two && !A.huge && (A.orc || !A.fast), idle = A.spear && !A.shield ? CARRY : A.huge ? SHOULDER : one ? A.orc ? DRAG : LOW : REST; if (!A.poise && !A.parry) return idle; const p = A.poise || 0, base = blend(idle, A.spear ? LEVEL : A.huge ? SHOULDER : one ? A.orc ? RAISE : GUARD : READY, min(1, p * 2)); return A.parry && !A.shield ? blend(base, PARRY, min(1, A.parry * 2)) : base; }
 /** A 揮到 w 時的樣子。 */
 export function moveAt(A, w = A.swing) {
   const rest = hold(A); if (!w || w >= 1) return rest; const M = MOVES[A.move] || MOVES[A.spear ? A.shield ? 'over' : 'thrust' : 'chop'], [a, b, c] = M.k;

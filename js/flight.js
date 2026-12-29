@@ -6,8 +6,8 @@ import { GRAV, solid } from './game.js';
 const v = new T.Vector3(), gap = (x, y, z) => { bend(v.set(x, y, z)); return [v.x - x, v.y - y, v.z - z]; };
 /** 從現在往後飛，會停在哪裡、還要幾秒：撞牆、落地，或是到了他瞄的人身邊。 */
 function end(a) {
-  let { x, y, z, vy } = a, t = 0; const h = .02, g = a.g || GRAV, o = a.at, far = o && Math.hypot(o.x - x, o.z - z); let gone = 0;
-  while (t < 6) { x += a.vx * h; z += a.vz * h; vy -= g * h; y += vy * h; t += h; gone += Math.hypot(a.vx, a.vz) * h; if (y < .02 || o && gone >= far && far > 1 || a.age + t > .15 && solid(x, y, z)) break; } return { t, o: gap(x, y, z) };
+  let { x, y, z, vy } = a, t = 0; const V = Math.hypot(a.vx, a.vy, a.vz), h = .8 / V, g = a.g || GRAV, o = a.at, far = o && Math.hypot(o.x - x, o.z - z); let gone = 0;
+  while (t < 6) { x += a.vx * h; z += a.vz * h; vy -= g * h; y += vy * h; t += h; gone += Math.hypot(a.vx, a.vz) * h; if (y < .02 || o && gone >= far && far > 1 || (a.age + t) * V > 5 && solid(x, y, z)) break; } return { t, o: gap(x, y, z) };
 }
 /** 箭 a 的箭尖在畫面上（扭曲之後）的位置。每支箭第一次畫的時候決定路線，飛過頭才重算。 */
 export function seen(a) {

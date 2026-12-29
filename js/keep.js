@@ -3,6 +3,7 @@ import { lives } from './realm.js';
 import { S, G, lastWave, waveOf, save, load, shoot, aimFrom, hooks } from './game.js';
 import { LAY, KEEPF } from './layout.js';
 import { lv } from './boon.js';
+import { BOWS } from './range.js';
 import { woodMax } from './estate.js';
 const { hypot, random } = Math;
 
@@ -25,7 +26,7 @@ export function loops(dt) {
   for (const o of G.loops) {
     if ((o.cd -= dt) > 0) continue; let b = null, d = 24;
     for (const f of G.foes) if (!f.dead && f.zone !== 'field' && f.zone !== 'climb') { const q = hypot(f.x - o.x, f.z - o.z); if (q < d && f.z > o.z + .6) { d = q; b = f; } }
-    if (!b) { o.cd = .4; continue; } o.cd = 2.2 + random() * .6; const a = aimFrom(o, b, 'torso', 43); a.yaw += (random() - .5) * .05; shoot(o, a, 43, 26, { bow: 'archer' }); hooks.sfx('bow', o);
+    if (!b) { o.cd = .4; continue; } o.cd = 2.2 + random() * .6; const a = aimFrom(o, b, 'torso', BOWS.archer.v); a.yaw += (random() - .5) * .05; shoot(o, a, BOWS.archer.v, 26, { bow: 'archer' }); hooks.sfx('bow', o);
   }
 }
 

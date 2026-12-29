@@ -2,12 +2,12 @@
 // 從高處往下射比較遠也比較有力，從低處往高處射相反。純規則，不碰畫面。
 import { S } from './game.js';
 const { min, max, hypot } = Math;
-/** v 是箭速；near 以內力道完整，far 是最遠射程，單位都是公尺。 */
+/** v 是箭速（人物是真人的 1.3 倍大，換算後長弓約每秒 55 公尺，和真的戰弓一樣；弩故意再快一截）；near 以內力道完整，far 是最遠射程，單位都是公尺。 */
 export const BOWS = {
-  archer: { n: '短弓', v: 36, near: 13, far: 25 }, hunter: { n: '獵弓', v: 38, near: 14, far: 26 }, sniper: { n: '紫杉獵弓', v: 42, near: 21, far: 33 },
-  longbow: { n: '長弓', v: 43, near: 21, far: 36 }, royal: { n: '王家長弓', v: 46, near: 25, far: 42 },
-  xbow: { n: '弩', v: 50, near: 17, far: 29 }, pavise: { n: '弩', v: 50, near: 17, far: 29 }, bulwark: { n: '鋼弩', v: 52, near: 20, far: 32 }, arbalest: { n: '重弩', v: 54, near: 21, far: 34 }, breaker: { n: '絞盤重弩', v: 56, near: 24, far: 38 },
-  foe: { n: '粗製短弓', v: 35, near: 14, far: 26 }, hero: { n: '英雄的弓', v: 50, near: 18, far: 34 },
+  archer: { n: '短弓', v: 60, near: 13, far: 25 }, hunter: { n: '獵弓', v: 64, near: 14, far: 26 }, sniper: { n: '紫杉獵弓', v: 70, near: 21, far: 33 },
+  longbow: { n: '長弓', v: 72, near: 21, far: 36 }, royal: { n: '王家長弓', v: 76, near: 25, far: 42 },
+  xbow: { n: '弩', v: 88, near: 17, far: 29 }, pavise: { n: '弩', v: 88, near: 17, far: 29 }, bulwark: { n: '鋼弩', v: 94, near: 20, far: 32 }, arbalest: { n: '重弩', v: 102, near: 21, far: 34 }, breaker: { n: '絞盤重弩', v: 110, near: 24, far: 38 },
+  foe: { n: '粗製短弓', v: 56, near: 14, far: 26 }, hero: { n: '英雄的弓', v: 80, near: 18, far: 34 },
 };
 export const bowOf = o => o.hero ? 'hero' : !o.mine ? 'foe' : BOWS[o.cls] ? o.cls : o.kind === 'xbow' ? 'xbow' : 'archer';
 const more = k => k === 'hero' ? 2 * (S.heroes?.ranger.gear || 0) : 0;

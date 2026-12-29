@@ -165,7 +165,7 @@ export function work(m, dt) {
 }
 
 // ---- 攻城器具：有人操作才會動。k 是上弦時間的倍率，英雄比較快 ----
-const V = 58, inRange = f => alive(f) && f.z > 9 && f.z < 58;
+const V = 96, inRange = f => alive(f) && f.z > 9 && f.z < 58;
 export function operate(e, o, dt, k) { (e.kind === 'bal' ? ballista : catapult)(e, o, dt, k); }
 const count = (o, big) => { if (o.hero) { if (o === G.sel || !o.auto) G.shakeHit = .12; } else G.crewDid[big] = (G.crewDid[big] || 0) + 1; };
 function ballista(b, o, dt, k) { // 一箭穿過好幾個人，所以找排成一直線的

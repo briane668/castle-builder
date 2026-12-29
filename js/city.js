@@ -1,6 +1,6 @@
 // 王城的外城：低一截的外城牆、外城門、連到角塔的階梯牆，和住在牆內的人。純規則，不碰畫面。
 // 敵人在外城牆外面時由 approach() 帶路，進了城郊就交回 game.js 原本的走法。
-import { can } from './range.js';
+import { can, BOWS } from './range.js';
 import { S, G, hooks, openPosts, postOf, aimFrom, shoot } from './game.js';
 import { stoneK } from './estate.js';
 import { LAY, CITY } from './layout.js';
@@ -102,6 +102,6 @@ function bowman(o, dt) {
   o.t += dt; o.cd -= dt; if (G.day) { o.raise = o.draw = 0; o.yaw = turn(o.yaw, sin(o.t * .25 + o.seed * 9) * .8, dt * 2); return; }
   if (!o.f || o.f.dead) { o.f = null; let d = 60; if (o.cd < .3) for (const f of G.foes) { if (!live(f) || f.y < -1 || !can(o, f) || !(f.zone === 'C' || f.zone === 'field' && (f.z > CITY.z + 5.3 || f.z < CITY.z - 5 && f.z > 2))) continue; const q = hypot(f.x - o.x, f.z - o.z) + random() * 5; if (q < d) { d = q; o.f = f; } } }
   if (!o.f) { o.draw = 0; o.raise = max(0, o.raise - dt * 3); return; }
-  const a = aimFrom(o, o.f, 'torso', 45); o.yaw = turn(o.yaw, a.yaw, dt * 8); o.pitch = a.pitch; o.raise = min(1, o.raise + dt * 4); if (o.cd > 0 || o.raise < 1) return; o.draw = min(1, o.draw + dt * 1.4); if (o.draw < 1) return;
-  a.yaw += (random() - .5) * .05; a.pitch += (random() - .5) * .02; shoot(o, a, 45, 28, { bow: 'longbow' }); hooks.sfx('bow', o); o.draw = 0; o.cd = 1.2 + random() * .6; o.f = null;
+  const a = aimFrom(o, o.f, 'torso', BOWS.longbow.v); o.yaw = turn(o.yaw, a.yaw, dt * 8); o.pitch = a.pitch; o.raise = min(1, o.raise + dt * 4); if (o.cd > 0 || o.raise < 1) return; o.draw = min(1, o.draw + dt * 1.4); if (o.draw < 1) return;
+  a.yaw += (random() - .5) * .05; a.pitch += (random() - .5) * .02; shoot(o, a, BOWS.longbow.v, 28, { bow: 'longbow' }); hooks.sfx('bow', o); o.draw = 0; o.cd = 1.2 + random() * .6; o.f = null;
 }

@@ -4,7 +4,7 @@ import { reach, bowOf } from './range.js';
 import { turn } from './util.js';
 const { hypot, atan2, asin, random, min, max, sin, PI } = Math, gauss = () => random() + random() + random() + random() - 2;
 /** 冷卻秒數、放箭多久、弓和弩射一支要幾秒、手不穩時散開多寬、點的地方多遠以內的敵人都可以瞄、從天上落下來力道重幾倍、落得多快（比平射的箭快，才不會慢慢飄過去）。 */
-export const RAIN = { cd: 24, last: 12, bow: 1.4, xbow: 2.8, wide: 1, near: 5, over: 14, fall: 1.2, g: 22 };
+export const RAIN = { cd: 24, last: 12, bow: 1.4, xbow: 2.8, wide: 1, near: 5, over: 14, fall: 1.2, g: 44 };
 /** 現在射得出去的人：牆上、塔頂和院子裡沒倒下、沒去幫忙的弓弩手。 */
 export const archers = () => S.men.filter(m => m.kind !== 'sword' && !m.dead && !m.away && !m.job && !m.nook && m.zone !== 'in' && m.hp > 0);
 const far = m => reach(bowOf(m), m.y) + RAIN.over, open = f => !f.dead && f.zone === 'field' && f.z > -30;
@@ -28,7 +28,7 @@ export function tick(dt) { if (G.rain && (G.rain.t -= dt) <= 0) G.rain = null; }
 export function draw(m, dt) {
   const R = m.rain; if (!R) return false; if (!G.rain && !R.f) { m.rain = null; m.st = 'look'; m.tm = .3; m.loaded = 0; return false; }
   const xb = m.kind === 'xbow', T = RAIN[xb ? 'xbow' : 'bow'], q = (R.t += dt) / T; m.act = xb ? 'xbow' : 'bow'; m.st = 'look'; m.target = null; m.volley = false; m.crouch = 0;
-  if (!R.f) { if (q < 0) return true; R.f = mark(m); if (!R.f) { m.rain = null; return false; } R.fly = 1.35 + random() * .25; }
+  if (!R.f) { if (q < 0) return true; R.f = mark(m); if (!R.f) { m.rain = null; return false; } R.fly = .95 + random() * .18; }
   const f = R.f, t = R.fly, x = f.x + (f.vx || 0) * t, z = f.z + (f.vz || 0) * t, dx = x - m.x, dz = z - m.z, vy = (1.2 - m.y - 1.95 + .5 * RAIN.g * t * t) / t, yaw = atan2(dx, dz), pitch = atan2(vy, hypot(dx, dz) / t);
   m.yaw = turn(m.yaw, yaw, dt * 8); if (q < .35) { m.draw = 0; m.loaded = 0; m.raise = max(0, (m.raise || 0) - dt * 3); if (xb) m.wind = 1; else m.reach = sin(q / .35 * PI); return true; }
   m.wind = 0; m.reach = 0; m.loaded = 1; m.raise = min(1, (m.raise || 0) + dt * 5); m.pitch = (m.pitch || 0) + (pitch - (m.pitch || 0)) * min(1, dt * 9); if (q > .55) m.draw = min(1, m.draw + dt * (xb ? 4 : 2.4)); if (q < 1) return true;

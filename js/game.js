@@ -397,7 +397,7 @@ export function solid(x, y, z) { // 城堡擋箭的部分
   return false;
 }
 /** 箭一離弦就會撞上自己的城牆嗎？ */
-export function walled(o, a, v, far = 1e9) { const c = cos(a.pitch) * v; let [x, y, z] = muzzle(o, a.yaw), vy = sin(a.pitch) * v; const x0 = x, z0 = z; for (let i = 0; i < 90 && z < (LAY.city ? 22.2 : LAY.barb ? 10.6 : .6) && hypot(x - x0, z - z0) < far; i++) { x += sin(a.yaw) * c * .015; z += cos(a.yaw) * c * .015; vy -= GRAV * .015; y += vy * .015; if (solid(x, y, z)) return true; } return false; }
+export function walled(o, a, v, far = 1e9) { const c = cos(a.pitch) * v, dt = .5 / v; let [x, y, z] = muzzle(o, a.yaw), vy = sin(a.pitch) * v; const x0 = x, z0 = z; for (let i = 0; i < 130 && z < (LAY.city ? 22.2 : LAY.barb ? 10.6 : .6) && hypot(x - x0, z - z0) < far; i++) { x += sin(a.yaw) * c * dt; z += cos(a.yaw) * c * dt; vy -= GRAV * dt; y += vy * dt; if (solid(x, y, z)) return true; } return false; }
 export function shoot(o, a, v, dmg, x) { const c = cos(a.pitch), [mx, my, mz] = muzzle(o, a.yaw); G.arrows.push({ x: mx, y: my, z: mz, vx: sin(a.yaw) * c * v, vy: sin(a.pitch) * v, vz: cos(a.yaw) * c * v, by: o, dmg, age: 0, from: { x: o.x, y: o.y, z: o.z }, ...x }); }
 /** 箭射中時，依飛了多遠、高低差算剩下的力道。弩砲的巨箭（沒有 bow）不受影響。 */
 function spend(a, m) { if (!a.bow || a.far) return; a.far = RG.force(a.bow, hypot(m.x - a.from.x, m.z - a.from.z), a.from.y - m.y); a.dmg *= a.far; }
@@ -411,7 +411,7 @@ export function through(o, l, f, v) {
 }
 
 function stepArrow(a, dt) {
-  const n = max(1, Math.ceil(dt / .012)), h = dt / n;
+  const v = hypot(a.vx, a.vy, a.vz), n = max(1, Math.ceil(dt * v / .6)), h = dt / n; // 一小步最多 .6 公尺，再快也不會穿過門板
   for (let i = 0; i < n; i++) {
     const x = a.x, y = a.y, z = a.z; a.vy -= (a.g || GRAV) * h; a.x += a.vx * h; a.y += a.vy * h; a.z += a.vz * h; a.age += h;
     if (a.by.mine) {
@@ -426,7 +426,7 @@ function stepArrow(a, dt) {
       spend(a, m); hurtMan(m, a.dmg * (r.part === 'head' ? 2 : 1), a.by, r.part === 'head'); hooks.fx('blood', a.x, a.y, a.z); hooks.sfx('hit', a); return true;
     }
     const hit = a.by.mine ? solid : (x, y, z) => solid(x, y, z) || crest(x, y, z);
-    if (a.age > .1 && hit(a.x, a.y, a.z)) { hooks.sfx('stone', a); hooks.fx('chip', a.x, a.y, a.z); if (!a.by.mine) scare(a); lodge(a, x, y, z, hit); return true; }
+    if (a.age * v > 4 && hit(a.x, a.y, a.z)) { hooks.sfx('stone', a); hooks.fx('chip', a.x, a.y, a.z); if (!a.by.mine) scare(a); lodge(a, x, y, z, hit); return true; }
     if (a.y < 0) { a.y = 0; hooks.sfx('dirt', a); hooks.fx('dust', a.x, 0, a.z); stick(a); if (!a.by.mine) scare(a); return true; }
   }
   return a.age > 7;
@@ -708,10 +708,10 @@ function gate(dt) {
 // ---- 英雄的弓 ----
 /** 英雄拉滿弓射 f 的某個部位，要用什麼角度。 */
 export function heroAim({ f, part }, h = G.hero) {
-  const v = 50, from = yaw => lead(...muzzle(h, yaw), f, part, v); if (h.nook) { let a = from(atan2(f.x - h.nook.nx, f.z - h.nook.nz)); for (let i = 0; i < 4; i++) a = from(a.yaw); return { ...a, v }; } return { ...from(from(h.yaw).yaw), v }; // 轉身後手的位置會變，所以算兩次
+  const v = RG.BOWS.hero.v, from = yaw => lead(...muzzle(h, yaw), f, part, v); if (h.nook) { let a = from(atan2(f.x - h.nook.nx, f.z - h.nook.nz)); for (let i = 0; i < 4; i++) a = from(a.yaw); return { ...a, v }; } return { ...from(from(h.yaw).yaw), v }; // 轉身後手的位置會變，所以算兩次
 }
 export function foresee(a, h = G.hero) { // 先把這一箭飛完，回傳會射中敵人的哪個部位，射不到就是 null
-  const c = cos(a.pitch); let [x, y, z] = muzzle(h, a.yaw), vx = sin(a.yaw) * c * a.v, vy = sin(a.pitch) * a.v, vz = cos(a.yaw) * c * a.v, t = 0; const dt = .02;
+  const c = cos(a.pitch); let [x, y, z] = muzzle(h, a.yaw), vx = sin(a.yaw) * c * a.v, vy = sin(a.pitch) * a.v, vz = cos(a.yaw) * c * a.v, t = 0; const dt = .8 / a.v;
   while (t < 4) { const X = x, Y = y, Z = z; vy -= GRAV * dt; x += vx * dt; y += vy * dt; z += vz * dt; let b = null; for (const f of G.foes) if (!f.dead) { const ox = f.vx * t, oy = f.vy * t, oz = f.vz * t, r = hitActor(f, X - ox, Y - oy, Z - oz, x - ox, y - oy, z - oz); if (r && (!b || r.s < b.s)) b = r; } if (!b && G.horde) b = G.horde.touch(X, Y, Z, x, y, z)?.h; if (ramHit(X, Y, Z, x, y, z)) return null; if (b) return b.part; if (y < 0 || solid(x, y, z)) return null; t += dt; }
   return null;
 }
