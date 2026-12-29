@@ -58,6 +58,9 @@ async function scenes(X, L, Q, K, B) {
   }
   { const bow = { ...man, kind: 'archer', act: 'bow', shield: 0, raise: 1, st: 'follow', tm: .4 }; pose(bow); const hand = bow.j[26]; bow.tm = 0; pose(bow); ok('弓手放箭後收手', hand < bow.j[26]); }
   { const bad = []; for (const cls of ['knight', 'halberd', 'breaker']) for (let i = 0; i < 24; i++) { const u = { ...man, cls, mv: 1, phase: i * Math.PI / 12 }; pose(u); if (!whole(u)) bad.push(cls + i); } ok('重甲兵走一整步，關節都正常', !bad.length, bad.join()); }
+  { const T = await import('../lib/three.module.min.js'), { Crowd } = await import('../js/people.js'), P = new Crowd(new T.Scene(), 4).p, wide = (k, y0 = -9, y1 = 9) => { const p = P[k].m.geometry.attributes.position; let w = 0; for (let i = 0; i < p.count; i++) if (p.getY(i) >= y0 && p.getY(i) <= y1) w = Math.max(w, Math.abs(p.getX(i))); return w; }, chest = wide('cuirass', .5, .8), waist = wide('cuirass', .1, .3), leg = wide('rthigh');
+    ok('板甲貼身收腰，不會撐成胖子', chest > .16 && chest < .2 && waist < chest * .85 && wide('gothic') < .2 && wide('gpaul') < .3 && leg < .1 && wide('mlimb') < .07, [chest, waist, wide('gpaul'), leg].map(v => v.toFixed(2)).join('／')); }
+  { const at = cls => { const u = { ...man, cls, mv: 1, phase: 1 }; pose(u); return [...u.j].map(v => v.toFixed(4)).join(); }; ok('穿板甲走路和別人一樣輕快', at('knight') === at('squire') && at('breaker') === at('squire')); }
   ok('敵人多時減少粒子', particleLimit(100) < particleLimit(10));
   { const bad = []; X.load(true); for (const [tier, body] of ['mail', 'tabard', 'coat', 'plate', 'gothic'].entries()) {
       X.setStage(tier); X.save(); X.load(); if (!S.men.length || S.men.some(u => equipment(u).torso !== body)) bad.push(tier + '讀檔');

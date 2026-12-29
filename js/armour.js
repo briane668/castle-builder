@@ -2,7 +2,7 @@
 // 部件的座標和 people.js 相同：y 沿骨頭 0～1，z 是正面，頭盔以頭的中心為原點。
 import * as T from '../lib/three.module.min.js';
 const { sin, cos, abs, max, min, PI, atan2, hypot, exp } = Math;
-export const STEEL_PARTS = ['bascinet', 'visored', 'sallet', 'armet', 'gothic', 'cuirass', 'fauld', 'gpaul', 'rarm', 'rfore', 'rthigh', 'rshin', 'couter', 'poleyn', 'sabaton'], MAIL_PARTS = ['mtorso', 'mskirt', 'mlimb', 'aventail'];
+export const STEEL_PARTS = ['bascinet', 'visored', 'sallet', 'armet', 'gothic', 'cuirass', 'fauld', 'tasset', 'gpaul', 'rarm', 'rfore', 'rthigh', 'rshin', 'couter', 'poleyn', 'sabaton'], MAIL_PARTS = ['mtorso', 'mskirt', 'mlimb', 'aventail'];
 
 export function armourParts({ merge, lathe, at, tint, box, paint }) {
   const C = h => new T.Color(h), W = C(0xffffff), BRASS = C(0xc79a45), DARK = C(0x14120f), STRAP = 0x8a5230;
@@ -15,6 +15,8 @@ export function armourParts({ merge, lathe, at, tint, box, paint }) {
   const bump = (v, c, w) => exp(-(((v - c) / w) ** 2)), shade = k => W.clone().multiplyScalar(k);
   /** 一片疊一片的甲片：半徑像屋瓦一樣一階一階。 */
   const lames = (y0, y1, r0, r1, n, step = .008) => { const L = []; for (let i = 0; i < n; i++) { const a = y0 + (y1 - y0) * i / n, b = y0 + (y1 - y0) * (i + 1) / n, r = r0 + (r1 - r0) * i / n, q = r0 + (r1 - r0) * (i + 1) / n; L.push([r, a], [q + step, b]); } return L; };
+  /** 甲片的顏色：被上一片壓住的上緣暗，露出的下緣亮，遠看也分得出一片片。 */
+  const seams = (r0, r1, y0, y1, step) => (x, y, z) => y < y0 - .001 || y > y1 + .001 ? W : shade(hypot(x, z) < r0 + (r1 - r0) * (y - y0) / (y1 - y0) + step / 2 ? .42 : 1.05);
   /** 鎖環：把環的座標記在頂點上，圖案由著色器畫。最下緣剪成鋸齒。 */
   const mail = (P, n, turns, rows, dag = 0, squash = 1, face = 0) => {
     const low = dag < 0 ? max(...P.map(p => p[1])) : min(...P.map(p => p[1])); let g = new T.LatheGeometry(P.map(([r, y]) => new T.Vector2(r, y)), n); const p = g.attributes.position, uv = g.attributes.uv, k = P.length, rg = new Float32Array(p.count * 2);
@@ -71,68 +73,54 @@ export function armourParts({ merge, lathe, at, tint, box, paint }) {
   // ---- 身體 ----
   const FACE = (x, z) => max(0, z / max(.001, hypot(x, z)));
   /** 胸甲：中線一道稜，胸前扇形放射的凹槽，腰部另一片往上疊成尖角。 */
-  // 胸甲中央折脊，下胸覆板向中央挑起，護頸在頭盔下緣收口。
+  // 真的板甲是量身打的，全套只有二十幾公斤：胸口鼓起、腰收得很細，重量掛在髖部，穿的人照樣能跑。別再把它做胖。
   const cuirass = merge([
-    form([[.158,-.04],[.159,.21],[.176,.38],[.198,.57],[.207,.71],[.199,.82],[.163,.94],[.112,1.02]],24,
-      (x,y,z)=>[x,y,z*.86+FACE(x,z)*(.024*bump(y,.63,.28)+.021*bump(x,0,.025))]),
-    form([[.167,.035],[.17,.18],[.18,.33],[.196,.46],[.198,.475]],24,
-      (x,y,z)=>[x,y+.16*FACE(x,z)*bump(x,0,.081)*y/.475,z*.88+FACE(x,z)*(.019+.041*bump(x,0,.035))],
-      (x,y)=>y>.47?shade(.46):W),
-    form(lames(.89,1.22,.158,.096,3,.012),20,(x,y,z)=>[x,y,z*.92],(x,y)=>y>1.2?BRASS:shade(.83)),
-    tint(at(new T.CylinderGeometry(.174,.175,.066,18),0,.09,0).scale(1,1,.94),0x51331c),
-    tint(box(.052,.066,.024,0,.09,.208),0xc79a45)
+    form([[.152,-.05],[.139,.06],[.133,.17],[.14,.3],[.16,.46],[.177,.61],[.18,.72],[.17,.83],[.138,.94],[.096,1.01]],24,
+      (x,y,z)=>[x,y,z*.77+FACE(x,z)*(.03*bump(y,.6,.24)+.016*bump(x,0,.022))]),
+    form([[.142,.05],[.138,.17],[.146,.3],[.165,.45],[.167,.465]],24,
+      (x,y,z)=>[x,y+.17*FACE(x,z)*bump(x,0,.075)*y/.465,z*.79+FACE(x,z)*(.014+.02*bump(y,.55,.2)+.022*bump(x,0,.03))],
+      (x,y)=>y>.455?shade(.46):W),
+    form(lames(.9,1.14,.128,.09,3,.008),20,(x,y,z)=>[x,y,z*.92],(x,y)=>y>1.12?BRASS:shade(.83)),
+    tint(at(new T.CylinderGeometry(.143,.147,.05,18),0,.06,0).scale(1,1,.83),0x51331c),
+    tint(box(.036,.05,.018,0,.06,.132),0xc79a45)
   ]);
   // 王城胸甲。沿胸弧壓出扇形脊紋，腰側往肩窩展開。
   const gothic = cuirass.clone(), gp = gothic.attributes.position;
   for (let i=0;i<gp.count;i++) {
     const x=gp.getX(i), y=gp.getY(i), z=gp.getZ(i);
-    if (z<.07 || y<.22 || y>.94) continue;
+    if (z<.06 || y<.22 || y>.94) continue;
     const wave=cos(atan2(x,z)*16);
-    gp.setZ(i,z+.017*wave*bump(y,.62,.27));
+    gp.setZ(i,z+.009*wave*bump(y,.62,.27));
   }
   const gn = gothic.attributes.normal;
   for (let i=0;i<gp.count;i++) {
     const x=gp.getX(i), y=gp.getY(i), z=gp.getZ(i);
-    if (z>.07 && y>.22 && y<.94) gn.setX(i,gn.getX(i)+.55*sin(atan2(x,z)*16)*bump(y,.62,.27));
+    if (z>.06 && y>.22 && y<.94) gn.setX(i,gn.getX(i)+.55*sin(atan2(x,z)*16)*bump(y,.62,.27));
   }
   gothic.normalizeNormals();
-  // 四層腰甲向下覆住胯部，腿裙在中間留出跨步空間。
-  const fauld = merge([
-    form(lames(-.18,.59,.172,.229,4,.013),20,(x,y,z)=>[x,y,z*.91],(x,y)=>shade(.68+.42*((y+.18)/.1925%1))),
-    ...[-1,1].flatMap(s=>[
-      form(lames(.32,1.29,.232,.25,5,.009),10,(x,y,z)=>[x,y-.13*(atan2(x,z)-s*.54)**2,z*.98],
-        (x,y)=>y>1.28?BRASS:W,s>0?.065:-1.12,1.055),
-      ...[1,2,3,4].map(i=>{
-        const y=.32+.194*i, r=.242+.0036*i;
-        return form([[r,y-.026],[r,y]],10,(x,v,z)=>[x,v-.13*(atan2(x,z)-s*.54)**2,z*.98],()=>DARK,s>0?.065:-1.12,1.055);
-      }),
-      ...[.27,.81].flatMap(a=>[
-        tint(at(box(.019,.3,.018),s*.248*sin(a),.4,.248*cos(a),0,s*a),0x50301a),
-        tint(at(new T.SphereGeometry(.01,6,4),s*.26*sin(a),.47,.26*cos(a)),0xd4ae62)
-      ])
-    ])
-  ]);
-  /** 護肩：層層甲片，腋下前方一枚放射紋圓盤。 */
-  const gpaul = merge([1, -1].flatMap(s => [form([[.001, .125], [.055, .112], [.088, .07], [.1, .04], [.096, .038], [.104, 0], [.099, -.002], [.107, -.045], [.101, -.047], [.108, -.09]], 14, (x, y, z) => { const c = cos(-s * .32), q = sin(-s * .32), Y = y * 2.65; return [s * .204 + x * c - y * q, .77 + x * q + Y * c, z * 1.38]; }, (x, y) => y < -.08 ? BRASS : y===.038 || y===-.002 || y===-.047 ? shade(.34) : W),
-    at(form([[.001, .018], [.03, .014], [.06, .008], [.062, 0]], 24, (x, y, z) => { const k = 1 + .1 * cos(atan2(x, z) * 8); return [x * k, y + .007 * cos(atan2(x, z) * 8), z * k]; }), s * .15, .72, .175, PI / 2, s * .3, 0), tint(at(new T.SphereGeometry(.013, 6, 5), s * .155, .72, .195), 0xc79a45)]));
+  // 腰甲只到胯部，往下的腿裙是掛在大腿上的甲片，跟著腿動，跨步不會卡住。
+  const fauld = form(lames(-.2,.62,.143,.186,4,.009),20,(x,y,z)=>[x,y,z*.84],seams(.143,.186,-.2,.62,.009));
+  const tasset = form([...lames(-.02,.5,.09,.097,4,.006),[.098,.54]],10,(x,y,z)=>[x,y+(y>.45?.07*(1-min(1,abs(atan2(x,z))/1.35)):0),z],(x,y,z)=>y>.53?BRASS:seams(.09,.097,-.02,.5,.006)(x,y,z),-1.35,2.7);
+  /** 護肩：幾片小甲片貼著肩頭往下疊，不能高過下巴、寬過肩膀太多。 */
+  const gpaul = merge([1, -1].flatMap(s => [form([[.001, .07], [.036, .063], [.06, .04], [.071, .012], [.068, .01], [.074, -.022], [.07, -.024], [.075, -.056], [.071, -.058], [.074, -.086]], 14, (x, y, z) => { const c = cos(-s * .22), q = sin(-s * .22), Y = y * 1.95; return [s * .19 + x * c - y * q, .86 + x * q + Y * c, z * 1.12]; }, (x, y) => y < -.08 ? BRASS : y===.01 || y===-.024 || y===-.058 ? shade(.34) : W)]));
   // 布面鐵甲：絨布底下鉚著鐵片，看得到一排排銅鉚釘和前襟皮帶
-  const rivets = []; for (let r = 0; r < 6; r++) for (let i = 0; i < 14; i++) { const a = (i + (r % 2) / 2) / 14 * PI * 2, y = .14 + r * .125, R = [.168, .172, .18, .19, .196, .19][r]; rivets.push(tint(at(new T.OctahedronGeometry(.0085), sin(a) * R, y, cos(a) * R * .8), 0xd9b25c)); }
-  const coatFar = form([[.163, .02], [.166, .1], [.17, .2], [.177, .36], [.188, .56], [.195, .7], [.188, .82], [.14, .95]], 16, (x, y, z) => [x, y, z * .8 + FACE(x, z) * .02 * bump(y, .6, .2)], (x, y, z) => shade(.86 + .16 * sin(x * 90 + y * 9) * sin(y * 31 + z * 40))), coat = merge([coatFar, ...rivets, ...[.26, .46, .66].flatMap(y => [tint(box(.11, .03, .014, .005, y, .15 + bump(y, .6, .2) * .02), STRAP), tint(box(.018, .034, .02, .05, y, .152 + bump(y, .6, .2) * .02), 0xd9b25c)]), tint(at(new T.CylinderGeometry(.175, .175, .05, 16), 0, .11, 0).scale(1, 1, .83), 0x9a7440)]);
+  const rivets = []; for (let r = 0; r < 6; r++) for (let i = 0; i < 14; i++) { const a = (i + (r % 2) / 2) / 14 * PI * 2, y = .14 + r * .125, R = [.151, .151, .162, .176, .187, .184][r]; rivets.push(tint(at(new T.OctahedronGeometry(.0085), sin(a) * R, y, cos(a) * R * .8), 0xd9b25c)); }
+  const coatFar = form([[.156, .02], [.151, .1], [.149, .2], [.158, .36], [.177, .56], [.187, .7], [.18, .82], [.135, .95]], 16, (x, y, z) => [x, y, z * .8 + FACE(x, z) * .02 * bump(y, .6, .2)], (x, y, z) => shade(.86 + .16 * sin(x * 90 + y * 9) * sin(y * 31 + z * 40))), coat = merge([coatFar, ...rivets, ...[.26, .46, .66].flatMap(y => [tint(box(.11, .03, .014, .005, y, .15 + bump(y, .6, .2) * .02), STRAP), tint(box(.018, .034, .02, .05, y, .152 + bump(y, .6, .2) * .02), 0xd9b25c)]), tint(at(new T.CylinderGeometry(.157, .158, .05, 16), 0, .11, 0).scale(1, 1, .83), 0x9a7440)]);
 
   // ---- 四肢 ----
-  const rarm = form([[.05, .06], ...lames(.1, .55, .078, .066, 4), [.06, .6], [.058, .88], [.05, .9]], 10, null, (x, y) => y > .1 && y < .55 ? shade(.72 + .45 * (((y - .1) / .1125) % 1)) : W);
-  const rfore = merge([form([[.05, .02], [.06, .12], [.06, .3], [.05, .56], [.047, .7], [.052, .72], [.075, .62], [.078, .6], [.05, .8], [.052, .86]], 12, (x, y, z) => [x, y, z], (x, y) => y < .625 && y > .595 ? BRASS : W), ...[0, 1, 2].map(i => at(new T.SphereGeometry(1, 8, 5).scale(.05 - i * .005, .055, .044), 0, .94 + i * .085, .004))]);
-  const rthigh = form([[.07, .02], [.094, .06], [.093, .3], [.082, .6], [.071, .84], [.062, .87]], 12, (x, y, z) => [x, y, z + bump(x, 0, .02) * (z > 0 ? .012 : 0)], (x, y) => y < .1 ? BRASS : W);
-  const rshin = form([[.055, .06], [.064, .1], [.071, .26], [.068, .42], [.054, .7], [.05, .86], [.06, 1]], 12, (x, y, z) => [x, y, z * (z < 0 ? 1.15 : 1) + bump(x, 0, .016) * (z > 0 ? .012 : 0)], (x, y) => y > .97 ? BRASS : W);
+  const rarm = form([[.045, .06], ...lames(.1, .55, .06, .054, 4, .005), [.052, .6], [.05, .88], [.044, .9]], 10, null, seams(.06, .054, .1, .55, .005));
+  const rfore = merge([form([[.043, .02], [.05, .12], [.052, .3], [.043, .56], [.038, .7], [.043, .72], [.06, .62], [.062, .6], [.042, .8], [.044, .86]], 12, (x, y, z) => [x, y, z], (x, y) => y < .625 && y > .595 ? BRASS : W), ...[0, 1, 2].map(i => at(new T.SphereGeometry(1, 8, 5).scale(.043 - i * .004, .052, .038), 0, .94 + i * .085, .004))]);
+  const rthigh = form([[.066, .02], [.085, .06], [.084, .3], [.073, .6], [.06, .84], [.054, .87]], 12, (x, y, z) => [x, y, z + bump(x, 0, .02) * (z > 0 ? .012 : 0)], () => W);
+  const rshin = form([[.048, .06], [.054, .1], [.061, .26], [.058, .42], [.045, .7], [.042, .86], [.05, 1]], 12, (x, y, z) => [x, y, z * (z < 0 ? 1.15 : 1) + bump(x, 0, .016) * (z > 0 ? .012 : 0)], (x, y) => y > .97 ? BRASS : W);
   const fan = (r, n) => form([[.001, .012], [r * .55, .014], [r, .002], [r * .96, -.004]], 14, (x, y, z) => { const a = atan2(x, z), k = .78 + .24 * abs(cos(a * n / 2)); return [x * k, y + .008 * cos(a * n), z * k]; });
-  const couter = merge([at(new T.SphereGeometry(.068, 9, 7).scale(1, 1.15, 1), 0, 0, 0), at(new T.ConeGeometry(.034, .06, 7), -0, -.01, .085, PI / 2), at(fan(.088, 4), 0, .005, .072, PI / 2)]);
-  const poleyn = merge([at(new T.SphereGeometry(.073, 10, 7).scale(1, 1.1, 1.05), 0, 0, .012), tint(at(new T.TorusGeometry(.069, .007, 4, 12), 0, -.055, .006, PI / 2), 0xc79a45), tint(at(new T.TorusGeometry(.069, .007, 4, 12), 0, .055, .006, PI / 2), 0xc79a45), ...[-1, 1].map(s => at(fan(.062, 4), s * .076, 0, -.006, 0, 0, -s * PI / 2))]);
+  const couter = merge([at(new T.SphereGeometry(.053, 9, 7).scale(1, 1.15, 1), 0, 0, 0), at(new T.ConeGeometry(.022, .03, 7), 0, -.004, .058, PI / 2), at(fan(.052, 4), 0, .003, .05, PI / 2)]);
+  const poleyn = merge([at(new T.SphereGeometry(.061, 10, 7).scale(1, 1.15, 1.05), 0, 0, .012), tint(at(new T.TorusGeometry(.057, .004, 4, 12), 0, -.05, .006, PI / 2), 0xc79a45), tint(at(new T.TorusGeometry(.057, .004, 4, 12), 0, .05, .006, PI / 2), 0xc79a45), ...[-1, 1].map(s => at(fan(.044, 4), s * .062, 0, -.006, 0, 0, -s * PI / 2))]);
   /** 尖頭鐵靴：甲片往前收成長尖。 */
-  const sabaton = at(form([...lames(-.09, .13, .052, .047, 5, .006), [.03, .2], [.012, .27], [.001, .32]], 10, (x, y, z) => [x, y, z * .82]), 0, -.006, .02, PI / 2);
+  const sabaton = at(form([...lames(-.09, .11, .047, .042, 5, .004), [.03, .16], [.013, .21], [.001, .235]], 10, (x, y, z) => [x, y, z * .82]), 0, -.006, .02, PI / 2);
 
   return {
-    bascinet, visored, sallet, armet, ostrich, gothic, cuirass, fauld, gpaul, coat, coatFar, rarm, rfore, rthigh, rshin, couter, poleyn, sabaton,
-    aventail: mail([[.215, -.265], [.2, -.2], [.15, -.15], [.124, -.1], [.126, .01]], 24, 44, 62, .035, 1, 1), mtorso: mail([[.158, -.03], [.156, .1], [.16, .3], [.187, .66], [.196, .84], [.13, .98]], 16, 52, 40, 0, .76), mskirt: mail([[.158, 0], [.21, .5], [.245, 1]], 24, 56, 30, -.09), mlimb: mail([[.05, 0], [.062, .1], [.056, .6], [.048, .94]], 10, 20, 26),
+    bascinet, visored, sallet, armet, ostrich, gothic, cuirass, fauld, tasset, gpaul, coat, coatFar, rarm, rfore, rthigh, rshin, couter, poleyn, sabaton,
+    aventail: mail([[.215, -.265], [.2, -.2], [.15, -.15], [.124, -.1], [.126, .01]], 24, 44, 62, .035, 1, 1), mtorso: mail([[.153, -.03], [.146, .1], [.148, .3], [.176, .64], [.186, .82], [.125, .98]], 16, 52, 40, 0, .76), mskirt: mail([[.15, 0], [.185, .5], [.212, 1]], 24, 56, 30, -.09), mlimb: mail([[.05, 0], [.062, .1], [.056, .6], [.048, .94]], 10, 20, 26),
   };
 }
 /** 鎖環的圖案。拉遠時收成平均的灰，才不會閃爍。 */

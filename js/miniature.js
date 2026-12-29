@@ -47,13 +47,10 @@ export function carveMen(parts, {merge, lathe, at, tint, box, paint}) {
   }
   parts.foot = merge([tint(carved(lathe([[0,-.04],[.058,-.04],[.061,-.005],[.051,.026],[0,.043]],8).scale(1,1,2.16).translate(0,0,.06)),0x533226),
     tint(at(new T.CylinderGeometry(.059,.05,.096,8),0,.064,0),0x6c4028)]);
-  parts.poleyn.scale(1.3,1.14,1.25);
-  parts.couter.scale(1.2,1.12,1.18);
-  parts.sabaton.scale(1.15,1.08,1.1);
-  // 肩、袖口與靴子加厚，盔甲連同徽章一起向外移。
-  for(const key of 'torso skirt mtorso mskirt cuirass gothic fauld chest coat coatFar gpaul pauldron h_belt h_crest0 h_crest1 lmantle cape lcape harness plates'.split(' '))
+  // 布衣和獸人的皮甲加厚。金屬甲冑不能放大，會變成胖子（作者說很怪）；人類的身體由 people.js 的 KB、KS、KL 收回正常比例。
+  for(const key of 'torso skirt h_belt h_crest0 h_crest1 lmantle cape lcape harness plates'.split(' '))
     parts[key]?.scale(1.23,1,1.24);
-  for(const key of 'arm fore thigh shin rarm rfore rthigh rshin mlimb'.split(' '))
+  for(const key of 'arm fore thigh shin'.split(' '))
     parts[key]?.scale(1.37,1,1.37);
   for(const key of ['torso','arm','thigh','skirt','shin']) parts[key]=carved(parts[key]);
   parts.skirt = paint(parts.skirt,(x,y)=>new T.Color(y>.96?0xc1ac91:0xffffff));
