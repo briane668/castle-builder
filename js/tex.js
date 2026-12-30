@@ -12,16 +12,19 @@ export function noise(x, y, p = 0) {
 }
 export const fbm = (x, y, p, o = 4) => { let s = 0, a = .5; for (let i = 0; i < o; i++) { s += a * noise(x, y, p); x *= 2; y *= 2; p *= 2; a *= .5; } return s; };
 
+// 凹凸貼圖存的是兩個方向的坡度，不是高低：每個像素查一次就好，three.js 原本要查三次。所有 bumpMap 都要由 make() 產生。
+{ const C = T.ShaderChunk, a = C.bumpmap_pars_fragment.indexOf('float Hll'), b = C.bumpmap_pars_fragment.indexOf('return vec2( dBx, dBy );'); if (a > 0 && b > a) C.bumpmap_pars_fragment = C.bumpmap_pars_fragment.slice(0, a) + 'vec2 slope = ( texture2D( bumpMap, vBumpMapUv ).xy - 128.0 / 255.0 ) * bumpScale * vec2( textureSize( bumpMap, 0 ) );\n\t\treturn vec2( dot( slope, dSTdx ), dot( slope, dSTdy ) );' + C.bumpmap_pars_fragment.slice(b + 24); }
 export function make(size, metres, fn) {
   const mk = () => { const c = document.createElement('canvas'); c.width = c.height = size; return c; };
   const c = mk(), b = mk(), cx = c.getContext('2d'), bx = b.getContext('2d');
-  const ci = cx.createImageData(size, size), bi = bx.createImageData(size, size);
+  const ci = cx.createImageData(size, size), bi = bx.createImageData(size, size), H = new Float32Array(size * size);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const [r, g, bl, h] = fn(x / size, 1 - y / size), i = (y * size + x) * 4;
-    ci.data[i] = r; ci.data[i + 1] = g; ci.data[i + 2] = bl; bi.data[i] = bi.data[i + 1] = bi.data[i + 2] = h * 255; ci.data[i + 3] = bi.data[i + 3] = 255;
+    ci.data[i] = r; ci.data[i + 1] = g; ci.data[i + 2] = bl; H[y * size + x] = Math.max(0, Math.min(1, h)); ci.data[i + 3] = bi.data[i + 3] = 255;
   }
+  { const at = (x, y) => H[(y + size) % size * size + (x + size) % size]; for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const i = (y * size + x) * 4; bi.data[i] = 128 + (at(x + 1, y) - at(x - 1, y)) * 127.5; bi.data[i + 1] = 128 + (at(x, y - 1) - at(x, y + 1)) * 127.5; } }
   cx.putImageData(ci, 0, 0); bx.putImageData(bi, 0, 0);
-  const tex = (cv, srgb) => { const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / metres, 1 / metres); t.anisotropy = 8; if (srgb) t.colorSpace = T.SRGBColorSpace; return t; };
+  const tex = (cv, srgb) => { const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / metres, 1 / metres); t.anisotropy = srgb ? 8 : 2; if (srgb) t.colorSpace = T.SRGBColorSpace; return t; };
   return { map: tex(c, true), bumpMap: tex(b, false) };
 }
 

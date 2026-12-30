@@ -139,7 +139,7 @@ export class Crowd {
   begin() { for (const k in this.p) this.p[k].n = this.p[k].was = 0; this.wn = 0; this.wsent = 0; }
   /** 只上傳這次有寫到的那一段。 */
   end() {
-    for (const k in this.p) { const q = this.p[k], a = this.still ? q.was : 0, n = q.n - a; q.m.count = q.n; q.was = q.n; if (n <= 0) continue; for (const [b, s] of [[q.m.instanceMatrix, 16], [q.m.instanceColor, 3], [q.m.geometry.attributes.gash, 2]]) { if (!this.still) b.clearUpdateRanges(); b.addUpdateRange(a * s, n * s); b.needsUpdate = true; } }
+    for (const k in this.p) { const q = this.p[k], a = this.still ? q.was : 0, n = q.n - a; q.m.count = q.n; if (!this.still) q.m.visible = q.n > 0; /* 沒人用的零件不送去畫 */ q.was = q.n; if (n <= 0) continue; for (const [b, s] of [[q.m.instanceMatrix, 16], [q.m.instanceColor, 3], [q.m.geometry.attributes.gash, 2]]) { if (!this.still) b.clearUpdateRanges(); b.addUpdateRange(a * s, n * s); b.needsUpdate = true; } }
     if (this.wn > (this.wsent || 0)) { this.wounds.value.needsUpdate = true; this.wsent = this.wn; }
   }
   room(rows) { const old = this.wounds.value, t = new T.DataTexture(new Float32Array(WIDE * rows * 4), WIDE, rows, T.RGBAFormat, T.FloatType); if (old) { t.image.data.set(old.image.data); old.dispose(); } t.needsUpdate = true; this.wounds.value = t; }

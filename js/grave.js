@@ -11,7 +11,7 @@ export function makeGrave(scene, fine = 0) {
   const ok = (f, cut) => cut === false || cut !== 'keep' && shown(laidAt(f), cut);
   const laidAt = f => { const k = f.live ? f.live.indexOf(1) : 0; return { x: f.j[k * 3], y: f.y, z: f.j[k * 3 + 2] }; };
   return (crowd, dt, cut, hide) => {
-    for (const { c } of tiers) for (const k in c.p) c.p[k].m.visible = !hide; const D = G.dead || [], now = (G.deadV || 0) + '/' + cut; if (now !== key) { for (const t of tiers) { t.c.begin(); t.c.end(); t.L = []; } for (const f of D) f.laid = 0; key = now; wait = 9; }
+    for (const { c } of tiers) for (const k in c.p) c.p[k].m.visible = !hide && c.p[k].n > 0; const D = G.dead || [], now = (G.deadV || 0) + '/' + cut; if (now !== key) { for (const t of tiers) { t.c.begin(); t.c.end(); t.L = []; } for (const f of D) f.laid = 0; key = now; wait = 9; }
     wait += dt; let L = []; for (const f of D) if (!f.laid) { if (f.rag && f.rag.sleep) L.push(f); if (!hide && ok(f, cut) && f.y > -3) crowd.person(f); }
     if (!L.length || wait < .8) return; wait = 0; for (const f of L) f.laid = 1;
     for (const t of tiers) { if (!L.length) break; t.L.push(...L); let down = []; if (t.L.length > t.keep * 2) { down = t.L.splice(0, t.L.length - t.keep); t.c.begin(); L = t.L; } for (const f of L) if (ok(f, cut)) t.c.person(f); t.c.end(); L = down; }

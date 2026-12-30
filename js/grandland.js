@@ -26,6 +26,7 @@ export function grandMats(M) {
   set('shingle', 512, 3.2, shakes(12, 14, [134, 122, 102], .62)); set('roof', 512, 3.2, shakes(12, 14, [140, 98, 72], .5)); set('rust', 512, 3, (u, v) => { const [r, g, b, h] = boards(5, [138, 92, 62])(u, v), s = fbm(u * 6, v * 6, 6, 3), k = .8 + s * .5; return [r * k, g * k * .96, b * k * .92, h]; });
   set('thatch', 512, 2.8, (u, v) => { const j = v * 5 + (fbm(u * 9, v * 5, 5, 3) - .45) * .9 + 5, f = j % 1, g = noise(u * 70, v * 9, 0) * .6 + noise(u * 150, v * 16, 0) * .4, p = fbm(u * 5, v * 5, 5, 3), k = (.52 + g * .5) * (.74 + .34 * (1 - f)) * (.72 + p * .6); return [172 * k, 148 * k, 112 * k, g * .7 + (1 - f) * .3]; }, { bumpScale: 3 });
   for (const k of ['stone', 'rubble', 'flag']) wear(M[k]); for (const k of ['stone', 'plaster', 'wood', 'dark']) { const r = M['r' + k]; r.map = M[k].map; r.bumpMap = M[k].bumpMap; r.color.setHex(k === 'stone' || k === 'plaster' ? 0xffffff : 0xffffff); r.needsUpdate = true; }
+  for (const k of ['stone', 'rubble', 'plaster', 'board', 'beam', 'wood', 'dark', 'log', 'shingle', 'roof', 'rust', 'thatch', 'flag']) if (M[k].side === T.DoubleSide) { M[k].side = T.FrontSide; M[k].shadowSide = T.DoubleSide; M[k].userData.two = 1; } // 牆的背面看不到，不要畫
   M.glow.color.setRGB(4, 1.35, .13); M.cloth.color.setHex(0x2c4468); M.red.color.setHex(0x8a3328); M.canvas.color.setHex(0xbdb39c); M.grit.map = M.dirt.map = null; M.grit.color.setHex(0x6d5a43); M.dirt.color.setHex(0x5e4c38); M.slate.color?.setHex(0x7f8790);
   return M;
 }
@@ -39,7 +40,7 @@ export function lie(X, Z) { const [x, z] = last = undo(X, Z, last), s = shift(x,
 /** 有沒有太靠近院子裡的房子。 */
 const hut = (x, z) => HOUSES.reduce((d, [a, b, w, l, , r]) => { const c = cos(r), s = sin(r), u = (x - a) * c - (z - b) * s, v = (x - a) * s + (z - b) * c; return min(d, hypot(max(0, abs(u) - w / 2), max(0, abs(v) - l / 2))); }, 9);
 function ground() {
-  const n = 300, P = new Float32Array((n + 1) ** 2 * 3), C = new Float32Array((n + 1) ** 2 * 3), U = new Float32Array((n + 1) ** 2 * 2), I = [], m = t => Math.sign(t) * (abs(t) * 88 + abs(t) ** 5 * 260);
+  const n = 240, P = new Float32Array((n + 1) ** 2 * 3), C = new Float32Array((n + 1) ** 2 * 3), U = new Float32Array((n + 1) ** 2 * 2), I = [], m = t => Math.sign(t) * (abs(t) * 88 + abs(t) ** 5 * 260);
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
     const X = m(i / n * 2 - 1), Z = m(j / n * 2 - 1) - 14, k = j * (n + 1) + i; if (!i) last = [X, Z]; const { x, y, z } = lie(X, Z), a = noise(X * .07 + 90, Z * .07 + 90), b = noise(X * .42 + 90, Z * .42 + 90), c = fbm(X * .02 + 40, Z * .02 + 40, 0, 3), inn = abs(x) < CITY.x && z < CITY.z && z > CITY.back, t = ring01(x, z);
     P[k * 3] = X; P[k * 3 + 1] = y + (inn ? 0 : (b - .5) * .12); P[k * 3 + 2] = Z; U[k * 2] = X; U[k * 2 + 1] = Z;
@@ -52,12 +53,12 @@ function ground() {
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('color', new T.BufferAttribute(C, 3)); g.setAttribute('uv', new T.BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
   const t = make(512, 7, (u, v) => { const a = fbm(u * 60, v * 60, 60, 2), b = fbm(u * 9, v * 9, 9, 4), s = noise(u * 190, v * 95, 0), k = .62 + a * .4 + (b - .45) * .35 + (s - .5) * .3; return [236 * k, 240 * k, 228 * k, a * .6 + s * .4]; });
-  const mat = new T.MeshStandardMaterial({ ...t, vertexColors: true, roughness: 1, bumpScale: 2.4 }); mat.color.setScalar(1.5); const o = new T.Mesh(g, mat); o.customDepthMaterial = upright(mat, 'PLAIN'); o.receiveShadow = true; return { o, g };
+  const mat = new T.MeshLambertMaterial({ ...t, vertexColors: true, bumpScale: 2.4 }); mat.color.setScalar(1.5); const o = new T.Mesh(g, mat); o.customDepthMaterial = upright(mat, 'PLAIN'); o.receiveShadow = true; o.renderOrder = 1; /* 等城堡畫完再畫，被擋住的草地就不用算 */ return { o, g };
 }
 let ripple = null;
 function river(G) {
   const m = new T.MeshPhongMaterial({ color: 0x27404f, specular: 0x9fb2ba, shininess: 60 }); { const n = 256, D = new Uint8Array(n * n * 4), w = 2 * PI / n, h = (x, y) => sin((2 * x + 7 * y) * w) + .8 * sin((11 * y - 3 * x) * w + 1) + .5 * sin((5 * x + 17 * y) * w + 2) + .4 * sin((19 * x - 13 * y) * w + 4); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = (y * n + x) * 4; D[i] = 128 + (h(x + 1, y) - h(x - 1, y)) * 70; D[i + 1] = 128 + (h(x, y + 1) - h(x, y - 1)) * 70; D[i + 2] = 255; D[i + 3] = 255; } const t = new T.DataTexture(D, n, n); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(17, 13); t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; m.normalMap = t; m.normalScale.set(.13, .13); ripple = t; }
-  upright(m, 'PLAIN'); const o = new T.Mesh(new T.PlaneGeometry(900, 440).rotateX(-PI / 2), m); o.position.set(0, WATER - .35, -220); o.receiveShadow = true; o.raycast = () => { }; G.add(o); // 低於岸邊，只有河道露得出來
+  upright(m, 'PLAIN'); const o = new T.Mesh(new T.PlaneGeometry(900, 440).rotateX(-PI / 2), m); o.renderOrder = 1; o.position.set(0, WATER - .35, -220); o.receiveShadow = true; o.raycast = () => { }; G.add(o); // 低於岸邊，只有河道露得出來
   const p = [], u = [], v = V(0, 0, 0); let q = null; for (let x = -118; x <= 120; x += .8) { let z = -52; for (let i = 0; i < 12; i++) z += shore(x, z) - 2.2 - .5 * noise(x * .5 + 200, 3); bend(v.set(x, 9, z)); const w = .5 + noise(x * .7 + 200, 8) * .9, y = WATER - .3, c = [v.x, y, v.z - w, v.x, y, v.z + .3]; if (q) { p.push(q[0], q[1], q[2], q[3], q[4], q[5], c[0], c[1], c[2], c[0], c[1], c[2], q[3], q[4], q[5], c[3], c[4], c[5]); } q = c; } // 岸邊的白浪
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); const f = new T.MeshBasicMaterial({ color: 0xe9ece6, transparent: true, opacity: .8, side: T.DoubleSide, depthWrite: false }); upright(f, 'PLAIN'); G.add(new T.Mesh(g, f));
 }

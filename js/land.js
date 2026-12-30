@@ -122,24 +122,26 @@ vec3 landBend(vec3 p){
   #endif
   return vec3(x + mv.x, p.y + up, z + mv.y);
 }
+vec3 landAt = vec3(1e9), landTo; // 扭曲很貴，同一個頂點只算一次，法線、位置、陰影共用
+vec3 landOnce(vec3 p){ if (p != landAt) { landAt = p; landTo = landBend(p); } return landTo; }
 #endif
 `;
   // 直立的東西不逐點扭曲，只照腳下位移：STAND 是每個 instance 的原點，ROOTED 是人海的 iPos，PLAIN 是 JS 已經算好的。
   const SET = v => `
 #if defined(STAND) && defined(USE_INSTANCING)
-  { vec3 root = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; ${v}.xyz += landBend(root) - root; }
+  { vec3 root = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; ${v}.xyz += landOnce(root) - root; }
 #elif defined(ROOTED)
-  { vec3 root = vec3(iPos.x, 0.0, iPos.y); ${v}.xyz += landBend(root) - root; }
+  { vec3 root = vec3(iPos.x, 0.0, iPos.y); ${v}.xyz += landOnce(root) - root; }
 #elif !defined(PLAIN)
-  ${v}.xyz = landBend(${v}.xyz);
+  ${v}.xyz = landOnce(${v}.xyz);
 #endif
 `;
   C.project_vertex = C.project_vertex.replace('mvPosition = modelViewMatrix * mvPosition;', 'mvPosition = modelMatrix * mvPosition;' + SET('mvPosition') + 'mvPosition = viewMatrix * mvPosition;');
   if (GRAND) C.defaultnormal_vertex = C.defaultnormal_vertex.replace('transformedNormal = normalMatrix * transformedNormal;', `
-#if defined(PLAIN) || defined(STAND) || defined(ROOTED)
+#if defined(PLAIN) || defined(STAND) || defined(ROOTED) || defined(USE_INSTANCING) // 人物的矩陣已經轉過向
   transformedNormal = normalMatrix * transformedNormal;
 #else
-  { vec3 at = (modelMatrix * vec4(position, 1.0)).xyz, bx = landBend(at + vec3(0.1, 0.0, 0.0)) - landBend(at - vec3(0.1, 0.0, 0.0)), bz = landBend(at + vec3(0.0, 0.0, 0.1)) - landBend(at - vec3(0.0, 0.0, 0.1)), n = mat3(modelMatrix) * transformedNormal; bx *= 5.0; bz *= 5.0;
+  { vec3 at = (modelMatrix * vec4(position, 1.0)).xyz, o = landOnce(at), bx = landBend(at + vec3(0.1, 0.0, 0.0)) - o, bz = landBend(at + vec3(0.0, 0.0, 0.1)) - o, n = mat3(modelMatrix) * transformedNormal; bx *= 10.0; bz *= 10.0;
     transformedNormal = mat3(viewMatrix) * normalize(vec3(bz.z * n.x - bx.z * n.z, n.y * (bx.x * bz.z - bx.z * bz.x), bx.x * n.z - bz.x * n.x)); }
 #endif`);
   C.worldpos_vertex = C.worldpos_vertex.replace('worldPosition = modelMatrix * worldPosition;', 'worldPosition = modelMatrix * worldPosition;' + SET('worldPosition'));

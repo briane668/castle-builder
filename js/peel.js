@@ -3,7 +3,7 @@ import * as T from '../lib/three.module.min.js';
 const U = { uAt: { value: new T.Vector3() }, uTo: { value: new T.Vector3(0, 0, 1) }, uR: { value: 0 }, uY: { value: 0 } };
 /** 材質的剖面版。剖口露出來的牆心塗成深色，看起來是實心的。 */
 function peeled(m) {
-  const c = m.clone(), room = m.userData.room, was = m.onBeforeCompile; c.shadowSide = m.shadowSide ?? (m.side === T.DoubleSide ? T.DoubleSide : T.BackSide); const one = m.side !== T.DoubleSide; c.side = T.DoubleSide;
+  const c = m.clone(), room = m.userData.room, was = m.onBeforeCompile; c.shadowSide = m.shadowSide ?? (m.side === T.DoubleSide ? T.DoubleSide : T.BackSide); const one = m.side !== T.DoubleSide && !m.userData.two; c.side = T.DoubleSide;
   c.onBeforeCompile = (s, r) => {
     was.call(m, s, r); Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPeel;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPeel=(modelMatrix*vec4(position,1.)).xyz;');

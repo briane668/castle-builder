@@ -15,7 +15,7 @@ return false;}
 `;
 const vert = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSec;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSec=(modelMatrix*vec4(position,1.)).xyz;'); };
 function sliced(m) {
-  const c = m.clone(), was = m.onBeforeCompile, one = m.side !== T.DoubleSide; c.shadowSide = m.shadowSide ?? (one ? T.BackSide : T.DoubleSide); c.side = T.DoubleSide;
+  const c = m.clone(), was = m.onBeforeCompile, one = m.side !== T.DoubleSide && !m.userData.two; c.shadowSide = m.shadowSide ?? (one ? T.BackSide : T.DoubleSide); c.side = T.DoubleSide;
   c.onBeforeCompile = (s, r) => {
     was.call(m, s, r); Object.assign(s.uniforms, U); vert(s);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif(secOut(vSec))discard;')
