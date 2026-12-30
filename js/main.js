@@ -30,7 +30,7 @@ import { setupLedger } from './ledger.js';
 import * as T from '../lib/three.module.min.js';
 import { materials } from './tex.js';
 import { buildCastle, buildGate, updateGate, buildTerrain, buildScaffold, buildEngine, aimEngine, buildCrest, buildTrestle } from './castle.js';
-import { setMoat, bend, straighten, pick, flow } from './land.js';
+import { setMoat, bend, straighten, pick, flow, settle } from './land.js';
 import { makeVillage, buildVillage, SITE } from './village.js';
 import { section, shown, bare, levelOf } from './section.js';
 import { USES, GUESTS, choose, invite, guestFee, mercs, using, fedOnly } from './estate.js';
@@ -569,12 +569,12 @@ const v3 = V(0, 0, 0); const proj = (x, y, z) => { bend(v3.set(x, y, z)).project
 const lightSiege = miniature && siegeLight(scene,sky,sun,R);
 const foeBounds = new T.Sphere();
 const HOT = new T.Color(4, 5, 5), INNER = new T.Color(.6, 14, 34); let night = 0; function frame(dt, sim = true) {
-  const paused = $('#dlg').style.display === 'flex'; if (sim && !paused && !cine) { let q = dt; while (q > 1e-4) { const s = min(q, 1 / 40); X.step(s); if (horde) horde.step(s); q -= s; } }
+  const paused = $('#dlg').style.display === 'flex'; if (sim && !paused && !cine) { const n = max(1, Math.ceil(dt * 27)), s = dt / n; /* 平均分，不要多算零碎的一小步 */ for (let i = 0; i < n; i++) { X.step(s); if (horde) horde.step(s); } }
   if (!paused && !cine) { siege.tick(); if (sim && !G.day) steps(G.foes, cam.position, sideOf); }
   chase(); if (tour) to.a += dt * .16; keyCam(dt); camera(dt); if (G.heroHurt) { G.heroHurt = 0; shakeT = .5; const h = $('#hurt'); h.style.opacity = 1; setTimeout(() => h.style.opacity = 0, 120); }
   night += ((G.day ? 0 : max(0,1-(G.endT || 0)*.65)) - night) * min(1, dt * .8); const sx = G.day ? min(48, max(0, Math.round(C.x / 12) * 12)) : 0, sz = G.day && sx ? 9 - Math.round(sx / 12) * 8 : 9; sun.target.position.set(sx, 0, sz); sun.position.set(sx - 46 - night * 12, 74 - night * 16, sz + 46); sun.color.setRGB(1, .9 - night * .08, .74 - night * .16); sky.intensity = 2.1;
   if (lightSiege) lightSiege(dt,night,C.d*fit(),S.stage,LAY.spawnZ,!!inner || cut!==false);
-  if (GRAND) grandLight(scene, sky, sun, R, night, C.d * fit()); fade(dt); updateGate(gate, G, G.t, S.men); drawGear(); crowd.lite = far() > 62 || effort().lite; crowd.eye = cam.position; crowd.peek = cut !== false; crowd.view = sight.setFromProjectionMatrix(sightM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); crowd.zoom = Math.tan(cam.fov * Math.PI / 360); crowd.begin(); drawRack(crowd); drawSettlers(crowd, !cine && !blue, G.day && cut !== 'keep'); /* 拉遠就省掉護肘、護膝這些小件 */ if (cine) cineTick(dt); scarTick(dt); vill.draw(dt, crowd, G.day && !cine && !blue, fx, !G.day && !cine && !blue ? G.t-G.t0 : -1); foeCamp.draw(dt, crowd, !cine && !blue && cut === false);
+  if (GRAND) grandLight(scene, sky, sun, R, night, C.d * fit()); fade(dt); updateGate(gate, G, G.t, S.men); drawGear(); crowd.lite = far() > 62 || effort().lite; crowd.plain(far() > (effort().lite ? 45 : 70)); settle(scene); crowd.eye = cam.position; crowd.peek = cut !== false; crowd.view = sight.setFromProjectionMatrix(sightM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); crowd.zoom = Math.tan(cam.fov * Math.PI / 360); crowd.begin(); drawRack(crowd); drawSettlers(crowd, !cine && !blue, G.day && cut !== 'keep'); /* 拉遠就省掉護肘、護膝這些小件 */ if (cine) cineTick(dt); scarTick(dt); vill.draw(dt, crowd, G.day && !cine && !blue, fx, !G.day && !cine && !blue ? G.t-G.t0 : -1); foeCamp.draw(dt, crowd, !cine && !blue && cut === false);
   for (const g of engs) aimEngine(g.head, g.e); if (!cine && !blue) { for (const m of S.men) if (shown(m, cut)) { crowd.person(m, X.isCaptain(m)); if (m.zone === 'in' && G.day && cut === false) crowd.xray(m, INNER); if (m.rock) held(m); } war.hero(crowd, h => cut === false || cut !== 'keep' && shown(h, cut)); for (const g of lodgers()) if (shown(g, cut)) { g.t += dt; pose(g); crowd.person(g); } } if (!cine && !blue && (glass > 0 || cut !== false)) for (const o of G.warders) if (shown(o, cut)) { pose(o); crowd.person(o); if (o.rock) held(o); } if (!cine && !blue && cut !== 'keep') for (const o of G.porters) if (!o.gone && shown(o, cut)) { pose(o); crowd.person(o); } if (!cine && !blue && cut !== 'keep') for (const o of [...G.towners, ...G.watch, ...G.masons, ...G.bowmen]) if (!o.gone && shown(o, cut)) { pose(o); crowd.person(o); if (o.rock) held(o); if (o.load) { const j = o.j, c = Math.cos(o.yaw), q = Math.sin(o.yaw); for (let i = 0; i < 5; i++) crowd.arrow((j[21] + j[24]) / 2 + c * .7, (j[22] + j[25]) / 2 + (i % 3) * .08, (j[23] + j[26]) / 2 - q * .7 + (i >> 1) * .07, c, .04 * (i - 2), -q, 1.7); } } for (const m of G.bodies) crowd.person(m); for (const m of G.aides) crowd.person(m);
   for (const f of G.foes) if (f.y > -3) {
     // 保留鏡頭邊界的長兵器、投影與城門透視。只略過畫面外的繪製，照常模擬。
@@ -587,7 +587,7 @@ for (const a of G.arrows) { const f = flight(a), d = hypot(f[0] - cam.position.x
   for (const p of G.props) crowd.prop(p); drawBits(crowd, dt, far()); crowd.end(); war.draw(dt); markMen();
   for (let i = floats.length - 1; i >= 0; i--) { const f = floats[i]; f.t += dt; if (f.t > 1.15) { f.e.remove(); floats.splice(i, 1); continue; } const p = proj(f.x, f.y + f.t * 1.3, f.z); if (p) f.e.style.transform = `translate(${p[0]}px,${p[1]}px) translateX(-50%)`; f.e.style.opacity = min(1, (1.15 - f.t) * 3); }
   if (G.day && cut === false && !blue && !cine) for (const e of pins.values()) if (e.style.display !== 'none') { const q = e.p, p = proj(q.x, q.y + (e.className.includes('on') ? 3 : 1.1), q.z); if (p) e.style.transform = `translate(${p[0]}px,${p[1]}px)`; }
-  if (horde) horde.draw(dt); (GRAND ? drift : flow)(G.day ? performance.now() / 1000 : G.t); if (++tick % effort().every === 1) R.shadowMap.needsUpdate = true; /* 陰影要把整座城重畫一次，隔一格更新就好 */ R.render(scene, cam);
+  if (horde) horde.draw(dt); (GRAND ? drift : flow)(G.day ? performance.now() / 1000 : G.t); if (effort().every && ++tick % effort().every === 1) R.shadowMap.needsUpdate = true; /* 陰影要把整座城重畫一次，隔一格更新就好 */ R.render(scene, cam);
 }
 /** 畫面上的一點落在地面的哪裡，城外也算。 */
 const gray = new T.Raycaster(), gndc = new T.Vector2(), gv = new T.Vector3();

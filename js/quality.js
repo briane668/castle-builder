@@ -15,7 +15,7 @@ export function controls(icon) {
     <label><input id="meter" type="checkbox" ${meter?'checked':''}> 顯示 FPS</label></div>`;
 }
 /** 自動省力的五級：[解析度倍率, 陰影隔幾格更新, 拿掉凹凸和髒汙, 不畫影子]。都不用重新編譯，切換時不會頓。 */
-const STEPS = [[1,2,0,0],[.85,4,0,0],[.75,4,1,0],[.6,6,1,0],[.5,6,1,1]];
+const STEPS = [[1,2,0,0],[.85,4,0,0],[.75,4,1,0],[.6,6,1,0],[.5,0,1,1]];
 const CAP = {low:1.1e6, medium:2.1e6, high:8.3e6}; // 大螢幕的總像素上限
 let step = 0;
 try { step = Math.min(STEPS.length-1, Math.max(0, JSON.parse(localStorage.getItem(key))?.step|0)); } catch {}

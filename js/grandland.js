@@ -40,7 +40,7 @@ export function lie(X, Z) { const [x, z] = last = undo(X, Z, last), s = shift(x,
 /** 有沒有太靠近院子裡的房子。 */
 const hut = (x, z) => HOUSES.reduce((d, [a, b, w, l, , r]) => { const c = cos(r), s = sin(r), u = (x - a) * c - (z - b) * s, v = (x - a) * s + (z - b) * c; return min(d, hypot(max(0, abs(u) - w / 2), max(0, abs(v) - l / 2))); }, 9);
 function ground() {
-  const n = 240, P = new Float32Array((n + 1) ** 2 * 3), C = new Float32Array((n + 1) ** 2 * 3), U = new Float32Array((n + 1) ** 2 * 2), I = [], m = t => Math.sign(t) * (abs(t) * 88 + abs(t) ** 5 * 260);
+  const n = 170, P = new Float32Array((n + 1) ** 2 * 3), C = new Float32Array((n + 1) ** 2 * 3), U = new Float32Array((n + 1) ** 2 * 2), I = [], m = t => Math.sign(t) * (abs(t) * 88 + abs(t) ** 5 * 260);
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
     const X = m(i / n * 2 - 1), Z = m(j / n * 2 - 1) - 14, k = j * (n + 1) + i; if (!i) last = [X, Z]; const { x, y, z } = lie(X, Z), a = noise(X * .07 + 90, Z * .07 + 90), b = noise(X * .42 + 90, Z * .42 + 90), c = fbm(X * .02 + 40, Z * .02 + 40, 0, 3), inn = abs(x) < CITY.x && z < CITY.z && z > CITY.back, t = ring01(x, z);
     P[k * 3] = X; P[k * 3 + 1] = y + (inn ? 0 : (b - .5) * .12); P[k * 3 + 2] = Z; U[k * 2] = X; U[k * 2 + 1] = Z;

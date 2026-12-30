@@ -126,6 +126,8 @@ vec3 landAt = vec3(1e9), landTo; // 扭曲很貴，同一個頂點只算一次�
 vec3 landOnce(vec3 p){ if (p != landAt) { landAt = p; landTo = landBend(p); } return landTo; }
 #endif
 `;
+  // 不會動的模型由 settle() 先算好位置和法線；沒有這兩個屬性時，顯示卡給的預設值 w 是 1，就照舊現算。
+  C.batching_pars_vertex += '\n#if !defined(USE_INSTANCING) && !defined(PLAIN) && !defined(STAND) && !defined(ROOTED)\n#define LAND_BAKED\nattribute vec4 landPos;\nattribute vec3 landNor;\n#endif\n';
   // 直立的東西不逐點扭曲，只照腳下位移：STAND 是每個 instance 的原點，ROOTED 是人海的 iPos，PLAIN 是 JS 已經算好的。
   const SET = v => `
 #if defined(STAND) && defined(USE_INSTANCING)
@@ -133,6 +135,9 @@ vec3 landOnce(vec3 p){ if (p != landAt) { landAt = p; landTo = landBend(p); } re
 #elif defined(ROOTED)
   { vec3 root = vec3(iPos.x, 0.0, iPos.y); ${v}.xyz += landOnce(root) - root; }
 #elif !defined(PLAIN)
+#ifdef LAND_BAKED
+  if (landPos.w > 1.5) ${v}.xyz = landPos.xyz; else
+#endif
   ${v}.xyz = landOnce(${v}.xyz);
 #endif
 `;
@@ -141,6 +146,9 @@ vec3 landOnce(vec3 p){ if (p != landAt) { landAt = p; landTo = landBend(p); } re
 #if defined(PLAIN) || defined(STAND) || defined(ROOTED) || defined(USE_INSTANCING) // 人物的矩陣已經轉過向
   transformedNormal = normalMatrix * transformedNormal;
 #else
+#ifdef LAND_BAKED
+  if (landPos.w > 1.5) transformedNormal = mat3(viewMatrix) * landNor; else
+#endif
   { vec3 at = (modelMatrix * vec4(position, 1.0)).xyz, o = landOnce(at), bx = landBend(at + vec3(0.1, 0.0, 0.0)) - o, bz = landBend(at + vec3(0.0, 0.0, 0.1)) - o, n = mat3(modelMatrix) * transformedNormal; bx *= 10.0; bz *= 10.0;
     transformedNormal = mat3(viewMatrix) * normalize(vec3(bz.z * n.x - bx.z * n.z, n.y * (bx.x * bz.z - bx.z * bz.x), bx.x * n.z - bz.x * n.x)); }
 #endif`);
@@ -154,6 +162,30 @@ vec3 landOnce(vec3 p){ if (p != landAt) { landAt = p; landTo = landBend(p); } re
 /** 讓材質用 kind（STAND、ROOTED、PLAIN）的畫法，回傳配套的影子材質。 */
 export function upright(mat, kind) { mat.defines = { ...mat.defines, [kind]: 1 }; return DARK[kind] ||= Object.assign(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }), { defines: { [kind]: 1 } }); }
 const DARK = {};
+// ---- 不會動的模型先把扭曲算好，顯示卡就不用每格重算 ----
+const seen = new Map(), SPAN = 2500; let ticks = 0, wet = '', work = null;
+const loose = (o, s) => { if (s.on) { s.on = false; o.geometry.deleteAttribute('landPos'); o.geometry.deleteAttribute('landNor'); } };
+const same = (a, b) => { for (let i = 0; i < 16; i++) if (Math.abs(a[i] - b[i]) > 1e-6) return false; return true; };
+/** 每格呼叫一次：放著不動的模型每次算一小段，算完才換上；動過的（門、風車）馬上改回現算，之後不再試。 */
+export function settle(scene) {
+  const now = [...MOAT].join(); if (now !== wet) { wet = now; work = null; for (const [o, s] of seen) loose(o, s); }
+  if (ticks++ % 40 === 0) {
+    const live = new Set(), uses = new Map(); scene.traverse(o => { if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || o.material.isShaderMaterial || !o.geometry.attributes.normal) return; const d = o.material.defines; if (d && (d.PLAIN || d.STAND || d.ROOTED || d.DRY)) return; live.add(o); uses.set(o.geometry, (uses.get(o.geometry) || 0) + 1); });
+    for (const o of seen.keys()) if (!live.has(o)) seen.delete(o); if (work && !live.has(work.o)) work = null;
+    for (const o of live) { let s = seen.get(o); if (!s) seen.set(o, s = { at: o.matrixWorld.elements.slice(), calm: 0, on: false }); s.calm++; s.v ??= o.geometry.attributes.position.version; s.one = uses.get(o.geometry) === 1; s.geo ??= o.geometry; if (s.geo !== o.geometry) { s.geo = o.geometry; s.v = o.geometry.attributes.position.version; s.on = false; s.calm = 0; } }
+  }
+  for (const [o, s] of seen) if (!same(s.at, o.matrixWorld.elements) || s.v !== undefined && s.v !== o.geometry.attributes.position.version) { loose(o, s); s.at = o.matrixWorld.elements.slice(); s.v = o.geometry.attributes.position.version; s.calm = -1e9; if (work && work.o === o) work = null; }
+  if (!work) for (const [o, s] of seen) if (!s.on && s.one && s.calm > 1) { const n = o.geometry.attributes.position.count; work = { o, s, g: o.geometry, i: 0, n, P: new Float32Array(n * 4), N: new Float32Array(n * 3), m: new T.Matrix3().setFromMatrix4(o.matrixWorld) }; break; }
+  if (!work) return; const { o, s, g, n, P, N, m } = work; if (g !== o.geometry) { work = null; return; }
+  const p = g.attributes.position, q = g.attributes.normal, v = new T.Vector3(), w = new T.Vector3(), end = Math.min(n, work.i + SPAN), h = .1;
+  for (let i = work.i; i < end; i++) {
+    v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); w.fromBufferAttribute(q, i).applyMatrix3(m); const { x, y, z } = v, [a, b] = move(x, z), [c, d] = move(x + h, z), [e, f] = move(x, z + h), xx = 1 + (c - a) / h, xz = (d - b) / h, zx = (e - a) / h, zz = 1 + (f - b) / h;
+    P[i * 4] = x + a; P[i * 4 + 1] = y + rise(x, z) - sink(x, y, z); P[i * 4 + 2] = z + b; P[i * 4 + 3] = 2; w.set(zz * w.x - xz * w.z, w.y * (xx * zz - xz * zx), xx * w.z - zx * w.x).normalize(); N[i * 3] = w.x; N[i * 3 + 1] = w.y; N[i * 3 + 2] = w.z;
+  }
+  work.i = end; if (end === n) { g.setAttribute('landPos', new T.BufferAttribute(P, 4)); g.setAttribute('landNor', new T.BufferAttribute(N, 3)); s.on = true; work = null; }
+}
+/** 給檢查用：算好了幾個、總共幾個。 */
+export const settled = () => [[...seen.values()].filter(s => s.on).length, seen.size];
 /** 太長的三角形切開，牆和路才彎得過去。只看邊長決定怎麼切，相鄰的面不會裂開。q 是 { p, n, u }。 */
 export function subdivide(q, max) {
   const P = [], N = [], U = [], M2 = max * max, d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[2] - b[2]) ** 2, mid = (a, b) => a.map((v, i) => (v + b[i]) / 2);
