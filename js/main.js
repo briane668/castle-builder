@@ -4,7 +4,7 @@ import { armOf } from './growth.js';
 import { asked, startHorde } from './hordetest.js';
 import { flight } from './flight.js';
 import { makeSiege } from './siege.js';
-import { controls, setupQuality } from './quality.js';
+import { controls, setupQuality, smooth, effort } from './quality.js';
 import { miniature, paintTown, siegeLight } from './miniature.js';
 import { nameFor } from './brutes.js';
 import * as D from './keep.js';
@@ -52,7 +52,7 @@ import { makeWar } from './war.js';
 import { play, unlock, toggle, snd, steps, mixer, setupMixer } from './sfx.js';
 const { S, G, hooks } = X, $ = q => document.querySelector(q), { sin, cos, min, max, hypot, PI } = Math, V = (x, y, z) => new T.Vector3(x, y, z);
 
-const R = new T.WebGLRenderer({ canvas: $('#c'), antialias: true, powerPreference: 'high-performance' }), touchy = matchMedia('(pointer:coarse)').matches;
+const R = new T.WebGLRenderer({ canvas: $('#c'), antialias: smooth(), powerPreference: 'high-performance' }), touchy = matchMedia('(pointer:coarse)').matches;
 R.shadowMap.type = T.PCFSoftShadowMap; R.shadowMap.autoUpdate = false; let tick = 0; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.12;
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(24, 1, 5, 420), mats = materials(); if (GRAND) grandMats(mats); else if (miniature) paintTown(mats); scene.background = new T.Color(0xb7c6c4); scene.fog = new T.Fog(0xb7c6c4, 150, 330);
 const sky = new T.HemisphereLight(0xcfe0f2, 0x9a8a66, 2.1), sun = new T.DirectionalLight(0xffe7bf, 2.9); if (miniature) {
@@ -60,7 +60,7 @@ const sky = new T.HemisphereLight(0xcfe0f2, 0x9a8a66, 2.1), sun = new T.Directio
   sky.color.setHex(0xc0ddff); sky.groundColor.setHex(0xb4907b);
 }
 if (GRAND) { scene.fog.color.setHex(0xa9b5b0); scene.background.copy(scene.fog.color); scene.fog.near = 190; scene.fog.far = 430; cam.far = 620; }
-const sampleFPS = setupQuality(R,sun);
+const sampleFPS = setupQuality(R,sun,scene);
 sun.shadow.normalBias = .06; sun.shadow.bias = -.0004; Object.assign(sun.shadow.camera, { left: -58, right: 58, top: 52, bottom: -52, near: 10, far: 190 }); scene.add(sky, sun, sun.target); sun.target.position.set(0, 0, 9);
 const cloth = document.createElement('canvas');
 cloth.width = 512; cloth.height = 300;
@@ -574,7 +574,7 @@ const HOT = new T.Color(4, 5, 5), INNER = new T.Color(.6, 14, 34); let night = 0
   chase(); if (tour) to.a += dt * .16; keyCam(dt); camera(dt); if (G.heroHurt) { G.heroHurt = 0; shakeT = .5; const h = $('#hurt'); h.style.opacity = 1; setTimeout(() => h.style.opacity = 0, 120); }
   night += ((G.day ? 0 : max(0,1-(G.endT || 0)*.65)) - night) * min(1, dt * .8); const sx = G.day ? min(48, max(0, Math.round(C.x / 12) * 12)) : 0, sz = G.day && sx ? 9 - Math.round(sx / 12) * 8 : 9; sun.target.position.set(sx, 0, sz); sun.position.set(sx - 46 - night * 12, 74 - night * 16, sz + 46); sun.color.setRGB(1, .9 - night * .08, .74 - night * .16); sky.intensity = 2.1;
   if (lightSiege) lightSiege(dt,night,C.d*fit(),S.stage,LAY.spawnZ,!!inner || cut!==false);
-  if (GRAND) grandLight(scene, sky, sun, R, night, C.d * fit()); fade(dt); updateGate(gate, G, G.t, S.men); drawGear(); crowd.lite = far() > 62; crowd.eye = cam.position; crowd.peek = cut !== false; crowd.view = sight.setFromProjectionMatrix(sightM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); crowd.zoom = Math.tan(cam.fov * Math.PI / 360); crowd.begin(); drawRack(crowd); drawSettlers(crowd, !cine && !blue, G.day && cut !== 'keep'); /* 拉遠就省掉護肘、護膝這些小件 */ if (cine) cineTick(dt); scarTick(dt); vill.draw(dt, crowd, G.day && !cine && !blue, fx, !G.day && !cine && !blue ? G.t-G.t0 : -1); foeCamp.draw(dt, crowd, !cine && !blue && cut === false);
+  if (GRAND) grandLight(scene, sky, sun, R, night, C.d * fit()); fade(dt); updateGate(gate, G, G.t, S.men); drawGear(); crowd.lite = far() > 62 || effort().lite; crowd.eye = cam.position; crowd.peek = cut !== false; crowd.view = sight.setFromProjectionMatrix(sightM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); crowd.zoom = Math.tan(cam.fov * Math.PI / 360); crowd.begin(); drawRack(crowd); drawSettlers(crowd, !cine && !blue, G.day && cut !== 'keep'); /* 拉遠就省掉護肘、護膝這些小件 */ if (cine) cineTick(dt); scarTick(dt); vill.draw(dt, crowd, G.day && !cine && !blue, fx, !G.day && !cine && !blue ? G.t-G.t0 : -1); foeCamp.draw(dt, crowd, !cine && !blue && cut === false);
   for (const g of engs) aimEngine(g.head, g.e); if (!cine && !blue) { for (const m of S.men) if (shown(m, cut)) { crowd.person(m, X.isCaptain(m)); if (m.zone === 'in' && G.day && cut === false) crowd.xray(m, INNER); if (m.rock) held(m); } war.hero(crowd, h => cut === false || cut !== 'keep' && shown(h, cut)); for (const g of lodgers()) if (shown(g, cut)) { g.t += dt; pose(g); crowd.person(g); } } if (!cine && !blue && (glass > 0 || cut !== false)) for (const o of G.warders) if (shown(o, cut)) { pose(o); crowd.person(o); if (o.rock) held(o); } if (!cine && !blue && cut !== 'keep') for (const o of G.porters) if (!o.gone && shown(o, cut)) { pose(o); crowd.person(o); } if (!cine && !blue && cut !== 'keep') for (const o of [...G.towners, ...G.watch, ...G.masons, ...G.bowmen]) if (!o.gone && shown(o, cut)) { pose(o); crowd.person(o); if (o.rock) held(o); if (o.load) { const j = o.j, c = Math.cos(o.yaw), q = Math.sin(o.yaw); for (let i = 0; i < 5; i++) crowd.arrow((j[21] + j[24]) / 2 + c * .7, (j[22] + j[25]) / 2 + (i % 3) * .08, (j[23] + j[26]) / 2 - q * .7 + (i >> 1) * .07, c, .04 * (i - 2), -q, 1.7); } } for (const m of G.bodies) crowd.person(m); for (const m of G.aides) crowd.person(m);
   for (const f of G.foes) if (f.y > -3) {
     // 保留鏡頭邊界的長兵器、投影與城門透視。只略過畫面外的繪製，照常模擬。
@@ -587,12 +587,12 @@ for (const a of G.arrows) { const f = flight(a), d = hypot(f[0] - cam.position.x
   for (const p of G.props) crowd.prop(p); drawBits(crowd, dt, far()); crowd.end(); war.draw(dt); markMen();
   for (let i = floats.length - 1; i >= 0; i--) { const f = floats[i]; f.t += dt; if (f.t > 1.15) { f.e.remove(); floats.splice(i, 1); continue; } const p = proj(f.x, f.y + f.t * 1.3, f.z); if (p) f.e.style.transform = `translate(${p[0]}px,${p[1]}px) translateX(-50%)`; f.e.style.opacity = min(1, (1.15 - f.t) * 3); }
   if (G.day && cut === false && !blue && !cine) for (const e of pins.values()) if (e.style.display !== 'none') { const q = e.p, p = proj(q.x, q.y + (e.className.includes('on') ? 3 : 1.1), q.z); if (p) e.style.transform = `translate(${p[0]}px,${p[1]}px)`; }
-  if (horde) horde.draw(dt); (GRAND ? drift : flow)(G.day ? performance.now() / 1000 : G.t); if (++tick % 2) R.shadowMap.needsUpdate = true; /* 陰影要把整座城重畫一次，隔一格更新就好 */ R.render(scene, cam);
+  if (horde) horde.draw(dt); (GRAND ? drift : flow)(G.day ? performance.now() / 1000 : G.t); if (++tick % effort().every === 1) R.shadowMap.needsUpdate = true; /* 陰影要把整座城重畫一次，隔一格更新就好 */ R.render(scene, cam);
 }
 /** 畫面上的一點落在地面的哪裡，城外也算。 */
 const gray = new T.Raycaster(), gndc = new T.Vector2(), gv = new T.Vector3();
 function ground(x, y) { gndc.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2); gray.setFromCamera(gndc, cam); const o = gray.ray.origin, d = gray.ray.direction; if (d.y > -.02) return null; let t = o.y / -d.y; for (let i = 0; i < 8; i++) { straighten(gv.copy(o).addScaledVector(d, t)); t += gv.y / -d.y; } return { x: gv.x, y: 0, z: gv.z }; }
-let horde = null; const war = makeWar({ scene, to, touchy, proj, unlock, ground, pick: (x, y) => { const h = G.sel || G.hero, at = where(h); return scan(x, y, floors, f => at ? f[0] < h.y + 1 && (f[1] === 'in' ? true : f[1] === 'yard') : f[1] !== 'in' && f[2] !== 'hT' && (f[2][0] !== 'k' || S.stage > 2)); } }); start(); X.load(); rebuild(); Object.assign(to, VIEW.day()); Object.assign(C, to); panel(); hud(); setInterval(hud, 200); let last = performance.now(); const loop = n => { const dt = max(0, min(.1, (n - last) / 1000)); /* 第一格的時間可能比載入完成還早 */ last = n; if (!window.FORT.hold) { sampleFPS(n); /* 換解析度會清空畫布，要在畫之前 */ frame(dt); } requestAnimationFrame(loop); };
+let horde = null; const war = makeWar({ scene, to, touchy, proj, unlock, ground, pick: (x, y) => { const h = G.sel || G.hero, at = where(h); return scan(x, y, floors, f => at ? f[0] < h.y + 1 && (f[1] === 'in' ? true : f[1] === 'yard') : f[1] !== 'in' && f[2] !== 'hT' && (f[2][0] !== 'k' || S.stage > 2)); } }); start(); X.load(); rebuild(); Object.assign(to, VIEW.day()); Object.assign(C, to); panel(); hud(); setInterval(hud, 200); let last = performance.now(), spent = 0; const loop = n => { const dt = max(0, min(.1, (n - last) / 1000)); /* 第一格的時間可能比載入完成還早 */ last = n; if (!window.FORT.hold) { sampleFPS(n, spent); /* 換解析度會清空畫布，要在畫之前 */ const t0 = performance.now(); frame(dt); spent = performance.now() - t0; } requestAnimationFrame(loop); };
 // 給 tools/check.js 用
 window.FORT = { R, scene, proj, cam, IN, X, S, G, to, frame, vill, inp, get pv() { return pv; }, get front() { return castle.front; }, get glass() { return glass; }, get cut() { return cut; }, get inner() { return inner; }, get castle() { return castle; }, get cine() { return cine; }, view: o => { Object.assign(to, o); Object.assign(C, o); } }; requestAnimationFrame(loop); setTimeout(() => warm(mats, scene, cam, R), 400);
 let first = true; try { first = !localStorage.getItem(GRAND ? 'castle3Seen' : 'castle2Seen'); localStorage.setItem(GRAND ? 'castle3Seen' : 'castle2Seen', '1'); } catch (_) { } if (asked()) { horde = startHorde({ scene, cam, rebuild, unlock, view: () => { war.begin(); Object.assign(to, { x: 0, y: 2, z: 20, d: 128, a: .42, e: .5 }); Object.assign(C, to); panel(); hud(); } }); window.FORT.horde = horde; } else if (!GRAND && new URLSearchParams(location.search).has('castle')) { X.showcase(); rebuild(); panel(); hud(); Object.assign(to, outView(), { x: 0, z: -8, d: 165, a: .55, e: .55 }); Object.assign(C, to); } else if (first) dialog(helpT + `<button class="pri">${GRAND ? '看看我的城堡' : '守住木寨'}</button>` + tourB); else asks();

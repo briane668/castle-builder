@@ -13,7 +13,7 @@ export function noise(x, y, p = 0) {
 export const fbm = (x, y, p, o = 4) => { let s = 0, a = .5; for (let i = 0; i < o; i++) { s += a * noise(x, y, p); x *= 2; y *= 2; p *= 2; a *= .5; } return s; };
 
 // 凹凸貼圖存的是兩個方向的坡度，不是高低：每個像素查一次就好，three.js 原本要查三次。所有 bumpMap 都要由 make() 產生。
-{ const C = T.ShaderChunk, a = C.bumpmap_pars_fragment.indexOf('float Hll'), b = C.bumpmap_pars_fragment.indexOf('return vec2( dBx, dBy );'); if (a > 0 && b > a) C.bumpmap_pars_fragment = C.bumpmap_pars_fragment.slice(0, a) + 'vec2 slope = ( texture2D( bumpMap, vBumpMapUv ).xy - 128.0 / 255.0 ) * bumpScale * vec2( textureSize( bumpMap, 0 ) );\n\t\treturn vec2( dot( slope, dSTdx ), dot( slope, dSTdy ) );' + C.bumpmap_pars_fragment.slice(b + 24); }
+{ const C = T.ShaderChunk, a = C.bumpmap_pars_fragment.indexOf('float Hll'), b = C.bumpmap_pars_fragment.indexOf('return vec2( dBx, dBy );'); if (a > 0 && b > a) C.bumpmap_pars_fragment = C.bumpmap_pars_fragment.slice(0, a) + 'if ( bumpScale == 0.0 ) return vec2( 0.0 );\n\t\tvec2 slope = ( texture2D( bumpMap, vBumpMapUv ).xy - 128.0 / 255.0 ) * bumpScale * vec2( textureSize( bumpMap, 0 ) );\n\t\treturn vec2( dot( slope, dSTdx ), dot( slope, dSTdy ) );' + C.bumpmap_pars_fragment.slice(b + 24); }
 export function make(size, metres, fn) {
   const mk = () => { const c = document.createElement('canvas'); c.width = c.height = size; return c; };
   const c = mk(), b = mk(), cx = c.getContext('2d'), bx = b.getContext('2d');
@@ -50,8 +50,11 @@ export function wear(m) { // 用世界座標加入大塊色差、牆腳潮濕與
 varying vec3 vWP;float hh(vec3 p){return fract(sin(dot(p,vec3(12.98,78.23,37.71)))*43758.5);}
 float nn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+1.),f.x),f.y),f.z);}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
-float w1=nn(vWP*vec3(.45,.22,.45)),w2=nn(vWP*1.7);diffuseColor.rgb*=.8+.34*w1+.1*w2;
-float damp=smoothstep(2.6,-.6,vWP.y+w2*1.6-.8);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.5,.56,.42),damp*.75);`);
+#ifdef USE_BUMPMAP
+if(bumpScale>0.)
+#endif
+{float w1=nn(vWP*vec3(.45,.22,.45)),w2=nn(vWP*1.7);diffuseColor.rgb*=.8+.34*w1+.1*w2;
+float damp=smoothstep(2.6,-.6,vWP.y+w2*1.6-.8);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.5,.56,.42),damp*.75);}`);
   };
   return m;
 }
