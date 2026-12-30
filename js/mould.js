@@ -12,7 +12,7 @@ const SHINY = /^(scrap|cleaver|axe|spear|plates|kettle|great|sword|hook|mace|cui
 
 /** cast：[{ kind, seed, spear }]。回傳每個人的遠近兩種模型，和共用的動作貼圖。 */
 export function castMoulds(cast) {
-  const near = new Crowd(new T.Scene(), 8), far = new Crowd(new T.Scene(), 8, { far: true }), rows = [], out = [], Z = 50;
+  const near = new Crowd(new T.Scene(), 8), far = new Crowd(new T.Scene(), 8, { far: true }), rows = [], out = [], Z = 50; near.flat = far.flat = 1;
   for (const c of cast) {
     const at = new Map(), first = rows.length, f = bornFoe(c.kind, 0, Z, { seed: c.seed, spear: c.spear, yaw: 0, roar: 0 });
     const shoot = (f, col) => { near.begin(); near.person(f); for (const k in near.p) { const q = near.p[k]; for (let i = 0; i < q.n; i++) { const id = k + i; let r = at.get(id); if (!r) { at.set(id, r = { k, row: rows.length, col: [...q.c.slice(i * 3, i * 3 + 3)], m: new Float32Array(FRAMES * 12) }); rows.push(r); } const a = q.a, o = i * 16, w = col * 12; for (let y = 0; y < 3; y++) { r.m[w + y * 4] = a[o + y]; r.m[w + y * 4 + 1] = a[o + 4 + y]; r.m[w + y * 4 + 2] = a[o + 8 + y]; r.m[w + y * 4 + 3] = a[o + 12 + y] - (y === 2 ? Z : 0); } } } };

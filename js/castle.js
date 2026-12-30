@@ -1,5 +1,5 @@
 // 地形與城堡模型。城堡正面朝 +z，敵人從 +z 走過來。單位約為公尺。
-import { setMoat, DEEP, bend, channel, under, water, subdivide } from './land.js';
+import { setMoat, DEEP, bend, channel, under, water, subdivide, shift, straighten, upright } from './land.js';
 import { miniature, beacon } from './miniature.js';
 import * as T from '../lib/three.module.min.js';
 import { rand, noise } from './tex.js';
@@ -41,6 +41,11 @@ export class Batch {
   cyl(k, x, y, z, r0, r1, h, n = 10, m) { const g = new T.CylinderGeometry(r1, r0, h, n), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * r0 * 6.3, u.getY(i) * h); this.geo(k, g, m || new T.Matrix4().setPosition(x, y + h / 2, z)); }
   /** 兩點間的圓木。 */
   beam(k, a, b, r, n = 7) { const d = b.clone().sub(a), l = d.length(); this.cyl(k, 0, 0, 0, r, r, l, n, new T.Matrix4().compose(a.clone().add(b).multiplyScalar(.5), new T.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize()), V(1, 1, 1))); }
+  /** fn 裡蓋的東西整棟直立：先反算好，著色器扭曲之後剛好是直的。 */
+  stand(x, z, fn) {
+    if (this.up) return fn(); const was = {}; for (const k in this.m) was[k] = this.m[k].p.length; this.up = 1; const r = fn(); this.up = 0; const o = shift(x, 9, z), v = V(0, 0, 0);
+    for (const k in this.m) { const p = this.m[k].p; for (let i = was[k] || 0; i < p.length; i += 3) { straighten(v.set(p[i] + o[0], p[i + 1] + o[1], p[i + 2] + o[2])); p[i] = v.x; p[i + 1] = v.y; p[i + 2] = v.z; } } return r;
+  }
   build(mats) {
     const G = new T.Group();
     for (const k in this.m) { const q = subdivide(this.m[k], k === 'grit' || k === 'dirt' ? 1 : 2.6), g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(q.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(q.n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(q.u, 2)); const m = new T.Mesh(g, mats[k]); m.castShadow = k !== 'glow'; m.receiveShadow = true; G.add(m); }
@@ -104,7 +109,7 @@ export function ladder(B, a, b, w = .4, k = 'log') {
 }
 export function house(B, x, z, w, d, h, ry, k = 'plaster', roof = 'roof', open = 0) {
   const M = new T.Matrix4().makeRotationY(ry).setPosition(x, 0, z), C = new Batch(), rh = w * .55;
-  C.box('rubble', 0, 0, 0, w + .15, .7, d + .15); C.box(k, 0, .7, 0, w, h - .7, d);
+  C.box('rubble', 0, -1.2, 0, w + .15, 1.9, d + .15); C.box(k, 0, .7, 0, w, h - .7, d);
   if (k === 'plaster') for (const sx of [-1, 1]) { for (let i = 0; i <= 3; i++) C.box('dark', sx * (w / 2 + .02), .7, -d / 2 + .1 + i * (d - .2) / 3, .12, h - .7, .2); C.box('dark', sx * (w / 2 + .02), h * .55, 0, .12, .18, d); for (const sz of [-1, 1]) { C.box('dark', sx * (w / 2 - .1), .7, sz * (d / 2 + .02), .2, h - .7, .12); } }
   for (const s of [-1, 1]) {
     C.box('dark', 0, h - .2, s * (d / 2 + .02), w, .2, .12); const f = s * d / 2;
@@ -113,7 +118,7 @@ export function house(B, x, z, w, d, h, ry, k = 'plaster', roof = 'roof', open =
     C.quad(roof, V(ex, ey, -o), V(ex, ey, o), V(0, h + rh, o), V(0, h + rh, -o), V(s, 1, 0), [[0, 0], [o * 2, 0], [o * 2, l], [0, l]]); C.quad('dark', V(ex, ey - .14, -o), V(ex, ey - .14, o), V(0, h + rh - .14, o), V(0, h + rh - .14, -o), V(-s, -1, 0), [[0, 0], [o * 2, 0], [o * 2, l], [0, l]]);
   }
   C.box('dark', 0, 0, d / 2 + .06, open ? 1.6 : 1.3, open ? 2.4 : 2.3, .12); C.box('wood', w * .3, h * .5, d / 2 + .07, .7, .8, .1); for (const q of [-.2, .2]) C.box('dark', w * .3 + q, h * .5 - .03, d / 2 + .1, .08, .86, .1); // 窗板關著
-  for (const q in C.m) { const a = C.m[q], g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(a.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(a.n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(a.u, 2)); B.geo(q, g, M); }
+  B.stand(x, z, () => { for (const q in C.m) { const a = C.m[q], g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(a.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(a.n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(a.u, 2)); B.geo(q, g, M); } });
 }
 
 /** 木造瞭望台：四腳斜撐、平台、護欄。 */
@@ -350,7 +355,7 @@ export function buildTerrain(mats) {
   }
   geo.setAttribute('color', new T.BufferAttribute(col, 3)); const ix = geo.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i]; ix[i] = ix[i + 1]; ix[i + 1] = t; } { const flat = p.array.slice(), v = V(0, 0, 0); for (let i = 0; i < p.count; i++) { bend(v.fromBufferAttribute(p, i)); p.setXYZ(i, v.x, v.y, v.z); } geo.computeVertexNormals(); p.array.set(flat); } // 光影照變形後的坡度算
   const mesh = new T.Mesh(geo, mats.ground); mesh.receiveShadow = true; G.add(mesh); const wet = water(); if (wet) G.add(wet); const damp = (x, z) => channel(x, z) > .03;
-  const R = rand(5), M = new T.Matrix4(), Q = new T.Quaternion(), inst = (g, mat, list, sh = true) => { const I = new T.InstancedMesh(g, mat, list.length); list.forEach((o, i) => { I.setMatrixAt(i, M.compose(V(o.x, o.y, o.z), Q.setFromEuler(new T.Euler(0, o.r, 0)), V(o.s, o.s * (o.h || 1), o.s))); if (o.c) I.setColorAt(i, o.c); }); I.castShadow = sh; I.receiveShadow = true; G.add(I); return I; };
+  const R = rand(5), M = new T.Matrix4(), Q = new T.Quaternion(), inst = (g, mat, list, sh = true, lay = false) => { const I = new T.InstancedMesh(g, mat, list.length); if (!lay) I.customDepthMaterial = upright(mat, 'STAND'); list.forEach((o, i) => { I.setMatrixAt(i, M.compose(V(o.x, o.y, o.z), Q.setFromEuler(new T.Euler(0, o.r, 0)), V(o.s, o.s * (o.h || 1), o.s))); if (o.c) I.setColorAt(i, o.c); }); I.castShadow = sh; I.receiveShadow = true; G.add(I); return I; };
   if (miniature) {
     const dice = rand(19), stones = [];
     for (let z=-25;z<21;z+=.95) for (let j=-1;j<=1;j++) {
@@ -360,7 +365,7 @@ export function buildTerrain(mats) {
         c:new T.Color().setHSL(.085,.17,.18+dice()*.16)});
     }
     inst(new T.CylinderGeometry(.53,.57,.055,7).scale(1.14,1,.79),
-      new T.MeshLambertMaterial({flatShading:true}),stones,false);
+      new T.MeshLambertMaterial({flatShading:true}),stones,false,true);
   }
   // 草叢、石頭
   const bl = [];  for (let k = 0; k < 6; k++) { const a = k * 1.05, r = .16, x = Math.cos(a) * r, z = Math.sin(a) * r, w = .05; { const A = [x - w * Math.sin(a), 0, z + w * Math.cos(a)], B = [x + w * Math.sin(a), 0, z - w * Math.cos(a)], T3 = [x * 2.6, .42 + (k % 3) * .1, z * 2.6]; bl.push(...A, ...B, ...T3, ...B, ...A, ...T3); } }

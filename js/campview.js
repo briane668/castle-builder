@@ -19,7 +19,7 @@ export function makeCamp(scene, mats) {
   let key = '', g = null, gear = []; const M = new T.Matrix4(), puffs = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), new T.MeshBasicMaterial({ color: 0xd6d2c8, transparent: true, opacity: .2, depthWrite: false }), 40), flames = new T.InstancedMesh(new T.ConeGeometry(.3, 1, 6).translate(0, .5, 0), new T.MeshBasicMaterial({ color: 0xff9a2e, transparent: true, opacity: .85 }), 20); for (const m of [puffs, flames]) { m.frustumCulled = false; m.count = 0; scene.add(m); }
   function build() {
     const c = G.camp, B = new Batch(), Z = LAY.spawnZ; if (g) { scene.remove(g); g.traverse(m => m.geometry && m.geometry.dispose()); } gear = [];
-    for (const [x, z, s] of c.tents) tent(B, x, z, s);
+    for (const [x, z, s] of c.tents) B.stand(x, z, () => tent(B, x, z, s));
     for (const [x, z] of c.fires) { const y = ground(x, z); for (let i = 0; i < 7; i++) { const a = i * .9; B.geo('rubble', new T.DodecahedronGeometry(.2, 0).translate(x + sin(a) * .75, y + .08, z + cos(a) * .75)); } for (let i = 0; i < 4; i++) { const a = i * .8; B.beam('log', V(x - sin(a) * .5, y + .08, z - cos(a) * .5), V(x + sin(a) * .5, y + .22, z + cos(a) * .5), .08, 6); } }
     if (c.fence) for (let x = -31; x <= 31; x += .85) { if (Math.abs(x) < 4 || Math.abs(Math.abs(x) - 14) < 2.6) continue; const z = Z - 10 + sin(x * .7) * .3, y = ground(x, z); B.beam('log', V(x, y - .3, z), V(x + sin(x * 9) * .08, y + 1.7 + sin(x * 5) * .2, z - .5), .11, 6); if (Math.abs(x) < 30) B.beam('log', V(x, y + .8, z - .2), V(x + .85, y + .8, z - .2), .06, 5); } // 朝城堡的尖木樁，留三個出口
     if (c.on) for (const s of [-1, 1]) standard(B, s * 4.6, Z - 9, 6); if (c.boss) for (const s of [-1, 1]) standard(B, s * 4, Z + 20, 7.5);

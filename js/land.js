@@ -13,10 +13,10 @@ const SHAPE = {
     F a = abs(x); F e = sm(6.0, 23.0, a); F r = sm(-1.0, 1.0, x); F f = sm(-30.0, -4.0, z); F s = r * 2.0 - 1.0;
     F mx = s * e * (r * 3.4 * (1.0 - sm(-27.0, -9.0, z)) + (1.0 - r) * (3.0 * sm(-32.0, -18.0, z) * (1.0 - sm(-18.0, -3.0, z)) - 1.6 * (1.0 - sm(-33.0, -20.0, z))) + 0.4 * sin(z * 0.43));
     F mz = e * (f * (-1.8 - 2.6 * r) + (1.0 - f) * (3.4 - 2.4 * r) + 0.4 * sin(x * 0.44));`,
-  /** 高低：主塔在坡頂，院子往城門緩降，城外是山丘的斜坡。 */
+  /** 高低：城堡和護城河坐在整平的台地上（牆、房子才會直），台地外才是下坡。k 是哪一條護城河，王城的台地比較大。 */
   rise: `
-    F q = length(vec2(max(abs(x) - 29.0, 0.0), max(z - 11.0, 0.0) + max(-37.0 - z, 0.0)));
-    F h = 2.3 * (1.0 - sm(-19.2, -9.6, z)) - 7.5 * sm(0.0, 40.0, q) + sm(9.0, 24.0, abs(x)) * (0.9 - 2.1 * sm(-1.0, 1.0, x));`,
+    F w = sm(1.4, 1.6, k); F q = length(vec2(max(abs(x) - 43.0 - 13.0 * w, 0.0), max(z - 11.0 - 22.0 * w, 0.0) + max(-45.0 - 6.5 * w - z, 0.0)));
+    F h = -7.5 * sm(0.0, 40.0, q);`,
   /** 護城河：0 是岸上，1 是河底。k 是哪一條。 */
   ditch: `
     F c = sm(1.4, 1.6, k); F za = -4.0 + 24.0 * c; F zb = -32.0 - 6.5 * c;
@@ -28,7 +28,7 @@ const SHAPE = {
 };
 const sm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const js = (args, body, out) => new Function('sm', 'abs', 'max', 'min', 'sin', 'length', 'vec2', `return (${args}) => { ${body.replace(/\bF /g, 'let ')} return ${out}; }`)(sm, Math.abs, Math.max, Math.min, Math.sin, v => Math.hypot(v[0], v[1]), (a, b) => [a, b]);
-const move = js('x, z', SHAPE.move, '[mx, mz]'), rise = js('x, z', SHAPE.rise, 'h'), ditch = js('x, z, k', SHAPE.ditch, 'm');
+const move = js('x, z', SHAPE.move, '[mx, mz]'), lift = js('x, z, k', SHAPE.rise, 'h'), rise = (x, z) => lift(x, z, MOAT[0]), ditch = js('x, z, k', SHAPE.ditch, 'm');
 const G = s => s.replace(/\bF /g, 'float ');
 /** 沒有橋時河床的深度 0～1。 */
 export const channel = (x, z) => MOAT[0] ? ditch(x, z, MOAT[0]) : 0;
@@ -40,6 +40,8 @@ export const wade = (x, z) => channel(x, z) * (1 - bridge(x, z));
 const sink = (x, y, z) => { const k = 1 - sm(2, 6, y); return k > 0 ? wade(x, z) * DEEP * k : 0; };
 /** 規則座標換成畫面座標，直接改 v。dry 是不跟著河床下陷（水面、鏡頭）。 */
 export function bend(v, dry) { const { x, y, z } = v, [mx, mz] = move(x, z); return v.set(x + mx, y + rise(x, z) - (dry ? 0 : sink(x, y, z)), z + mz); }
+/** 地勢把這一點推了多少：直立的東西整個照腳下的位移搬，才不會跟著坡歪掉。 */
+export const shift = (x, y, z) => { const [mx, mz] = move(x, z); return [mx, rise(x, z) - sink(x, y, z), mz]; };
 /** 畫面座標換回規則座標，直接改 v。 */
 export function straighten(v) {
   const { x: X, y: Y, z: Z } = v; let x = X, y = Y, z = Z; for (let i = 0; i < 14; i++) { const [mx, mz] = move(x, z); x += (X - mx - x) * .8; z += (Z - mz - z) * .8; }
@@ -76,14 +78,27 @@ vec3 landBend(vec3 p){
 }
 #endif
 `;
-  C.project_vertex = C.project_vertex.replace('mvPosition = modelViewMatrix * mvPosition;', 'mvPosition = modelMatrix * mvPosition; mvPosition.xyz = landBend(mvPosition.xyz); mvPosition = viewMatrix * mvPosition;');
-  C.worldpos_vertex = C.worldpos_vertex.replace('worldPosition = modelMatrix * worldPosition;', 'worldPosition = modelMatrix * worldPosition; worldPosition.xyz = landBend(worldPosition.xyz);');
+  // 直立的東西不逐點扭曲，只照腳下位移：STAND 是每個 instance 的原點，ROOTED 是人海的 iPos，PLAIN 是 JS 已經算好的。
+  const SET = v => `
+#if defined(STAND) && defined(USE_INSTANCING)
+  { vec3 root = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; ${v}.xyz += landBend(root) - root; }
+#elif defined(ROOTED)
+  { vec3 root = vec3(iPos.x, 0.0, iPos.y); ${v}.xyz += landBend(root) - root; }
+#elif !defined(PLAIN)
+  ${v}.xyz = landBend(${v}.xyz);
+#endif
+`;
+  C.project_vertex = C.project_vertex.replace('mvPosition = modelViewMatrix * mvPosition;', 'mvPosition = modelMatrix * mvPosition;' + SET('mvPosition') + 'mvPosition = viewMatrix * mvPosition;');
+  C.worldpos_vertex = C.worldpos_vertex.replace('worldPosition = modelMatrix * worldPosition;', 'worldPosition = modelMatrix * worldPosition;' + SET('worldPosition'));
   for (const k of ['basic', 'lambert', 'phong', 'standard', 'physical', 'depth', 'distanceRGBA', 'sprite']) if (T.ShaderLib[k]) T.ShaderLib[k].uniforms.uMoat = { value: MOAT };
   const S = new T.Sphere(); T.Frustum.prototype.intersectsObject = function (o) { // 變形後會離開原本的外框，剔除時放寬
     if (o.boundingSphere !== undefined) { if (o.boundingSphere === null) o.computeBoundingSphere(); S.copy(o.boundingSphere); } else { if (o.geometry.boundingSphere === null) o.geometry.computeBoundingSphere(); S.copy(o.geometry.boundingSphere); }
     S.applyMatrix4(o.matrixWorld); S.radius += 13; return this.intersectsSphere(S);
   };
 }
+/** 讓材質用 kind（STAND、ROOTED、PLAIN）的畫法，回傳配套的影子材質。 */
+export function upright(mat, kind) { mat.defines = { ...mat.defines, [kind]: 1 }; return DARK[kind] ||= Object.assign(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }), { defines: { [kind]: 1 } }); }
+const DARK = {};
 /** 太長的三角形切開，牆和路才彎得過去。只看邊長決定怎麼切，相鄰的面不會裂開。q 是 { p, n, u }。 */
 export function subdivide(q, max) {
   const P = [], N = [], U = [], M2 = max * max, d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[2] - b[2]) ** 2, mid = (a, b) => a.map((v, i) => (v + b[i]) / 2);

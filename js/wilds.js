@@ -1,6 +1,7 @@
 // 城外的野地：蘆葦、野花、灌木、枯樹、砍剩的樹樁、倒木、岩堆、荒廢的村子和老石牆。
 // 全部放在敵人走的路以外，低矮的花草除外；高度一律跟著 ground()。
 import * as T from '../lib/three.module.min.js';
+import { bend } from './land.js';
 import { LAY } from './layout.js';
 const { sin, cos, abs, max, min, PI, hypot } = Math;
 /** 廢村的石屋、水井和墓地：[x, z, 轉向, 大小]。 */
@@ -41,7 +42,7 @@ export function wilds({ G, inst, ground, sd, damp, home, town, channel, noise, t
 
   // ---- 荒廢的村子：被燒過的石屋、水井、墓地和傾倒的圍籬 ----
   const spots = [];
-  const place = (g, list) => { const L = list.filter(([x, z]) => !damp(x, z) && home(x, z) < .4 && town(x, z, 3) < .1).map(([x, z, r = 0, s = 1]) => { let y = 1e9; const w = list === WELLS ? .7 : 2; for (const [a, b] of [[0, 0], [w, w], [-w, w], [w, -w], [-w, -w]]) y = min(y, ground(x + a, z + b)); spots.push([x, z]); return { x, z, y: y - .05, r, s }; }); show(g, L); };
+  const place = (g, list) => { const L = list.filter(([x, z]) => !damp(x, z) && home(x, z) < .4 && town(x, z, 3) < .1).map(([x, z, r = 0, s = 1]) => { let y = 1e9; const w = list === WELLS ? .7 : 2; for (const [a, b] of [[0, 0], [w, w], [-w, w], [w, -w], [-w, -w]]) y = min(y, bend(new T.Vector3(x + a, ground(x + a, z + b), z + b)).y); y -= bend(new T.Vector3(x, 0, z)).y; spots.push([x, z]); return { x, z, y: y - .05, r, s }; }); show(g, L); };
   { const ST = 0x7f786a, DK = 0x4a443d, CH = 0x1f1b18, L = [], W = 3.1, D = 2.4, course = (x0, z0, x1, z1, hs) => { const n = hs.length, dx = (x1 - x0) / n, dz = (z1 - z0) / n, l = hypot(dx, dz), ry = Math.atan2(-dz, dx); hs.forEach((h, i) => h && L.push(...Array.from({ length: Math.ceil((h + .8) / .36) * 2 }, (_, k) => { const row = k >> 1, y = row * .36 - .6, u = (k % 2 ? .5 : 0) + (row % 2 ? .25 : 0), q = noise(i * 3.1 + k * 1.7, x0 + z1 + k); return [at(box(l * .49, .335, .42 + q * .1), x0 + dx * (i + .25 + u * .86), y, z0 + dz * (i + .25 + u * .86), 0, ry, 0), q > .6 ? 0x968c7a : q > .45 ? ST : q > .3 ? 0x6b655a : 0x5c5044, .3]; }), [at(box(l * .7, .22, .5), x0 + dx * (i + .4), h + .06, z0 + dz * (i + .4), .06, ry + .1, .05), i % 2 ? DK : 0x958d7c])); };
     course(-W, -D, W, -D, [2.6, 2.9, 3, 2.4, 1.7, 1.1]); course(-W, D, W, D, [2.3, 1.6, 0, .5, 1.2, .8]); course(-W, -D, -W, D, [2.8, 3.6, 4.1, 3.2, 2.4]); course(W, -D, W, D, [1.2, 1.7, .9, .4, .7]); // 西面留著半片山牆
     L.push([at(box(1, 5.6, 1), -W + .8, 1.9, -.2), 0x6f685c, .35], [at(box(1.2, .25, 1.2), -W + .8, 4.7, -.2), DK], [at(box(.72, .7, .2), -W + 1.35, .5, -.2, 0, PI / 2), CH]); // 煙囪和爐口
