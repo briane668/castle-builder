@@ -169,3 +169,12 @@ export function navOf() {
   Object.assign(N, IN.N); E.push(...IN.E); return { N, E };
 }
 applyStage(0);
+
+/** 新城草院裡擋路的長屋：[x, z, 半寬, 半長, 轉向]。模型的位置在 grand.js 的 HOUSES，前兩棟要對得上。 */
+export const HUTS = [[-10.6, 11.6, 3.5, 5.2, .95], [9.4, 11.2, 3.4, 4.9, 1.45]];
+/** 走進長屋的人順著牆邊滑開，回傳有沒有被推。 */
+export function roundHut(o) {
+  let hit = false; if (o.z < 4 || o.z > 18) return hit; for (const [x, z, w, l, r] of HUTS) { const c = Math.cos(r), s = Math.sin(r), dx = o.x - x, dz = o.z - z, u = (dx * c - dz * s) / w, v = (dx * s + dz * c) / l, q = Math.hypot(u, v); if (q >= 1) continue; hit = true;
+    const a = Math.atan2(u, v), far = (1 - q) * 3.4, k = (o.vx || 0) * (c * Math.cos(a) - s * Math.sin(a)) - (o.vz || 0) * (s * Math.cos(a) + c * Math.sin(a)) >= 0 ? 1 : -1, b = a + k * Math.min(.25, far * .16), U = Math.sin(b) * w * 1.001, W = Math.cos(b) * l * 1.001; o.x = x + U * c + W * s; o.z = z - U * s + W * c; }
+  return hit;
+}

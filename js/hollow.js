@@ -5,6 +5,8 @@ import { LAY, CITY, BARB, TOWERH, CORNERH, floors } from './layout.js';
 import { IN, BASE, CLOW, SHELL, ctowers } from './inside.js';
 import { vol, round, line, carve } from './carve.js';
 import { Batch, disc, ladder } from './castle.js';
+import { GRAND } from './mode.js';
+import { FRONT } from './mode.js';
 const V = (x, y, z) => new T.Vector3(x, y, z), { sin, cos, abs, hypot, atan2, round: near, PI } = Math;
 
 /** 圓塔房間的內壁和天花板。 */
@@ -24,14 +26,27 @@ function steps(B, { a, b, w }) {
   const up = a[1] < b[1] ? [a, b] : [b, a], [p, q] = up, l = hypot(q[0] - p[0], q[2] - p[2]), h = q[1] - p[1], n = Math.max(2, near(h / .28)), r = atan2(q[0] - p[0], q[2] - p[2]);
   for (let i = 0; i < n; i++) { const t = (i + .5) / n; B.box('flag', p[0] + (q[0] - p[0]) * t, p[1] + h * i / n - .16, p[2] + (q[2] - p[2]) * t, w * 2 + .22, h / n + .15, l / n + .02, r); }
 }
+/** 圓房間通到方塔外面的門洞：斜著開在牆角的要挖長一點，才穿得出去。 */
+function through(c) {
+  const G = LAY.gate, W = LAY.wallOut; for (const [x, z, r] of [[-W, LAY.wallZ, LAY.cr], [-W, LAY.back, LAY.cr * .86], [W, LAY.back, LAY.cr * .86], [-G.tx, G.tz, G.r], [G.tx, G.tz, G.r]]) for (const [p, q] of [['a', 'b'], ['b', 'a']]) {
+    const I = c[p], O = c[q], d = hypot(O[0] - I[0], O[2] - I[2]); if (hypot(I[0] - x, I[2] - z) > r - .3 || hypot(O[0] - x, O[2] - z) < r - .4 || abs(O[0] - x) > r + .6 || abs(O[2] - z) > r + .6 || d < .1) continue;
+    const u = (O[0] - I[0]) / d, v = (O[2] - I[2]) / d; let k = 0; while (k < 3 && abs(O[0] + u * k - x) < r + .22 && abs(O[2] + v * k - z) < r + .22) k += .05; if (k) return { ...c, [q]: [O[0] + u * k, O[1], O[2] + v * k] }; }
+  return c;
+}
+/** 新城有些塔外面是方的、主塔頂層往外挑：箭孔要開到真正的牆面上。 */
+function proud(l) {
+  const G = LAY.gate, s = sin(l.face), c = cos(l.face), box = (cx, cz, r, k = 0) => { const tx = s ? (r - (l.wx - cx) * Math.sign(s)) / abs(s) : 9, tz = c ? (r + (c > 0 ? k : 0) - (l.wz - cz) * Math.sign(c)) / abs(c) : 9; return Math.max(0, Math.min(tx, tz)); }; let e = 0;
+  if (hypot(abs(l.wx) - G.tx, l.wz - G.tz) < G.r + .2) e = box(Math.sign(l.wx) * G.tx, G.tz, G.r, FRONT); else if (l.wx < 0 && hypot(l.wx + LAY.wallOut, l.wz - LAY.wallZ) < LAY.cr + .2) e = box(-LAY.wallOut, LAY.wallZ, LAY.cr); else if (hypot(abs(l.wx) - LAY.wallOut, l.wz - LAY.back) < LAY.cr * .86 + .2) e = box(Math.sign(l.wx) * LAY.wallOut, LAY.back, LAY.cr * .86);
+  return e > .02 && e < 3 ? { ...l, wx: l.wx + s * e, wz: l.wz + c * e, t: l.t + e } : l;
+}
 /** P 裡面是各批三角形：O 主體、Q 城門樓、Co 角塔、Kp 主塔、Fr 外堡正面、Up 樓板、In 不挖洞的東西。 */
 export function hollow(P, up) {
   floors(0, 0); const st = LAY.stage, { O, Q, Co, Kp, Fr, Up, In } = P, cuts = [], W = new Batch(), big = up.city && LAY.city, barb = up.barb >= 2 && LAY.barb >= 2;
   const home = (x, y, z) => z < -20.8 && z > -30.6 && abs(x) < 6 ? Kp : st && abs(x) < 11.7 && z > -9.2 && z < .62 ? Q : st > 2 && hypot(abs(x) - LAY.wallOut, z - LAY.wallZ) < 3.9 ? Co : O, add = (v, b) => { cuts.push(v); if (b) line(b.lining ||= new Batch(), v); };
   const timber = big && !up.cwall, tim = (x, z) => timber && (z > 15 || abs(x) > 30 || z < -36.5); // 外圈還是木柵時，洞口用木框，瞭望台也沒有石壁
-  for (const c of IN.cuts) { if (!barb && c.a[2] > .8 && c.a[2] < 12 && abs(c.a[0]) < 6 || !big && (abs(c.a[0]) > 30 || c.a[2] > 15)) continue; if (tim(c.a[0], c.a[2])) { if (c.a[1] >= CITY.h) { cuts.push(vol(c.a, c.b, c.w, c.h)); continue; } add(vol(c.a, c.b, c.w, c.h, { ...c, k: 'wood', f: c.f === 0 ? 0 : 'wood' }), O); continue; } add(vol(c.a, c.b, c.w, c.h, c), home((c.a[0] + c.b[0]) / 2, c.a[1], (c.a[2] + c.b[2]) / 2)); }
-  for (const l of IN.loops) { // 外窄內寬的箭孔
-    const s = sin(l.face), c = cos(l.face), p = (d, y) => [l.wx + s * d, l.y + y, l.wz + c * d], b = home(l.wx - s * .3, l.y, l.wz - c * .3), n = Math.min(.3, l.t * .5); const tw = tim(l.wx, l.wz), sk = tw ? 'wood' : 'stone', fk = tw ? 'dark' : 'flag'; b.box(fk, l.wx + s * .01, l.y + .85, l.wz + c * .01, .62, 1.9, .12, l.face);
+  for (let c of IN.cuts) { if (GRAND) c = through(c); if (!barb && c.a[2] > .8 && c.a[2] < 12 && abs(c.a[0]) < 6 || !big && (abs(c.a[0]) > 30 || c.a[2] > 15)) continue; if (tim(c.a[0], c.a[2])) { if (c.a[1] >= CITY.h) { cuts.push(vol(c.a, c.b, c.w, c.h)); continue; } add(vol(c.a, c.b, c.w, c.h, { ...c, k: 'wood', f: c.f === 0 ? 0 : 'wood' }), O); continue; } add(vol(c.a, c.b, c.w, c.h, c), home((c.a[0] + c.b[0]) / 2, c.a[1], (c.a[2] + c.b[2]) / 2)); }
+  for (let l of IN.loops) { // 外窄內寬的箭孔
+    if (GRAND) l = proud(l); const s = sin(l.face), c = cos(l.face), p = (d, y) => [l.wx + s * d, l.y + y, l.wz + c * d], b = home(l.wx - s * .3, l.y, l.wz - c * .3), n = Math.min(.3, l.t * .5); const tw = tim(l.wx, l.wz), sk = tw ? 'wood' : 'stone', fk = tw ? 'dark' : 'flag'; b.box(fk, l.wx + s * .01, l.y + .85, l.wz + c * .01, .62, 1.9, .12, l.face);
     add(vol(p(.2, 1), p(-n - .02, 1), .1, 1.55, { k: sk }), b); add(vol(p(-n, .8), p(-l.t - .1, .8), .34, 1.85, { k: sk, f: fk }), b);
   }
   for (const d of IN.doors) { // 石框、門檻、打開靠在牆邊的木門

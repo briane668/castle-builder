@@ -10,9 +10,9 @@ export function noise(x, y, p = 0) {
   const a = hash(w(xi), w(yi)), b = hash(w(xi + 1), w(yi)), c = hash(w(xi), w(yi + 1)), d = hash(w(xi + 1), w(yi + 1));
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
-const fbm = (x, y, p, o = 4) => { let s = 0, a = .5; for (let i = 0; i < o; i++) { s += a * noise(x, y, p); x *= 2; y *= 2; p *= 2; a *= .5; } return s; };
+export const fbm = (x, y, p, o = 4) => { let s = 0, a = .5; for (let i = 0; i < o; i++) { s += a * noise(x, y, p); x *= 2; y *= 2; p *= 2; a *= .5; } return s; };
 
-function make(size, metres, fn) {
+export function make(size, metres, fn) {
   const mk = () => { const c = document.createElement('canvas'); c.width = c.height = size; return c; };
   const c = mk(), b = mk(), cx = c.getContext('2d'), bx = b.getContext('2d');
   const ci = cx.createImageData(size, size), bi = bx.createImageData(size, size);
@@ -40,7 +40,7 @@ function masonry(rows, base, vary, mortar, seed) {
   };
 }
 
-function wear(m) { // 用世界座標加入大塊色差、牆腳潮濕與青苔，打散重複感
+export function wear(m) { // 用世界座標加入大塊色差、牆腳潮濕與青苔，打散重複感
   m.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP=(modelMatrix*vec4(position,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>

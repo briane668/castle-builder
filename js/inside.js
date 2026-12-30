@@ -1,6 +1,7 @@
 // 城堡裡面走得進去的地方：房間、牆裡的走廊、爬梯、箭孔和門。純規則，不碰畫面，模型照這裡的位置挖洞和鋪地板。
 // 分區 n 或 h 開頭是室內：n0／n1 城門樓上下層、n2／n3 正面角塔、n4／n5 後方角塔、nf／ns／nb 正面／側面／後面城牆裡的走廊、nV／nW 外堡的牆和小塔、nT／nG 王城外牆的塔和走廊、h0～h3 主塔各層。
 // 室外的新分區：sL／sR 側牆頂、zz 後牆頂、qL／qR 後方塔頂、cSL／cSR／cBB 王城側牆和後牆頂、hT 主塔頂走道。
+import { GRAND, FRONT } from './mode.js';
 import { LAY, KEEPF, KEEPH, TOWERH, CORNERH, WATCHH, BARB, CITY, INSIDE as SIDE, wallTop } from './layout.js';
 const { abs, hypot, sin, cos, atan2, sqrt, sign, floor, PI } = Math;
 
@@ -14,7 +15,7 @@ export const IN = { loops: [], lifts: [], doors: [], steps: [], flats: [], cuts:
 let grid = new Map();
 const keyNow = () => [LAY.stage, LAY.city, LAY.barb || 0, LAY.watch && LAY.watch.L ? 1 : 0, LAY.watch && LAY.watch.R ? 1 : 0].join();
 /** 王城外牆的塔：[名字, x, z, 半徑, 有沒有屋頂]。模型也讀這裡。 */
-export const ctowers = () => [-1, 1].flatMap(s => { const k = s < 0 ? 'L' : 'R', X = CITY.x; return [['g' + k, s * 4.5, CITY.z + .7, 2.1, 0], ['u' + k, s * CITY.spur, CITY.z + .7, 2.2, 0], ['v' + k, s * X, CITY.z, 2.7, 1], ...(s < 0 ? [['wL', -X, -4, 2, 1]] : [['wR', X + .2, 4.4, 1.9, 1], ['mR', X + .2, -4.4, 1.9, 1]]), ['x' + k, s * X, -21, 2, 1], ['y' + k, s * X, CITY.back, 2.7, 1], ['z' + k, s * 11, CITY.back, 2, 1]]; });
+export const ctowers = () => GRAND ? [] : [-1, 1].flatMap(s => { const k = s < 0 ? 'L' : 'R', X = CITY.x; return [['g' + k, s * 4.5, CITY.z + .7, 2.1, 0], ['u' + k, s * CITY.spur, CITY.z + .7, 2.2, 0], ['v' + k, s * X, CITY.z, 2.7, 1], ...(s < 0 ? [['wL', -X, -4, 2, 1]] : [['wR', X + .2, 4.4, 1.9, 1], ['mR', X + .2, -4.4, 1.9, 1]]), ['x' + k, s * X, -21, 2, 1], ['y' + k, s * X, CITY.back, 2.7, 1], ['z' + k, s * 11, CITY.back, 2, 1]]; });
 /** 塔壁厚度。 */
 export const SHELL = .7;
 
@@ -118,6 +119,10 @@ export function furnish(st = LAY.stage) {
 }
 /** 王城的外牆：牆頂繞一圈，牆裡有走廊，每座塔都有上下兩層。 */
 function outwall({ node, link, lane, disc, lift, cut, round, flatLoop }) {
+  if (GRAND) { // 新城的外圈是木板牆，只有牆頂走道，沒有牆裡的走廊
+    const X = CITY.x, h = CITY.h, B = CITY.back, WX = X - .15, WZ = B + .15; for (const [k, s] of [['L', -1], ['R', 1]]) { disc('cF', h, s * (X - .3), CITY.z - .3, 1.4, { zone: 'C' }); disc('cBB', h, s * WX, WZ, 1.3, { zone: 'top' }); lane('_S' + k, 'cS' + k, h, [s * WX, CITY.z - 1.9], [s * WX, WZ + 1.6], .5, { zone: 's' + k }); node('_Y' + k, s * (X - .6), h, CITY.z - .2, 'cF'); link('pp' + k, '_Y' + k, `_S${k}0`); link(`_S${k}1`, '_Z' + (s < 0 ? 0 : 1)); }
+    return lane('_Z', 'cBB', h, [-WX, WZ], [WX, WZ], .5, { zone: 'top' });
+  }
   const T = {}, X = CITY.x, h = CITY.h, B = CITY.back, WX = X - .15, WZ = B + .15; for (const [id, x, z, r, roof] of ctowers()) {
     const R = r - SHELL - .15, s = sign(x), back = id[0] === 'y' || id[0] === 'z', front = 'guv'.includes(id[0]), g = 'nT' + id, ix = back || front ? 0 : -s, iz = front ? -1 : back ? 1 : 0, face = front ? 0 : back ? PI : s * PI / 2, nm = { g: '外城門塔', u: '階梯牆塔', v: '外城角塔', w: '外城前側塔', m: '側門塔', x: '外城後側塔', y: '外城後角塔', z: '外城後塔' }[id[0]], side = s < 0 ? '西' : '東'; T[id] = { x, z, r, R, g };
     disc(g, CLOW, x, z, R, { slab: ['flag', r - SHELL + .05] }); node('_o' + id, x, CLOW, z, g); const V = id[0] === 'v', Y = id[0] === 'y', lx = x + (V || Y ? s * R * .4 : ix * R * .45), lz = z + (V ? R * .4 : Y ? -R * .4 : iz * R * .45), reg = front ? 'cF' : id[0] === 'z' || id[0] === 'y' ? 'cBB' : 'cS' + (s < 0 ? 'L' : 'R'); link('_o' + id, lift('_l' + id, g, [lx, CLOW, lz], reg, [lx, h, lz], '上牆頂', '下塔裡', V || id[0] === 'z' ? { yaw: 0 } : {}) + 'a');
@@ -182,8 +187,11 @@ export const covered = o => o.zone === 'in' || LAY.city && abs(o.y - CITY.h) < .
 /** 會被剖開的建築：[中心 x, z, 半寬, 半深（0 代表圓形，半寬當半徑）, 各層地板…]。最後一個值是 null 代表再往上就完整保留。模型和人物都讀這裡。 */
 export function storeys() {
   const st = LAY.stage, o = [], K = LAY.keep, G = LAY.gate; if (!st) return [[K.x, K.z, 3.6, 5.2, .06]];
-  o.push([K.x, (K.back + K.gal) / 2, K.w + 2.8, (K.gal - K.back) / 2 + .9, ...KEEPF.slice(0, min3(st))]);
-  if (st > 1) for (const s of [-1, 1]) o.push([s * G.tx, G.tz, G.r + .3, 0, BASE, LEVEL]);
+  o.push([K.x, (K.back + K.gal) / 2, K.w + (GRAND ? 3.6 : 2.8), (K.gal - K.back) / 2 + (GRAND ? 2.8 : .9), ...KEEPF.slice(0, min3(st))]);
+  if (GRAND) { // 新城的塔外面是方的：照外牆剖，白塔連外挑的屋簷一起
+    const X = LAY.wallOut, r = LAY.cr, q = r * .86 + .75; for (const s of [-1, 1]) o.push([s * G.tx, G.tz + FRONT / 2, G.r + .5, G.r + FRONT / 2 + .5, BASE, LEVEL], [s * X, LAY.back, q, q, BASE, LEVEL]);
+    o.push([-X, LAY.wallZ, r + 1.35, r + 1.35, BASE, LEVEL], [X, LAY.wallZ, r + 1.1, 0, BASE, LEVEL]);
+  } else if (st > 1) for (const s of [-1, 1]) o.push([s * G.tx, G.tz, G.r + .3, 0, BASE, LEVEL]);
   if (LAY.barb >= 2) for (const s of [-1, 1]) { o.push([s * BARB.tx, BARB.tz, BARB.tr + .3, 0, BASE, null], [s * BARB.x, 4.6, 1.1, 3.6, BASE, null]); }
   o.push([0, -3.75, st > 1 ? 11.4 : 5.8, 5.85, 0, LEVEL]); // 圓塔和外堡先比，剩下的都算城門樓
   if (st < 3) return o; const X = LAY.wallOut, z = (LAY.wallZ + LAY.back) / 2, d = (LAY.wallZ - LAY.back) / 2;

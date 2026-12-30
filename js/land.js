@@ -1,6 +1,7 @@
 // 地勢：規則在方正平坦的座標裡算，畫面統一經過 bend()，城牆才會彎、城堡才會坐在山丘上、護城河才會陷下去。
 // 頂點著色器和 JS 各有一份同樣的算式（SHAPE 只寫一次，兩邊共用），改形狀只改 SHAPE。城門前後（|x|<6、z -9～11）不變形。
 import * as T from '../lib/three.module.min.js';
+import { GRAND } from './mode.js';
 /** 護城河狀態：[哪一條（0 沒有、1 內城、2 王城）, 橋的半寬, 0, 0]。所有材質共用同一個陣列。 */
 export const MOAT = new Float32Array([0, 2.9, 0, 0]);
 /** 依階段決定護城河走哪裡、橋多寬。有外堡就由外堡壓在河上。 */
@@ -8,10 +9,33 @@ export function setMoat(city, barb) { MOAT[0] = city ? 2 : 1; MOAT[1] = !city &&
 export const DEEP = 1.5, WATER = -.62;
 // 只用兩邊都看得懂的寫法：F 是浮點變數，呼叫 abs、max、sin、length 和 sm。
 /** 湖岸線：zs 大於 0 是水裡。 */
-const SHORE = `
+const SHORE = GRAND ? `
+    F zs = -49.0 + max(-x - 30.0, 0.0) * 0.55 - max(x - 34.0, 0.0) * 0.25 + 2.2 * sin(x * 0.09) + 1.0 * sin(x * 0.27 + 1.0) - z;
+` : `
     F zs = -53.0 + max(-x - 36.0, 0.0) * 0.9 - max(x - 4.0, 0.0) * 1.1 + 2.2 * sin(x * 0.16) + 1.2 * sin(x * 0.37 + 1.0) - z;
 `;
-const SHAPE = {
+/** 新城：內圈整個轉一個角度、右前角的圓堡和主塔放大、左前角往後收；外圈是歪一點的橢圓。T 是從內圈（0）走到外圈（1）。 */
+const BETWEEN = `
+    F t = max(0.0, min(1.0, max(max((abs(x) - 27.4) / 7.9, (z - 1.6) / 16.0), (-35.3 - z) / 1.9)));
+`;
+const NEW = {
+  move: BETWEEN + `
+    F a = abs(x); F side = x / max(a, 0.001);
+    F m1 = 0.36 * (1.0 - sm(4.0, 15.0, length(vec2(x - 23.5, z + 4.0))));
+    F m2 = 1.0 - sm(5.5, 20.0, length(vec2(x, z + 25.5)));
+    F ix = x + (x - 23.5) * m1 + x * m2 * 0.36 + 2.0 * m2 - side * 1.2 * sm(2.5, 13.0, a) * sm(-16.0, -8.0, z);
+    F iz = z + (z + 4.0) * m1 + (z + 25.5) * m2 * 0.28 - 3.0 * sm(11.5, 20.0, -x) * sm(-19.0, -8.5, z) + 17.0;
+    F rx = (ix * 0.9171 - iz * 0.3986) * 0.94 - 2.0; F rz = (ix * 0.3986 + iz * 0.9171) * 0.94 - 19.0;
+    F u = a / 38.0; F v = abs(z + 9.0) / 29.0; F o = 0.24 * (1.0 - sm(1.2, 2.7, max(u, v)));
+    F ox = x - x * o * sm(0.25, 1.2, v) * sm(5.0, 20.0, a) + side * 9.0 * sm(0.0, 38.0, a);
+    F oz = z - (z + 9.0) * o * sm(0.25, 1.2, u) + 8.0 * sm(0.0, 20.0, z) - 15.0 * sm(0.0, 38.0, -z);
+    F mx = rx + (ox - rx) * t - x; F mz = rz + (oz - rz) * t - z;`,
+  rise: BETWEEN + `
+    F h = -6.5 * sm(0.0, 45.0, length(vec2((max(x - 56.0, 0.0) + max(-x - 56.0, 0.0)) * sm(2.0, 26.0, z), max(z - 33.0, 0.0)))) + 1.7 * (1.0 - sm(0.0, 1.0, t));`,
+  ditch: `${SHORE}
+    F m = sm(0.0, 6.0, zs) * (1.0 - sm(38.0, 48.0, zs + 5.0 * sin(x * 0.05)));`,
+};
+const SHAPE = GRAND ? NEW : {
   /** 水平位移：左右不對稱的輪廓，牆線帶一點歪。u、v 把方正的城角往內收，內外兩圈牆都變成不規則的橢圓；內牆和外牆之間再拉寬 5 公尺。 */
   move: `
     F a = abs(x); F e = sm(6.0, 23.0, a); F r = sm(-1.0, 1.0, x); F f = sm(-30.0, -4.0, z); F s = r * 2.0 - 1.0;
@@ -35,13 +59,15 @@ const SHAPE = {
 };
 const sm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const js = (args, body, out) => new Function('sm', 'abs', 'max', 'min', 'sin', 'length', 'vec2', `return (${args}) => { ${body.replace(/\bF /g, 'let ')} return ${out}; }`)(sm, Math.abs, Math.max, Math.min, Math.sin, v => Math.hypot(v[0], v[1]), (a, b) => [a, b]);
-const move = js('x, z', SHAPE.move, '[mx, mz]'), lift = js('x, z, k', SHAPE.rise, 'h'), rise = (x, z) => lift(x, z, MOAT[0]), ditch = js('x, z, k', SHAPE.ditch, 'm');
+const move = js('x, z', SHAPE.move, '[mx, mz]'), apart = GRAND ? js('x, z', BETWEEN, 't') : () => 0, lift = js('x, z, k', SHAPE.rise, 'h'), rise = (x, z) => lift(x, z, MOAT[0]), ditch = js('x, z, k', SHAPE.ditch, 'm');
 /** 離湖岸多遠，水裡是正的。 */
 export const shore = js('x, z', SHORE, 'zs');
 const G = s => s.replace(/\bF /g, 'float ');
+/** 新城：0 在主堡腳下，1 在外圈牆邊。 */
+export const ring01 = apart;
 /** 沒有橋時河床的深度 0～1。 */
 export const channel = (x, z) => MOAT[0] ? ditch(x, z, MOAT[0]) : 0;
-const bridge = (x, z) => z > -10 ? 1 - sm(MOAT[1], MOAT[1] + .9, Math.abs(x)) : 0;
+const bridge = (x, z) => !GRAND && z > -10 ? 1 - sm(MOAT[1], MOAT[1] + .9, Math.abs(x)) : 0;
 /** 橋下還要再挖多深，地形專用。 */
 export const under = (x, z) => MOAT[1] < 4 ? bridge(x, z) * channel(x, z) : 0;
 /** 人踩在這裡會陷多深 0～1，橋上是 0。 */
@@ -53,9 +79,20 @@ export function bend(v, dry) { const { x, y, z } = v, [mx, mz] = move(x, z); ret
 export const shift = (x, y, z) => { const [mx, mz] = move(x, z); return [mx, rise(x, z) - sink(x, y, z), mz]; };
 /** 畫面座標換回規則座標，直接改 v。 */
 export function straighten(v) {
-  const { x: X, y: Y, z: Z } = v; let x = X, y = Y, z = Z; for (let i = 0; i < 24; i++) { const [mx, mz] = move(x, z); x += (X - mx - x) * .8; z += (Z - mz - z) * .8; }
+  const { x: X, y: Y, z: Z } = v; let x = X, y = Y, z = Z; if (GRAND) [x, z] = undo(X, Z); else for (let i = 0; i < 24; i++) { const [mx, mz] = move(x, z); x += (X - mx - x) * .8; z += (Z - mz - z) * .8; }
   const h = rise(x, z); y = Y - h; for (let i = 0; i < 12; i++) y = Y - h + sink(x, y, z); return v.set(x, y, z);
 }
+/** 新城的扭曲很大，用查表找起點再逼近。near 是附近已經算好的答案。 */
+let table = null; const cell = v => Math.floor(v / 4);
+export function undo(X, Z, near) {
+  const run = (x, z) => { let r = 1e9; for (let i = 0; i < 16; i++) { const [mx, mz] = move(x, z), ex = X - x - mx, ez = Z - z - mz; r = Math.abs(ex) + Math.abs(ez); if (r < 1e-5) break; const h = .01, [ax, az] = move(x + h, z), [bx, bz] = move(x, z + h), p = 1 + (ax - mx) / h, q = (bx - mx) / h, s = (az - mz) / h, t = 1 + (bz - mz) / h, D = p * t - q * s || 1e-6; let dx = (ex * t - ez * q) / D, dz = (ez * p - ex * s) / D; const l = Math.hypot(dx, dz), k = l > 3 ? 3 / l : 1; x += dx * k; z += dz * k; } return [x, z, r]; };
+  if (near) { const o = run(...near); if (o[2] < .01) return o; }
+  if (!table) { table = new Map(); const put = (x, z) => { const [mx, mz] = move(x, z), k = cell(x + mx) + ',' + cell(z + mz); (table.get(k) || table.set(k, []).get(k)).push([x, z, x + mx, z + mz]); }; for (let x = -70; x <= 70; x += 1.5) for (let z = -60; z <= 40; z += z < -35 && z > -37.4 ? .15 : 1.2) put(x, z); }
+  const L = []; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of table.get(cell(X) + i + ',' + (cell(Z) + j)) || []) L.push([Math.hypot(q[2] - X, q[3] - Z), q]); L.sort((a, b) => a[0] - b[0]);
+  let best = null; for (const [, q] of [...L.slice(0, 6), [0, [X, Z]]]) { const o = run(q[0], q[1]); if (o[2] < .001) return o; if (!best || o[2] < best[2]) best = o; } return best;
+}
+/** 這裡的方向被轉了多少：規則裡朝 +z 的人，在畫面上要多轉這個角度。 */
+export const spin = (x, z) => { if (!GRAND) return 0; const a = move(x, z - .3), b = move(x, z + .3); return Math.atan2(b[0] - a[0], .6 + b[1] - a[1]); };
 /** 把畫面上的射線換成規則座標裡的直線，在 t 附近最準。 */
 export function aimRay(ray, t, out) {
   const a = ray.origin.clone().addScaledVector(ray.direction, t - 3), b = ray.origin.clone().addScaledVector(ray.direction, t + 3); straighten(a); straighten(b);
@@ -98,6 +135,13 @@ vec3 landBend(vec3 p){
 #endif
 `;
   C.project_vertex = C.project_vertex.replace('mvPosition = modelViewMatrix * mvPosition;', 'mvPosition = modelMatrix * mvPosition;' + SET('mvPosition') + 'mvPosition = viewMatrix * mvPosition;');
+  if (GRAND) C.defaultnormal_vertex = C.defaultnormal_vertex.replace('transformedNormal = normalMatrix * transformedNormal;', `
+#if defined(PLAIN) || defined(STAND) || defined(ROOTED)
+  transformedNormal = normalMatrix * transformedNormal;
+#else
+  { vec3 at = (modelMatrix * vec4(position, 1.0)).xyz, bx = landBend(at + vec3(0.1, 0.0, 0.0)) - landBend(at - vec3(0.1, 0.0, 0.0)), bz = landBend(at + vec3(0.0, 0.0, 0.1)) - landBend(at - vec3(0.0, 0.0, 0.1)), n = mat3(modelMatrix) * transformedNormal; bx *= 5.0; bz *= 5.0;
+    transformedNormal = mat3(viewMatrix) * normalize(vec3(bz.z * n.x - bx.z * n.z, n.y * (bx.x * bz.z - bx.z * bz.x), bx.x * n.z - bz.x * n.x)); }
+#endif`);
   C.worldpos_vertex = C.worldpos_vertex.replace('worldPosition = modelMatrix * worldPosition;', 'worldPosition = modelMatrix * worldPosition;' + SET('worldPosition'));
   for (const k of ['basic', 'lambert', 'phong', 'standard', 'physical', 'depth', 'distanceRGBA', 'sprite']) if (T.ShaderLib[k]) T.ShaderLib[k].uniforms.uMoat = { value: MOAT };
   const S = new T.Sphere(); T.Frustum.prototype.intersectsObject = function (o) { // 變形後會離開原本的外框，剔除時放寬

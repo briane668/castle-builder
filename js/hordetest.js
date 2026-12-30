@@ -28,7 +28,7 @@ export function startHorde({ scene, cam, rebuild, view, unlock }) {
   /** 點的地方放箭雨。上一輪放完就能再點。 */
   function fire(x, z) { G.rainAt = 0; if (!rain.call({ x, z })) return false; ring.position.set(x, .3, z); ring.visible = true; ring.material.opacity = 1; return true; }
   el.innerHTML = `<b></b><span class="fps"></span><ol></ol><p>士兵會自己瞄準射箭。點敵人，全體就朝那裡放箭雨。拖曳移動，右鍵轉向，滾輪縮放。</p><div>${[500, 1500, 3000, 5000].map(n => `<button data-n="${n}">${icon('orc')}${n} 人</button>`).join('')}</div><button class="out">${icon('port')}回到遊戲</button>`;
-  el.addEventListener('click', e => { unlock(); const b = e.target.closest('button'); if (!b) return; b.blur(); if (b.dataset.n) begin(+b.dataset.n); else location.search = ''; });
+  el.addEventListener('click', e => { unlock(); const b = e.target.closest('button'); if (!b) return; b.blur(); if (b.dataset.n) begin(+b.dataset.n); else location.search = 'old=1'; });
   const v = new T.Vector3(), ray = new T.Raycaster(), ndc = new T.Vector2();
   /** 畫面上的一點落在城外的哪裡。 */
   const ground = (px, py) => { ndc.set(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2); ray.setFromCamera(ndc, cam); const o = ray.ray.origin, d = ray.ray.direction; if (d.y > -.02) return null; let t = o.y / -d.y; for (let i = 0; i < 8; i++) { straighten(v.copy(o).addScaledVector(d, t)); t += v.y / -d.y; } return v; };

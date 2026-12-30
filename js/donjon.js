@@ -3,6 +3,8 @@ import * as T from '../lib/three.module.min.js';
 import { Batch, barrel, slit } from './castle.js';
 import { LAY, KEEPF, KEEPH, KEEPTOP } from './layout.js';
 import { IN } from './inside.js';
+import { GRAND } from './mode.js';
+import { greatHall } from './grand.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z), TH = .9;
 /** 城裡的人，剖面打開時出現：[房間, x, 腳下加高, z, 面向, 動作, 兵種]。 */
@@ -146,15 +148,16 @@ export function buildKeep(B, st, rooms, up = {}) {
     const y = KEEPF[i], id = Object.values(rooms || {})[i]; B.box('wood', x, y - .16, zc, w * 2 - TH * 2 + .1, .16, d * 2 - TH * 2 + .1); if (i) for (let j = 0; j < 5; j++) B.box('dark', x, y - .5, zc - 3 + j * 1.5, w * 2 - TH * 2, .34, .24);
     { // 房間一直都在，走進門就看得到
       const hi = (KEEPF[i + 1] || KEEPH) - y - .5; if (i + 1 < st || st > 2) { B.box('rplaster', x, y, b + TH + .02, w * 2 - TH * 2, hi, .06); B.box('rplaster', x - w + TH + .02, y, zc, .06, hi, d * 2 - TH * 2); } (ROOM[id] || ROOM.empty)(B, x, y, zc);
-      if (i) { B.box('flag', x, y - .3, zc, w * 2 + .24, .26, d * 2 + .24); const lit = !!id; if (id !== 'council' && id !== 'chamber') window(B, x, y + 1.5, f, 0, lit); else if (id === 'chamber') window(B, x, y + 1.1, f, 0, 1); for (const s of [-1, 1]) window(B, x + s * w, y + 1.5, s < 0 ? zc - 2.6 : zc + .8, s * Math.PI / 2, lit); eye(B, x + w, y + 1.6, zc - 2.7, Math.PI / 2); }
+      if (i) { B.box('flag', x, y - .3, zc, w * 2 + .24, .26, d * 2 + .24); const lit = !!id; if (GRAND && i > 1) { for (const s of [-1, 1]) for (const q of [-2.6, .8]) B.holes.push([[x + s * (w + .03), y + 1.2, zc + q], [x + s * (w - TH - .1), y + 1.2, zc + q], .36, 1.3, { k: 'stone' }]); continue; } if (id !== 'council' && id !== 'chamber') window(B, x, y + 1.5, f, 0, lit); else if (id === 'chamber') window(B, x, y + 1.1, f, 0, 1); for (const s of [-1, 1]) window(B, x + s * w, y + 1.5, s < 0 ? zc - 2.6 : zc + .8, s * Math.PI / 2, lit); eye(B, x + w, y + 1.6, zc - 2.7, Math.PI / 2); }
       else { eye(B, x + w, 2, zc, Math.PI / 2); eye(B, x - w, 2, zc, -Math.PI / 2); }
-      if (SIGN[id]) SIGN[id](B, x, f);
+      if (SIGN[id] && !GRAND) SIGN[id](B, x, f);
     }
   }
   { // 大門：石階、拱形門框、包鐵門板
     for (const s of [-1, 1]) B.box('flag', x + s * .95, 0, f + .1, .3, 2.7, .34); B.box('flag', x, 2.7, f + .1, 2.3, .36, .4); B.box('flag', x, 0, f + .5, 2.4, .16, .9);
     for (const sx of [-1, 1]) for (const z of [f, b]) for (let y = .6, i = 0; y < top - .5; y += .62, i++) B.box('flag', x + sx * (w - .28 - i % 2 * .12), y, z, .6 + i % 2 * .24, .5, .16); // 牆角石
   }
+  if (GRAND) { for (const l of IN.loops) if (l.g[0] === 'h') { B.box('flag', l.x, l.y - .02, f - .5, .8, .5, .7); B.cyl('wood', l.x + .75, l.y, l.z + .1, .2, .24, .7, 9); } return greatHall(B, up); }
   // 西南角的樓梯塔，比屋簷高一點
   const tx = x - w - .35, tz = f - 2.5, th = top + (st > 2 ? 3 : 1.6); B.cyl('stone', tx, -.6, tz, 1.35, 1.25, th + .6, 14); B.cyl('flag', tx, th, tz, 1.42, 1.42, .22, 14); B.cyl('shingle', tx, th + .2, tz, 1.65, .03, 3.1, 14); for (let y = 2.5; y < th - 1.5; y += 3.4) slit(B, tx - .9, y, tz + .92, -.75);
   for (const l of IN.loops) if (l.g[0] === 'h') { B.box('flag', l.x, l.y - .02, f - .5, .8, .5, .7); B.cyl('wood', l.x + .75, l.y, l.z + .1, .2, .24, .7, 9); }

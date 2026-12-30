@@ -1,5 +1,6 @@
 import { span, heavy, REST, NUT, TOE, TIP, TAIL } from './span.js';
-import { bend, shift, upright } from './land.js';
+import { bend, shift, upright, spin } from './land.js';
+import { GRAND } from './mode.js';
 import { equipment } from './equipment.js';
 // 把骨架畫成人。每種部件一個 InstancedMesh，百人同場也只有二十幾次繪製。
 import { miniature, carveMen } from './miniature.js';
@@ -152,6 +153,7 @@ export class Crowd {
   /** 部件從 a 延伸到 b（y 軸），ref 決定正面。len 省略時用兩點距離。 */
   seg(k, ax, ay, az, bx, by, bz, rx, ry, rz, col, w = SCALE, d = w, len = 0) {
     let q = this.p[k]; if (this.fine) { if (k === 'head' && this.fv) { k = 'head' + this.fv; q = null; } const f = this.bare && this.p['f_' + k + '_b'] || this.p['f_' + k]; if (f && (this.still || f.n < f.cap)) q = this.p[k = f.k]; else if (!q) q = this.p[k = 'head']; } if (q.skip) return; if (q.n >= q.cap) { if (!this.still) return; this.grow(k); }
+    if (this.root && this.turn) { const [c, w, X, Z] = this.turn, f = (x, z) => [X + (x - X) * c + (z - Z) * w, Z - (x - X) * w + (z - Z) * c]; [ax, az] = f(ax, az); [bx, bz] = f(bx, bz); [rx, rz] = [rx * c + rz * w, rz * c - rx * w]; } // 新城把內圈轉了角度，人也跟著轉
     // 站著的人整個照腳下位移，才不會跟著坡歪；倒下的人、四腳的獸和其他東西各點照自己腳下的地，貼著坡
     const s = this.root || (this.flat ? FLAT : shift(ax, this.low ?? ay, az)), t = this.root || (this.flat ? FLAT : shift(bx, this.low ?? by, bz)); ax += s[0]; ay += s[1]; az += s[2]; bx += t[0]; by += t[1]; bz += t[2]; let ux = bx - ax, uy = by - ay, uz = bz - az, l = Math.hypot(ux, uy, uz) || 1e-4; ux /= l; uy /= l; uz /= l; const h = len || l, o = rx * ux + ry * uy + rz * uz; rx -= ux * o; ry -= uy * o; rz -= uz * o; let n = Math.hypot(rx, ry, rz); if (n < 1e-3) { rx = -uy; ry = ux; rz = 0; n = Math.hypot(rx, ry) || 1; if (n < 1e-3) { rx = 1; n = 1; } } rx /= n; ry /= n; rz /= n;
     const e = q.a, i = q.n * 16; e[i] = (uy * rz - uz * ry) * w; e[i + 1] = (uz * rx - ux * rz) * w; e[i + 2] = (ux * ry - uy * rx) * w; e[i + 3] = 0; e[i + 4] = ux * h; e[i + 5] = uy * h; e[i + 6] = uz * h; e[i + 7] = 0; e[i + 8] = rx * d; e[i + 9] = ry * d; e[i + 10] = rz * d; e[i + 11] = 0; e[i + 12] = ax; e[i + 13] = ay; e[i + 14] = az; e[i + 15] = 1;
@@ -172,7 +174,7 @@ export class Crowd {
   /** 插在屍體上的箭跟著骨頭走。斷掉的部位只畫自己身上那幾支。 */
   stuckIn(A, fx, fy, fz, U, sx, sy, sz) { const j = A.j, lv = A.live, n = Math.hypot(sx, sy, sz) || 1; for (const q of A.arrows) { const [, a, b] = PARTS[q.b]; if (lv && !(lv[a] && lv[b])) continue; const v = [0, 1, 2].map(i => j[a * 3 + i] + (j[b * 3 + i] - j[a * 3 + i]) * q.t), d = [sx / n * q.d[0] + U[0] * q.d[1] + fx * q.d[2], sy / n * q.d[0] + U[1] * q.d[1] + fy * q.d[2], sz / n * q.d[0] + U[2] * q.d[1] + fz * q.d[2]]; this.arrow(v[0] + d[0] * .1, v[1] + d[1] * .1, v[2] + d[2] * .1, ...d, q.big ? 2 : 1, WHITE, q.bolt); } }
   /** 剛被打中的人會亮一下。 */
-  person(A, captain = false) { this.fine = !!this.people && (!this.eye || Math.hypot(this.eye.x - A.x, this.eye.y - A.y, this.eye.z - A.z) * this.zoom < NEARBY && (!this.view || this.view.intersectsSphere(BALL.set(bend(BALL.center.set(A.x, A.y + 1.2, A.z)), 1.6 * (A.size || 1))))); this.glow = (A.flash || 0) * .08; this.dirt = filth(A); const lies = A.rag || A.dead || A.beast; this.root = lies ? this.flat ? FLAT : null : this.flat ? FLAT : shift(A.x, A.y, A.z); this.low = A.beast && !A.rag ? A.y : null; this.body(A, captain); this.root = this.low = null; this.glow = this.dirt = 0; this.fine = false; }
+  person(A, captain = false) { this.fine = !!this.people && (!this.eye || Math.hypot(this.eye.x - A.x, this.eye.y - A.y, this.eye.z - A.z) * this.zoom < NEARBY && (!this.view || this.view.intersectsSphere(BALL.set(bend(BALL.center.set(A.x, A.y + 1.2, A.z)), 1.6 * (A.size || 1))))); this.glow = (A.flash || 0) * .08; this.dirt = filth(A); const lies = A.rag || A.dead || A.beast; this.root = lies ? this.flat ? FLAT : null : this.flat ? FLAT : shift(A.x, A.y, A.z); if (GRAND && this.root && !this.flat) { const q = spin(A.x, A.z); this.turn = [Math.cos(q), Math.sin(q), A.x, A.z]; } this.low = A.beast && !A.rag ? A.y : null; this.body(A, captain); this.turn = null; this.root = this.low = null; this.glow = this.dirt = 0; this.fine = false; }
   /** 斷口：一團紅肉，中間露出骨頭。 */
   stumps(A) { const j = A.j, S = SCALE * (A.size || 1); for (const [a, b] of A.stumps) { const i = a * 3, k = b * 3, dx = j[i] - j[k], dy = j[i + 1] - j[k + 1], dz = j[i + 2] - j[k + 2], l = Math.hypot(dx, dy, dz) || 1, r = a === 0 ? .2 : a > 8 ? .125 : .09, o = [dx / l, dy / l, dz / l], x = j[i], y = j[i + 1], z = j[i + 2]; this.seg(a === 0 ? 'mwaist' : 'mstump', x - o[0] * .06, y - o[1] * .06, z - o[2] * .06, x + o[0], y + o[1], z + o[2], o[2], 0, -o[0], WHITE, r * S, r * S * (a === 0 ? .74 : 1), r * S); } }
   /** 下半身自己躺著時，借髖和膝的方向補出看不見的上身，裙甲才有依據。 */
