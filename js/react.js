@@ -22,8 +22,11 @@ function begin(A) {
   const p = Float32Array.from(A.j), q = Float32Array.from(p), R = A.rag = { p, q, t: 0, acc: 0, still: 0, len: BONE.map(([a, b]) => dist(p, a, b)), soft: SOFT.map(([a, b]) => dist(p, a, b)), leg: [dist(p, 9, 13), dist(p, 10, 14)], limp: 0, hit: new Set([A]) };
   const f = A.falling, bx = (A.vx || 0) * (f ? 1 : .8), by = f ? A.vy || 0 : 0, bz = f ? A.vz || 0 : (A.vz || 0) * .8, spin = f ? r2(2) : 0, I = A.imp;
   for (let i = 0; i < 15; i++) { const u = (p[i * 3 + 1] - A.y) / K / (A.size || 1) - .9; set(i, bx + r2(.25), by + r2(.2), bz + spin * u + r2(.25)); }
-  if (I) for (const [i, w] of { head: [[2, 1], [1, .45]], torso: [[1, .8], [3, .7], [4, .7], [0, .5]], arm: [[I.b > 0 && (I.b === 3 || I.b === 5) ? 4 : 3, 1.2], [1, .3]], leg: [[I.b > 0 && (I.b === 7 || I.b === 9) ? 12 : 11, 1.1], [13, .5], [0, .3]], all: [...Array(15)].map((_, i) => [i, 1]) }[I.part] || []) add(i, I.x * w, I.y * w, I.z * w);
-  R.limp = I && I.part === 'head' ? .05 : f ? 0 : .4; A.falling = 0; // 被射頭會直接癱軟，其他人會先踉蹌
+  if (I && I.push) { // 被箭帶倒：離中箭的地方越近推得越多，腳跟留在原地，所以人是往後翻而不是平移
+    const c = { head: 1.75, torso: 1.3, arm: 1.3, leg: .35 }[I.part], s = I.part === 'arm' ? I.b === 3 || I.b === 5 ? 1 : -1 : 0;
+    for (let i = 0; i < 15; i++) { const u = (p[i * 3 + 1] - A.y) / K / (A.size || 1), w = max(.22, 1.45 - abs(u - c) * .95), t = s && (i === (s > 0 ? 4 : 3) || i === (s > 0 ? 6 : 5) || i === (s > 0 ? 8 : 7)) ? 1.5 : s && i > 2 && i < 9 ? .35 : 1; add(i, I.x * w * t, I.y * min(1.3, u), I.z * w * t); }
+  } else if (I) for (const [i, w] of { head: [[2, 1], [1, .45]], torso: [[1, .8], [3, .7], [4, .7], [0, .5]], arm: [[I.b > 0 && (I.b === 3 || I.b === 5) ? 4 : 3, 1.2], [1, .3]], leg: [[I.b > 0 && (I.b === 7 || I.b === 9) ? 12 : 11, 1.1], [13, .5], [0, .3]], all: [...Array(15)].map((_, i) => [i, 1]) }[I.part] || []) add(i, I.x * w, I.y * w, I.z * w);
+  R.limp = I && I && I.push ? I.part === 'leg' ? .05 : .3 : I && I.part === 'head' ? .05 : f ? 0 : .4; A.falling = 0; // 被射頭會直接癱軟，其他人會先踉蹌
   if (!A.unarmed) toss(A, 'arm', 8, bx * .6 + r2(1), 1 + random() * 1.5, bz * .6 + r2(1)); if (A.shield) toss(A, 'kite', 7, bx + r2(.8), 1.2, bz + r2(.8)); A.shield = 0; A.unarmed = 1; if (helmOf(A) && random() < .35) doff(A, bx, 1.5, bz); if (A.cuts) split(A);
   function set(i, x, y, z) { q[i * 3] = p[i * 3] - x * H; q[i * 3 + 1] = p[i * 3 + 1] - y * H; q[i * 3 + 2] = p[i * 3 + 2] - z * H; } function add(i, x, y, z) { q[i * 3] -= x * H; q[i * 3 + 1] -= y * H; q[i * 3 + 2] -= z * H; }
 }

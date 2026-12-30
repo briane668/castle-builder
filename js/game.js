@@ -440,7 +440,12 @@ function ramHit(x, y, z, X, Y, Z_) { for (const t of G.teams) if (t.kind === 'ra
 
 /** 射中身體時剛好穿進心肺的機會；BLEED 是每點箭傷每秒再流多少血，沒當場倒下的人也撐不久。 */
 export const VITAL = .1, BLEED = .07;
-function bleed(f, dt) { if (f.hp < f.max * .85) f.hp -= f.bleed * dt; if (f.hp <= 0) { f.fallDir = f.seed < .5 ? 1 : -1; killFoe(f, f.bledBy, 'torso'); } }
+function bleed(f, dt) { if (f.hp < f.max * .85) f.hp -= f.bleed * dt; if (f.hp <= 0) { f.fallDir = f.seed < .5 ? 1 : -1; f.imp = null; killFoe(f, f.bledBy, 'torso'); } }
+/** 射死人的那一箭把整個人往箭飛的方向帶：弓推倒，弩和神射手的箭掀翻，重甲和巨漢推不太動。放開手腳前先算好，react.js 的 begin() 用。 */
+function carry(f, h, a, bolt, hero) {
+  const l = hypot(a.vx, a.vz) || 1, m = (a.big ? 7.5 : bolt ? 5.6 : hero ? 5.2 : 4.6) * (f.huge ? .3 : f.beast ? .5 : f.armor ? .62 : 1) * (.75 + random() * .55);
+  return { part: h.part, b: h.bone, push: 1, x: a.vx / l * m, y: m * (bolt || a.big ? .3 : .16), z: a.vz / l * m };
+}
 /** 命中敵人。回傳 true 代表箭停在這裡。 */
 function hitFoe(f, h, a) {
   const hero = !!a.by.hero, bolt = a.pierce, l = hypot(a.vx, a.vy, a.vz), dir = (a.vx * sin(f.yaw) + a.vz * cos(f.yaw)) / l;
@@ -448,11 +453,11 @@ function hitFoe(f, h, a) {
   const kick = (part, v) => { f.imp = { part, b: h.bone, x: a.vx / l * v, y: max(0, a.vy / l) * v + v * .15, z: a.vz / l * v }; }, F = a.big ? 3 : bolt ? 1.7 : hero ? 1.5 : 1;
   if (h.part === 'shield') { hooks.sfx(hero ? 'heroThud' : 'shield', a); gash(f, a.x, a.y, a.z, 0, 0, 1); f.stag = max(f.stag || 0, a.dmg > 40 ? .45 : .25); f.stagDir = 1; const s = shieldOf(f), dx = a.x - s.x, dz = a.z - s.z; (f.sa ||= []).push({ x: dx * cos(f.yaw) - dz * sin(f.yaw), y: a.y - s.y, d: boneDir(f, a, l) }); if (f.sa.length > 5) f.sa.shift(); f.shHp -= a.dmg; if (f.shHp <= 0) { splitShield(f, a.vx / l * 3, a.vz / l * 3); f.stag = .7; hooks.fx('chips', s.x, s.y, s.z); hooks.sfx('splinter'); hooks.say(f, '盾牌裂開！', hero ? 'hot' : 'dim'); } else if (hero) hooks.say(f, '盾牌擋下', 'dim'); if (!bolt && a.dmg < 60) return true; a.dmg *= .55; return false; }
   const helm = !f.armor && helmOf(f); let k = { head: helm ? hero ? 1.6 : .8 : 2.6, torso: !hero && !f.armor && !f.huge && !f.boss && random() < VITAL ? 3 : 1, arm: .55, leg: .55 }[h.part]; /* 頭盔擋得住一箭，飛掉之後才致命 */ if (f.armor && !bolt) { k *= h.part === 'head' ? f.bare ? 1 : .55 : E.pierce(); const sharp = h.part !== 'head' && E.using('smithy', 'arrow'); if (sharp) E.tally('pierce'); hooks.sfx(sharp ? 'pierce' : hero ? 'heroPing' : 'metal', a); } if (!bolt) { const q = BT.shell(f, a, h.part); k *= q; if (q < .2) { hooks.sfx('metal', a); hooks.fx('spark', a.x, a.y, a.z, 0, 1); } }
-  f.arrows.push({ b: h.bone, t: h.t, d: boneDir(f, a, l) }); if (f.arrows.length > 6) f.arrows.shift();
+  f.arrows.push({ b: h.bone, t: h.t, d: boneDir(f, a, l), bolt: bolt || a.big ? 1 : 0, big: a.big ? 1 : 0 }); if (f.arrows.length > 6) f.arrows.shift();
   if (f.zone === 'climb') k *= 2.2; /* 掛在梯上躲不開 */ if (hero && GW.has(a.by, 'hunt') && (f.armor || f.huge || f.boss)) a.dmg *= 1.6; f.hp -= a.dmg * k; if (!f.armor && !f.huge && !f.boss) { f.bleed = (f.bleed || 0) + a.dmg * k * BLEED; f.bledBy = a.by; } gash(f, a.x, a.y, a.z, a.vx / l, a.vz / l, 0, { arm: a.big ? 'bolt' : 'arrow', b: h.bone, t: h.t }); if (hero) { if (f.hp <= 0) hooks.sfx('heroKill', a); } if (!hero) hooks.sfx('hit', a); else if (!f.armor || bolt) hooks.sfx('heroArrow', a);
   f.stag = max(f.stag || 0, h.part === 'head' ? .5 : f.armor ? .12 : .3); f.stagDir = dir > 0 ? -1 : 1; f.jolt = h.part === 'arm' ? (h.bone === 3 || h.bone === 5 ? 1 : -1) * .7 : r2(.25); kick(h.part, 2.6 * F * (f.hp <= 0 ? 1.7 : 1)); flinch(f, h.part, a.vx / l, a.vz / l); const bits = []; if (h.part === 'head' && helmOf(f)) { doff(f, a.vx / l * 4.5, 3.6, a.vz / l * 4.5); bits.push('頭盔飛了！'); hooks.sfx('metal', a); }
   if (h.part === 'leg') { f.limp = 1; if (!f.team && f.zone !== 'climb' && !(f.kneelCd > G.t)) { f.kneel = f.armor || f.huge ? .8 : 1.5; f.kneelCd = G.t + 5; bits.push('腿部：跪倒'); } } if (h.part === 'arm') { f.weak = 1; if (f.zone === 'climb' && !f.boss && random() < .2) { f.hp = 0; bits.push('鬆手墜落！'); } else if (f.act === 'melee' && !f.unarmed && !f.team && !f.boss && !f.huge && (h.bone === 3 || h.bone === 5)) { disarm(f, a.vx / l * 2, a.vz / l * 2); bits.push('武器脫手'); } }
-  if (f.hp <= 0) { f.fallDir = dir > 0 ? 1 : -1; killFoe(f, a.by, h.part);
+  if (f.hp <= 0) { f.fallDir = dir > 0 ? 1 : -1; f.imp = carry(f, h, a, bolt, hero); killFoe(f, a.by, h.part);
     // 力道夠大：一箭的傷害遠超過滿血，頭就直接爆開。弩砲的巨箭會把身體打斷
     const ux = a.vx / l, uz = a.vz / l; if (h.part === 'head' && (a.dmg * k >= f.max * 1.55 || f.huge)) { sever(f, ['pop'], ux, uz); if (hero) hooks.say({ x: f.x, y: f.y + .5, z: f.z }, '頭顱爆開！', 'hot'); } else if (a.big) h.part === 'arm' || h.part === 'leg' ? sever(f, [h.part + (h.bone % 2 ? 'R' : 'L')], ux, uz, 1.4) : sever(f, ['half'], ux, uz, 1.4);
     if (a.big && f.zone === 'field') {

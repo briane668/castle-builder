@@ -30,11 +30,11 @@ export function lodge(a, x, y, z, hit) {
   if (LAY.stage > 0 && !(abs(a.x) < 2) && ((a.x * 57.3 + a.y * 31.7) % 1 + 1) % 1 > .6) return; // 石牆有些箭會彈開
   let u = 0, v = 1; for (let i = 0; i < 6; i++) { const m = (u + v) / 2; hit(x + (a.x - x) * m, y + (a.y - y) * m, z + (a.z - z) * m) ? v = m : u = m; } a.x = x + (a.x - x) * u; a.y = y + (a.y - y) * u; a.z = z + (a.z - z) * u; stick(a, 1);
 }
-export function stick(a, wall = 0) { const l = Math.hypot(a.vx, a.vy, a.vz); G.stuck.push({ x: a.x, y: a.y, z: a.z, dx: a.vx / l, dy: a.vy / l, dz: a.vz / l, big: a.big, wall }); const n = G.stuck.filter(q => !!q.wall === !!wall); if (n.length > 90) G.stuck.splice(G.stuck.indexOf(n[0]), 1); }
+export function stick(a, wall = 0) { const l = Math.hypot(a.vx, a.vy, a.vz); G.stuck.push({ x: a.x, y: a.y, z: a.z, dx: a.vx / l, dy: a.vy / l, dz: a.vz / l, big: a.big, bolt: a.pierce ? 1 : 0, wall }); const n = G.stuck.filter(q => !!q.wall === !!wall); if (n.length > 90) G.stuck.splice(G.stuck.indexOf(n[0]), 1); }
 /** 打完收工：門板和橋上的箭拔掉，其他留著。 */
 export function settle() { unstick(atDoor); keep(); }
-export function keep() { const r = v => +v.toFixed(2); S.scars.arrows = G.stuck.map(a => [a.x, a.y, a.z, a.dx, a.dy, a.dz].map(r).concat(a.big ? 1 : 0, a.wall ? 1 : 0)); }
-export function recall() { G.stuck = S.scars.arrows.map(([x, y, z, dx, dy, dz, big, wall]) => ({ x, y, z, dx, dy, dz, big, wall })); }
+export function keep() { const r = v => +v.toFixed(2); S.scars.arrows = G.stuck.map(a => [a.x, a.y, a.z, a.dx, a.dy, a.dz].map(r).concat(a.big ? 1 : 0, a.wall ? 1 : 0, a.bolt ? 1 : 0)); }
+export function recall() { G.stuck = S.scars.arrows.map(([x, y, z, dx, dy, dz, big, wall, bolt]) => ({ x, y, z, dx, dy, dz, big, wall, bolt })); }
 
 // ---- 白天修補：城門一組，牆頂同時最多兩處 ----
 export const sites = () => { const c = S.scars, o = c.wall.filter(g => g.fix < 1).slice(0, 2).concat(c.piles.slice(0, 2)); if (c.door > 0) o.unshift('door'); return o; };
