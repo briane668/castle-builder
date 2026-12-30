@@ -28,10 +28,11 @@ function steps(B, { a, b, w }) {
 export function hollow(P, up) {
   floors(0, 0); const st = LAY.stage, { O, Q, Co, Kp, Fr, Up, In } = P, cuts = [], W = new Batch(), big = up.city && LAY.city, barb = up.barb >= 2 && LAY.barb >= 2;
   const home = (x, y, z) => z < -20.8 && z > -30.6 && abs(x) < 6 ? Kp : st && abs(x) < 11.7 && z > -9.2 && z < .62 ? Q : st > 2 && hypot(abs(x) - LAY.wallOut, z - LAY.wallZ) < 3.9 ? Co : O, add = (v, b) => { cuts.push(v); if (b) line(b.lining ||= new Batch(), v); };
-  for (const c of IN.cuts) { if (!barb && c.a[2] > .8 && c.a[2] < 12 && abs(c.a[0]) < 6 || !big && (abs(c.a[0]) > 30 || c.a[2] > 15)) continue; add(vol(c.a, c.b, c.w, c.h, c), home((c.a[0] + c.b[0]) / 2, c.a[1], (c.a[2] + c.b[2]) / 2)); }
+  const timber = big && !up.cwall, tim = (x, z) => timber && (z > 15 || abs(x) > 30 || z < -36.5); // 外圈還是木柵時，洞口用木框，瞭望台也沒有石壁
+  for (const c of IN.cuts) { if (!barb && c.a[2] > .8 && c.a[2] < 12 && abs(c.a[0]) < 6 || !big && (abs(c.a[0]) > 30 || c.a[2] > 15)) continue; if (tim(c.a[0], c.a[2])) { if (c.a[1] >= CITY.h) { cuts.push(vol(c.a, c.b, c.w, c.h)); continue; } add(vol(c.a, c.b, c.w, c.h, { ...c, k: 'wood', f: c.f === 0 ? 0 : 'wood' }), O); continue; } add(vol(c.a, c.b, c.w, c.h, c), home((c.a[0] + c.b[0]) / 2, c.a[1], (c.a[2] + c.b[2]) / 2)); }
   for (const l of IN.loops) { // 外窄內寬的箭孔
-    const s = sin(l.face), c = cos(l.face), p = (d, y) => [l.wx + s * d, l.y + y, l.wz + c * d], b = home(l.wx - s * .3, l.y, l.wz - c * .3), n = Math.min(.3, l.t * .5); b.box('flag', l.wx + s * .01, l.y + .85, l.wz + c * .01, .62, 1.9, .12, l.face);
-    add(vol(p(.2, 1), p(-n - .02, 1), .1, 1.55, { k: 'stone' }), b); add(vol(p(-n, .8), p(-l.t - .1, .8), .34, 1.85, { k: 'stone', f: 'flag' }), b);
+    const s = sin(l.face), c = cos(l.face), p = (d, y) => [l.wx + s * d, l.y + y, l.wz + c * d], b = home(l.wx - s * .3, l.y, l.wz - c * .3), n = Math.min(.3, l.t * .5); const tw = tim(l.wx, l.wz), sk = tw ? 'wood' : 'stone', fk = tw ? 'dark' : 'flag'; b.box(fk, l.wx + s * .01, l.y + .85, l.wz + c * .01, .62, 1.9, .12, l.face);
+    add(vol(p(.2, 1), p(-n - .02, 1), .1, 1.55, { k: sk }), b); add(vol(p(-n, .8), p(-l.t - .1, .8), .34, 1.85, { k: sk, f: fk }), b);
   }
   for (const d of IN.doors) { // 石框、門檻、打開靠在牆邊的木門
     const o = at(home(d.x - sin(d.a) * .3, 0, d.z - cos(d.a) * .3), d, d.a); if (!d.bare) { o('flag', 0, -.02, .02, d.w * 2 + .5, d.h + .32, .34); o('flag', 0, -.05, .5, d.w * 2 + .7, .1, .7); }
@@ -39,7 +40,7 @@ export function hollow(P, up) {
   }
   for (const f of IN.flats) if (f.slab && (big || f.g[1] !== 'T' && !(f.g[0] === 'c'))) if (barb || f.g[1] !== 'W') disc(Up, f.slab[0], f.x, f.z, f.slab[1], f.y - .005, .1);
   if (barb && LAY.barb > 2 && up.barb > 2) for (const s of [-1, 1]) { const r = BARB.tr - SHELL, y = st > 1 ? BASE : 0; cuts.push(round(s * BARB.tx, BARB.tz, r, y - .1, BARB.h - .35)); well(W, s * BARB.tx, BARB.tz, r, y - .1, BARB.h - .35, 1); }
-  if (big) for (const [, x, z, r, roof] of ctowers()) { const q = r - SHELL, h = CITY.h; cuts.push(round(x, z, q, CLOW - .1, h - .3)); well(W, x, z, q, CLOW - .1, h - .3, 1); if (roof) { cuts.push(round(x, z, q, h + .01, h + 3.2)); well(W, x, z, q, h, h + 3); } }
+  if (big) for (const [, x, z, r, roof] of ctowers()) { const q = r - SHELL, h = CITY.h; cuts.push(round(x, z, q, CLOW - .1, h - .3)); well(W, x, z, q, CLOW - .1, h - .3, 1); if (roof) { cuts.push(round(x, z, q, h + .01, h + 3.2)); if (up.cwall) well(W, x, z, q, h, h + 3); } }
   for (const l of IN.lifts) { if (!big && (abs(l.a[0]) > 30 || l.a[2] > 15) || !barb && l.a[2] > 5 && l.a[2] < 12) continue; // 爬梯、樓板上的洞和掀開的木蓋
     if (l.wall) { const s = l.wall, x = s * 22.24, H = l.b[1] + .9; ladder(In, V(x - s * .1, 0, l.a[2]), V(x, H, l.a[2]), .3); cuts.push(vol([s * 22.2, l.b[1] + .02, l.b[2]], [l.b[0], l.b[1] + .02, l.b[2]], .42, 1.5)); continue; } // 靠在側牆內側的木梯
     const { a, b } = l, y = b[1], d = l.yaw === 0 ? 1 : -1, x = a[0], z = a[2]; ladder(In, V(x, a[1], z + d * .3), V(x, y + .85, z + d * .4), .3);

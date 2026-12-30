@@ -54,7 +54,7 @@
 | `js/hoarding.js` | 牆頂木棚、外挑木棚和石造外挑牆頂的模型 |
 | `js/outer.js` | 城門外堡的規則：外門、敵人繞路和爬梯、弓弩手退守、門衛 |
 | `js/city.js` | 王城的規則：外城門、敵人怎麼攻外城、守軍退回內牆、百姓和巡牆人 |
-| `js/cityview.js` | 王城的模型：外城牆、階梯牆、民房、市集、教堂 |
+| `js/cityview.js` | 王城的模型：外圈木柵 `fence()`／石牆 `stoneRun()`、瞭望塔 `lookout()`、木門樓 `timberGate()`、階梯牆、散落的民居 `HOUSES`、市集、教堂 |
 | `js/camp.js` | 敵軍營地的內容、從營地出兵、敵方投石車（`TREB` 是總開關） |
 | `js/campview.js` | 營地的模型、營火、營裡的人，和軍情標籤 `campTags()` |
 | `js/barbican.js` | 外堡三級的模型和外門門板 |
@@ -68,7 +68,7 @@
 | `js/flesh.js` | 傷口怎麼畫：挖洞的材質、肌肉、肋骨、頭骨、斷口，以及屍體的簡化模型 |
 | `js/grave.js` | 戰場上的屍體，只畫一次 |
 | `js/castle.js` | 城堡、城門機關、地形。城堡朝 +z |
-| `js/land.js` | 地勢變形、護城河、水面、點擊和射線的換算 |
+| `js/land.js` | 地勢變形（橢圓輪廓、主堡土丘）、護城河、背後的湖 `SHORE`、水面、點擊和射線的換算 |
 | `js/volley.js` | 箭雨 |
 | `js/flight.js` | 箭在畫面上的路線 |
 | `js/horde.js`、`js/host.js`、`js/mould.js`、`js/hordeview.js`、`js/hordetest.js` | 人海的隊伍、接上戰鬥規則、從真敵人翻模、畫法和測試場景 |
@@ -143,6 +143,7 @@
 - **基地**：`layout.js` 的 `PLOTS` 是 `[x, z, 朝向]`，房子靠城牆、轉向主塔，不排成行列；`TRAILS` 是每塊地門口到大路的小路，白天有人沿路挑東西。`village.js` 的 `lot()` 先朝 +z 蓋好，`courtyard()` 再整塊轉向。已開放地塊的房子腳下由 `onLot()` 擋住，走不進去。`PLOT_LIMIT` 控制各階可用數。地塊存 `S.plots`，等級仍存 `S.up`。`restorePlots()` 依序補入舊檔已購設施，第七格只為舊檔保留。`buy(k, plot)` 驗證位置，省略時自動選空地或原址。`demolish` 先核對兵額，再退半價並清除等級。被鎖定的舊地塊拆後不能重新建設。
 - **生產**：`buildVillage` 先依地塊畫城內房屋，再畫城外資源，預覽只比較內院。村莊快取包含階段、地塊順序與等級。`harvest()` 算收成，`price()`、`stagePrice()` 計算實際扣款。
 - **外挑棚**：`layout.js` 的 `bayList()` 給出每間中心的 x，目前有的放在 `LAY.bays`；有棚時雲梯改架在 `GAPS`。棚裡的地面和牆頂同一分區，但中間隔著牆頂，所以直走之前都要先問 `viaBay()` 該不該繞到入口（守軍的 `travel()`、步兵和敵人的近戰都會問）。工作單的 `drop` 只派步兵和六步內的弓弩手。`toss()` 的石頭放進 `G.stones`，帶 `vx`、`vz`、`wall`，打得到 `climb` 的敵人。每間的冷卻在 `G.bayCd`。
+- **王城的地形**：`SHAPE.move` 把方正的城角往內收成橢圓，並把內外牆之間拉寬 5 公尺；`rise` 只在王城把內圈墊高 3.4 公尺，坡面全在兩圈牆之間，牆本身站在平地上（`rules` 會檢查）。外圈 0 級是木柵，`up.cwall`、`up.cgate` 大於 0 才換石造；站位和走廊兩種共用，`hollow.js` 的 `tim()` 決定洞口用木框或石框。`Batch.stand()` 先切細再扶正，長屋頂才不會彎。`X.showcase()` 是 `?castle=1` 用的現成王城，`G.trial` 期間 `save()` 不寫檔。
 - **王城**：`S.stage` 是 4，但 `LAY.stage` 停在 3，另外用 `LAY.city = 1` 表示有外城，所以看 `LAY.stage` 的舊幾何都不用改。尺寸在 `layout.js` 的 `CITY`，外城牆的分區是 `cF`、`zone` 是 `C`，階梯牆高度用 `spurY(z)`。敵人在外城牆外由 `city.js` 的 `approach()` 帶路，過了外城牆就交回原本的走法；`hold()` 防止被擠穿牆，`carry()` 決定雲梯隊先架外牆還是扛進去架內牆。架在外城牆的梯子帶 `city: 1`、`foot`、`tz`、`h`，要站哪裡守用 `ladder.js` 的 `rungTop(l)`，不要再寫死內牆的位置。`dispatch()` 不讓內外牆的守軍互相跑去支援。總波數一律用 `lastWave()`（12 或 15），不要用 `WAVES.length`。地形有兩份，`main.js` 的 `layLand()` 依有沒有外城切換。
   - 三條強化是 `UP` 裡帶 `city: 1` 的 `cgate`、`cwall`、`ctown`。數值都在 `city.js`：`maxCity()`、`cover()`（擋箭）、`slant()`（乘進 `heft`）、`supplied(m)`（弓弩手速度）。石工 `G.masons`、箭塔弓手 `G.bowmen`、搬箭的百姓（`G.towners` 裡有 `haul` 的）都由 `townsfolk()` 依等級排出、`townStep()` 推動，買了強化要重排一次。模型在 `cityview.js` 的 `gatehouse`、`ramparts`、`town`，都吃等級參數。斜腳占到 `CITY.z + 2.65`，敵人靠 `hold()` 擋在外面；石棚和箭塔不加屋頂，否則俯視看不到裡面的人。
   - 要整個拿掉王城：刪 `STAGES` 第五項和 `WAVES` 最後三波，並把 `lastWave()` 改回 `WAVES.length`，其餘程式就不會執行。

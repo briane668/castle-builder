@@ -88,8 +88,8 @@ Object.assign(UP, {
 });
 /** 王城的強化，三條線各三級。規則在 city.js，模型在 cityview.js。 */
 Object.assign(UP, {
-  cgate: { n: '外城門樓', max: 3, cost: [160, 280, 440], st: 4, city: 1, names: ['包鐵外城門', '投石門樓', '尖頂高門樓'], ds: ['外城門包上鐵皮和鐵箍，門邊掛起火籃。外城門耐久多 250。', '門上蓋起外挑石棚，兩名石工駐守，往撞門的人和攻城槌丟石頭。外城門耐久再多 150。', '兩座門塔加蓋尖頂，石棚換成石砌。石工丟得更快、石塊更重，外城門耐久再多 250。'], d: '' },
-  cwall: { n: '外城牆', max: 3, cost: [140, 260, 420], st: 4, city: 1, names: ['垛口擋板', '石砌斜腳', '牆內箭塔'], ds: ['垛口裝上木擋板、掛滿盾牌，替外城牆上的守軍擋掉一半的箭。', '牆腳砌出斜坡，雲梯只能架得更斜，敵人爬得慢三分之一，掛在梯上挨箭更久。', '牆內立起兩座木造箭塔，四名弓手駐守，越過牆頭射箭。不佔兵額。'], d: '' },
+  cgate: { n: '外城門樓', max: 3, cost: [160, 280, 440], st: 4, city: 1, names: ['石造外城門', '投石門樓', '尖頂高門樓'], ds: ['木造門樓換成石造雙塔，外城門包上鐵皮和鐵箍，門邊掛起火籃。外城門耐久多 250。', '門上蓋起外挑石棚，兩名石工駐守，往撞門的人和攻城槌丟石頭。外城門耐久再多 150。', '兩座門塔加蓋尖頂，石棚換成石砌。石工丟得更快、石塊更重，外城門耐久再多 250。'], d: '' },
+  cwall: { n: '外城牆', max: 3, cost: [140, 260, 420], st: 4, city: 1, names: ['石造外牆', '石砌斜腳', '牆內箭塔'], ds: ['外圈的木柵整圈換成石牆和圓塔，垛口裝上木擋板、掛滿盾牌，替外城牆上的守軍擋掉一半的箭。', '牆腳砌出斜坡，雲梯只能架得更斜，敵人爬得慢三分之一，掛在梯上挨箭更久。', '牆內立起兩座木造箭塔，四名弓手駐守，越過牆頭射箭。不佔兵額。'], d: '' },
   ctown: { n: '城下町', max: 3, cost: [120, 240, 400], st: 4, city: 1, names: ['大市集', '工匠街', '行會大廳'], ds: ['廣場掛起彩旗，兩側添了攤位，多三名百姓。每守住一波多收 40 金。', '臨街加蓋樓房和工匠鋪。開戰後兩名百姓把箭搬到外城牆，牆上弓弩手快兩成。收入再多 40 金，兵額多 2 人。', '東側蓋起行會大廳。四名百姓一起搬箭，牆上弓弩手快三成五。收入再多 40 金，兵額再多 2 人。'], d: '' },
 });
 /** 主塔這一項現在能蓋到第幾級。 */
@@ -193,7 +193,7 @@ export function muster() { for (const m of S.men) if (m.raw) { const p = POSTS.f
 export const maxPort = () => S.stage < 1 ? 0 : 200 + 200 * S.up.port, maxDoor = () => 150 + 60 * S.stage + 130 * S.up.door + 100 * pathLevel('gate') + (R.lives('mason') ? 120 : 0);
 export const postOpen = p => (p.st || 0) <= S.stage && (!p.only || p.only === S.stage) && (!p.need || S.up[p.need] > 0 || (p.id[0] === 'T' && S.stage > 2));
 
-export function save() { if (G.sandbox) return; /* 測試場景不動玩家的存檔 */ try { localStorage.setItem(KEY, JSON.stringify({ ...S, men: S.men.map(m => ({ at: m.at, raw: m.raw, vet: m.vet, kind: m.kind, cls: m.cls, name: m.name, from: m.from, served: m.served, kills: m.kills, shots: m.shots, hits: m.hits, downs: m.downs, memories: m.memories, seed: m.seed })) })); } catch (_) { } }
+export function save() { if (G.sandbox || G.trial) return; /* 測試場景不動玩家的存檔 */ try { localStorage.setItem(KEY, JSON.stringify({ ...S, men: S.men.map(m => ({ at: m.at, raw: m.raw, vet: m.vet, kind: m.kind, cls: m.cls, name: m.name, from: m.from, served: m.served, kills: m.kills, shots: m.shots, hits: m.hits, downs: m.downs, memories: m.memories, seed: m.seed })) })); } catch (_) { } }
 /** 開局的六個人：城門兩名、東西牆各一名弓箭手，內院兩名步兵。 */
 const START = ['C1', 'Y1', 'WL2', 'WR2', 'C2', 'Y2'];
 export function load(reset) {
@@ -325,6 +325,11 @@ function guestsAtFeast() {
 function engines() { G.eng = Object.keys(S.eng).filter(k => MACH[k]).map(id => ({ id, kind: S.eng[id], x: SLOTS[id].at[0], y: SLOTS[id].at[1], z: SLOTS[id].at[2], yaw: 0, pitch: 0, load: 0, swing: 0 })); }
 export function setStage(n) { S.stage = n; S.scars = newScars(); G.stuck = []; G.props = []; applyStage(n); day(); tidy(); }
 /** 雇人。post 是預設站位編號（測試和機器人用），省略就到內院集合，等玩家擺。 */
+/** 直接看大城堡：王城、蓋滿的內院、一隊守軍。G.trial 期間不寫存檔，回去後原本的進度還在。 */
+export function showcase() {
+  load(true); setStage(4); G.trial = 1; S.plots = ['homes', 'farm', 'mill', 'smithy', 'market']; Object.assign(S.up, { homes: 2, farm: 2, mill: 2, smithy: 2, market: 2, barracks: 1 }); S.use.farm = 'store'; S.wave = 12; S.gold = 2500;
+  for (let i = 0; i < 40 && S.gold > 1500; i++) { const p = POSTS.filter(q => !S.men.some(m => m.at === q.id)); if (!p.length || !hire(i % 3 === 2 ? 'xbow' : 'archer', p[i % p.length].id)) break; } S.gold = 1500; arrange(true);
+}
 export function hire(kind, post) {
   const p = post && POSTS.find(p => p.id === post); const c = U.CLASS[kind], cost = U.wage(kind, KIND); if (!G.day || !U.open(kind) || S.gold < cost || force() >= cap() || (post && (!p || !postOpen(p) || hold(presetAt(p))))) return null;
   S.gold -= cost; const m = mkMan(c.kind, fit(p ? presetAt(p) : { x: 0, z: -11, g: 'yard' }, S.men.map(m => m.at)), { vet: drilled(), ...c.lv ? { cls: kind, served: U.NEED[c.lv].served } : {} }); if (kind === 'knight') m.name += '爵士'; m.raw = p ? 0 : 1; S.men.push(m); save(); return m;

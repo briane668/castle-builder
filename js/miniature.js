@@ -62,9 +62,10 @@ export function paintTown(mats) {
   for (const key of ['stone','flag','rubble']) {
     const m=mats[key];
 
-    m.color.setHex(key==='flag' ? 0xb3bcc3 : 0xbdcee1);
+    m.color.setHex(key==='flag' ? 0xb4bfcb : 0xaebccb); // 風化的灰石
   }
-  for(const key of ['wood','dark','log','pale']) mats[key].color.setHex(0xc2b6ad);
+  for(const key of ['wood','dark','log','pale']) mats[key].color.setRGB(...{wood:[1.25,1.38,1.5],dark:[1.7,2,2.3],log:[1.25,1.42,1.6],pale:[.55,.48,.43]}[key]); // 曬久了的灰褐木頭
+  mats.roof.map=mats.shingle.map;
   mats.glow.color.setRGB(4,1.35,.13);
   for(const [key,color] of Object.entries({
     roof:0x9e4640,shingle:0x844337,slate:0x314156,thatch:0xb18a4e,
@@ -72,7 +73,7 @@ export function paintTown(mats) {
     cabbage:0x75804a,dirt:0x775235,grit:0x978372
   })) {
     const m=mats[key]; if (key==='roof' || key==='shingle' || key==='thatch') {
-      m.color.setHex(key==='thatch'?0xd2c3ae:0xd49184);
+      m.color.setRGB(...(key==='thatch'?[.72,.7,.66]:key==='roof'?[.8,.82,.8]:[.72,.78,.8]));
     } else { m.map=null; m.color.setHex(color); } m.flatShading=true;
   }
 }
@@ -99,8 +100,8 @@ export function siegeLight(scene, sky, sun, renderer) {
   }
   const fires = [-1,1].map(sign=>({sign,glow:halo(0xff942b,T.AdditiveBlending)}));
   const smoke = Array.from({length:10},()=>halo(0x262729,T.NormalBlending));
-  const dawn = new T.Color(0xc9b496), ash = new T.Color(0x687581);
-  const gold = new T.Color(0xffdfa8), steel = new T.Color(0xb9d4ff);
+  const dawn = new T.Color(0xb9c6cf), ash = new T.Color(0x687581);
+  const gold = new T.Color(0xffecd0), steel = new T.Color(0xb9d4ff);
   const rim = new T.DirectionalLight(0xffddb5,.36);
   rim.position.set(5,2,-4);
   scene.add(rim);
@@ -112,14 +113,14 @@ export function siegeLight(scene, sky, sun, renderer) {
     const fog = scene.fog;
     fog.color.copy(dawn).lerp(ash,battle);
     scene.background.copy(fog.color);
-    fog.near = Math.max(4,distance*.88);
-    fog.far = distance+95-32*battle;
+    fog.near = Math.max(4,distance*(stage>3 ? 1.1-.22*battle : .88));
+    fog.far = distance+(stage>3 ? 230-150*battle : 95-32*battle); // 王城白天要看得到湖的對岸
     sun.position.y = sun.target.position.y + 46 + 13*battle;
     sun.color.copy(gold).lerp(steel,battle);
     sun.intensity = 3.45 - 1.67*battle;
     rim.intensity = .36 + .56*battle;
-    sky.intensity = 1.52 + .28*battle;
-    renderer.toneMappingExposure = .98 - .045*battle;
+    sky.intensity = 2.05 + .28*battle;
+    renderer.toneMappingExposure = 1.06 - .1*battle;
     const [x,y,z] = beacon(stage);
     for (const {sign,glow} of fires) {
       const flicker = Math.sin(11*time+sign)*.11 + Math.sin(16*time)*.055;

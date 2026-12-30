@@ -4,6 +4,8 @@ import * as T from '../lib/three.module.min.js';
 import { rand, noise } from './tex.js';
 import { Batch, house, barrel } from './castle.js';
 import { pose, HIT } from './pose.js';
+import { hearths } from './cityview.js';
+import { shift } from './land.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z), { sin, cos, PI, hypot, atan2, max, min } = Math;
 /** 每項設施的中心，鏡頭和點選都用這裡。[x, y, z, 鏡頭距離] */
@@ -27,6 +29,9 @@ function stall0(B, x, z, ry, cloth, goods) { const c = cos(ry), s = sin(ry), P =
   const p = P(0, 0, .3); B.box('wood', p.x, .85, p.z, w * 2, .1, 1.1, ry); B.box('dark', p.x, 0, p.z, w * 1.8, .85, .8, ry); for (let i = 0; i < 9; i++) { const q = P(-1.25 + (i % 5) * .62, 0, i < 5 ? .55 : .1); B.cyl(goods[i % goods.length], q.x, .95, q.z, .2, .15, .24, 7); } }
 function chimney(B, x, z, h) { B.box('rubble', x, 0, z, .95, h, .95); B.box('flag', x, h, z, 1.15, .18, 1.15); return [x, h + .3, z]; }
 
+const wp = new T.Vector3(), we = new T.Vector3(), wup = new T.Vector3(0, 1, 0);
+/** 一團邊緣柔和的煙。 */
+function wisp() { const n = 32, d = new Uint8Array(n * n * 4).fill(255); for (let i = 0; i < n * n; i++) { const r = Math.hypot(i % n - 15.5, (i / n | 0) - 15.5) / 15.5; d[i * 4 + 3] = 255 * Math.max(0, 1 - r) ** 1.5; } const t = new T.DataTexture(d, n, n); t.magFilter = T.LinearFilter; t.needsUpdate = true; return t; }
 /** 建出村子。up 是升級等級。回傳 { g, smoke, men, sails, wheat }。 */
 // 城內生產建築和空地共用配置。工人只在白天出現。
 function courtyard(B, up, smoke, men) {
@@ -169,17 +174,18 @@ export function buildVillage(mats, up, onlyInside = false) {
     }
     cart(B, 46, 3, .2, at => at('straw', 0, .95, 0, 1.3, .75, 2.3));
   }
+  if (up.city) smoke.push(...hearths(up.ctown));
   return { B, smoke, men, sails, wheat };
 }
 
 /** 場景裡的村子：重建模型、轉風車、冒煙、讓村民做事。 */
 export function makeVillage(scene, mats) {
   let g = null, key = '', now = null, sails = null; const folk = [], M = new T.Matrix4(), Q = new T.Quaternion();
-  const puff = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), new T.MeshBasicMaterial({ color: 0xe4e2dc, transparent: true, opacity: .2, depthWrite: false }), 60); puff.frustumCulled = false; puff.count = 0; scene.add(puff);
+  const puff = new T.InstancedMesh(new T.PlaneGeometry(2.6, 2.6), new T.MeshBasicMaterial({ color: 0xeceae6, map: wisp(), transparent: true, opacity: .3, depthWrite: false }), 200); puff.frustumCulled = false; puff.count = 0; scene.add(puff);
   const ear = new T.BufferGeometry(), P = [], N = []; for (let k = 0; k < 4; k++) { const a = k * 1.6 + .3, x = cos(a), z = sin(a); P.push(x * .1 - z * .05, 0, z * .1 + x * .05, x * .1 + z * .05, 0, z * .1 - x * .05, x * .26, .95 + k % 2 * .16, z * .26); N.push(.2, .9, .2, .2, .9, .2, .2, .9, .2); } ear.setAttribute('position', new T.Float32BufferAttribute(P, 3)); ear.setAttribute('normal', new T.Float32BufferAttribute(N, 3));
   const LV = ['homes', 'farm', 'mill', 'lumber', 'quarry', 'smithy', 'market'];
   const V2 = {
-    rebuild(up) { const k = [...LV.map(q => up[q]), up.trade,up.stage,up.use.farm,up.use.smithy,up.guest,...up.plots].join(); if (k === key) return; key = k; if (g) { scene.remove(g); g.traverse(m => m.geometry && m.geometry !== ear && m.geometry.dispose()); } now = buildVillage(mats, up); g = now.B.build(mats); sails = null;
+    rebuild(up) { const k = [...LV.map(q => up[q]), up.trade,up.stage,up.city,up.ctown,up.use.farm,up.use.smithy,up.guest,...up.plots].join(); if (k === key) return; key = k; if (g) { scene.remove(g); g.traverse(m => m.geometry && m.geometry !== ear && m.geometry.dispose()); } now = buildVillage(mats, up); g = now.B.build(mats); sails = null;
       if (now.sails) { sails = now.sails.build(mats); const [x, y, z, a] = now.sails.at; sails.position.set(x, y, z); sails.rotation.set(0, a, 0, 'YXZ'); g.add(sails); }
       if (now.wheat.length) { const I = new T.InstancedMesh(ear, mats.wheat, now.wheat.length), c = new T.Color(); now.wheat.forEach(([x, y, z, r, s], i) => { I.setMatrixAt(i, M.compose(V(x, y, z), Q.setFromAxisAngle(V(0, 1, 0), r), V(s, s, s))); I.setColorAt(i, c.setHSL(.115 + r * .003, .62, .5 + s * .1)); }); I.receiveShadow = true; I.frustumCulled = false; g.add(I); }
       scene.add(g); folk.length = 0; now.men.forEach((m, i) => folk.push({ ...m, y: 0, x0: m.x, mine: 1, folk: 1, kind: 'archer', seed: (i * .618 + .13) % 1, t: i * 1.7, phase: 0, unarmed: m.axe ? 0 : 1, mv: 0 }));
@@ -217,7 +223,7 @@ export function makeVillage(scene, mats) {
     },
     draw(dt, crowd, day, fx, alarm=-1) {
       if (!now) return; const t = performance.now() / 1000; if (sails) sails.rotation.z -= dt * .7;
-      let n = 0; for (const [i, [x, y, z, k = 1]] of now.smoke.entries()) for (let j = 0; j < 6; j++) { const a = (t * .11 + j / 6 + i * .13) % 1, s = (.18 + a * .85) * k * min(1, a * 8) * (1 - a * a * a); puff.setMatrixAt(n++, M.makeScale(s, s, s).setPosition(x + a * 2.4 + sin(t + j + i) * .15, y + a * 4.5 * k, z - a * .8)); } puff.count = n; puff.instanceMatrix.needsUpdate = true;
+      let n = 0; for (const [i, [x, y, z, k = 1]] of now.smoke.entries()) for (let j = 0; j < 8 && n < 200; j++) { const a = (t * .07 + j / 8 + i * .13) % 1, s = (.22 + a * .75) * k * min(1, a * 8) * (1 - a * a * a); wp.set(x + a * 2.4 + sin(t + j + i) * .15, y + a * 4.5 * k, z - a * .8); if (crowd.eye) { const o = shift(wp.x, wp.y, wp.z); M.lookAt(crowd.eye, we.set(wp.x + o[0], wp.y + o[1], wp.z + o[2]), wup); } else M.identity(); puff.setMatrixAt(n++, M.scale(we.setScalar(s)).setPosition(wp)); } puff.count = n; puff.instanceMatrix.needsUpdate = true;
       if (now.wagon) now.wagon.visible=day;
       if (!day) {
         if (alarm>=0 && alarm<3) for (const a of now.evac || []) {

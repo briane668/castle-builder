@@ -7,28 +7,37 @@ export const MOAT = new Float32Array([0, 2.9, 0, 0]);
 export function setMoat(city, barb) { MOAT[0] = city ? 2 : 1; MOAT[1] = !city && barb ? 7.6 : 2.9; }
 export const DEEP = 1.5, WATER = -.62;
 // 只用兩邊都看得懂的寫法：F 是浮點變數，呼叫 abs、max、sin、length 和 sm。
+/** 湖岸線：zs 大於 0 是水裡。 */
+const SHORE = `
+    F zs = -53.0 + max(-x - 36.0, 0.0) * 0.9 - max(x - 4.0, 0.0) * 1.1 + 2.2 * sin(x * 0.16) + 1.2 * sin(x * 0.37 + 1.0) - z;
+`;
 const SHAPE = {
-  /** 水平位移：左右不對稱的輪廓，牆線帶一點歪。 */
+  /** 水平位移：左右不對稱的輪廓，牆線帶一點歪。u、v 把方正的城角往內收，內外兩圈牆都變成不規則的橢圓；內牆和外牆之間再拉寬 5 公尺。 */
   move: `
     F a = abs(x); F e = sm(6.0, 23.0, a); F r = sm(-1.0, 1.0, x); F f = sm(-30.0, -4.0, z); F s = r * 2.0 - 1.0;
     F mx = s * e * (r * 3.4 * (1.0 - sm(-27.0, -9.0, z)) + (1.0 - r) * (3.0 * sm(-32.0, -18.0, z) * (1.0 - sm(-18.0, -3.0, z)) - 1.6 * (1.0 - sm(-33.0, -20.0, z))) + 0.4 * sin(z * 0.43));
-    F mz = e * (f * (-1.8 - 2.6 * r) + (1.0 - f) * (3.4 - 2.4 * r) + 0.4 * sin(x * 0.44));`,
-  /** 高低：城堡和護城河坐在整平的台地上（牆、房子才會直），台地外才是下坡。k 是哪一條護城河，王城的台地比較大。 */
+    F mz = e * (f * (-1.8 - 2.6 * r) + (1.0 - f) * (3.4 - 2.4 * r) + 0.4 * sin(x * 0.44));
+    F u = a / 38.0; F v = abs(z + 9.0) / 29.0; F o = (0.13 + 0.09 * r) * (1.0 - sm(1.2, 2.7, max(u, v)));
+    mx = mx - x * o * sm(0.25, 1.2, v) * sm(5.0, 20.0, a) + x / max(a, 1.0) * 5.0 * sm(27.5, 35.2, a); mz = mz - (z + 9.0) * o * sm(0.25, 1.2, u);`,
+  /** 高低：城堡和護城河坐在整平的台地上（牆、房子才會直），台地外才是下坡，背後和西側靠湖不下坡。k 是哪一條護城河；王城的主堡墊在土丘上，前面緩、背後陡。 */
   rise: `
-    F w = sm(1.4, 1.6, k); F q = length(vec2(max(abs(x) - 43.0 - 13.0 * w, 0.0), max(z - 11.0 - 22.0 * w, 0.0) + max(-45.0 - 6.5 * w - z, 0.0)));
-    F h = -7.5 * sm(0.0, 40.0, q);`,
-  /** 護城河：0 是岸上，1 是河底。k 是哪一條。 */
-  ditch: `
-    F c = sm(1.4, 1.6, k); F za = -4.0 + 24.0 * c; F zb = -32.0 - 6.5 * c;
+    F w = sm(1.4, 1.6, k); F q = length(vec2(max(x - 43.0 - 13.0 * w, 0.0) + max(-x - 43.0 - 13.0 * w, 0.0) * sm(-20.0, 10.0, z), max(z - 11.0 - 22.0 * w, 0.0)));
+    F b = length(vec2(max(abs(x) - 28.2, 0.0) / 7.2, max(z - 2.5, 0.0) / 11.0 + max(-35.2 - z, 0.0) / 1.4));
+    F h = -7.5 * sm(0.0, 40.0, q) + w * 3.4 * (1.0 - sm(0.0, 1.0, b));`,
+  /** 護城河和城堡背後的湖：0 是岸上，1 是河底。k 是哪一條，zs 是離湖岸多遠。 */
+  ditch: `${SHORE}    F c = sm(1.4, 1.6, k); F za = -4.0 + 24.0 * c; F zb = -32.0 - 6.5 * c;
     F d = length(vec2(max(abs(x) - 30.0 - 13.0 * c, 0.0), max(z - za, 0.0) + max(zb - z, 0.0)));
     F m = sm(5.6, 7.4, d) * (1.0 - sm(10.8, 12.8, d)) * sm(0.4, 0.6, k);
     F t = max(0.0, min(1.0, ((x - 32.0) * 11.0 - (z - 5.0) * 9.0) / 202.0));
     m = m * (1.0 - (1.0 - c) * (1.0 - sm(1.8, 3.4, length(vec2(x - 32.0 - 11.0 * t, z - 5.0 + 9.0 * t)))));
-    m = m * (1.0 - sm(9.0, 14.0, x) * (1.0 - sm(-37.0, -31.0, z))) * (1.0 - c * sm(37.0, 42.0, x));`,
+    m = m * (1.0 - sm(9.0, 14.0, x) * (1.0 - sm(-37.0, -31.0, z))) * (1.0 - c * sm(37.0, 42.0, x));
+    m = max(m, sm(0.0, 5.0, zs) * (1.0 - sm(66.0, 78.0, zs + 5.0 * sin(x * 0.07))) * sm(0.4, 0.6, k));`,
 };
 const sm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const js = (args, body, out) => new Function('sm', 'abs', 'max', 'min', 'sin', 'length', 'vec2', `return (${args}) => { ${body.replace(/\bF /g, 'let ')} return ${out}; }`)(sm, Math.abs, Math.max, Math.min, Math.sin, v => Math.hypot(v[0], v[1]), (a, b) => [a, b]);
 const move = js('x, z', SHAPE.move, '[mx, mz]'), lift = js('x, z, k', SHAPE.rise, 'h'), rise = (x, z) => lift(x, z, MOAT[0]), ditch = js('x, z, k', SHAPE.ditch, 'm');
+/** 離湖岸多遠，水裡是正的。 */
+export const shore = js('x, z', SHORE, 'zs');
 const G = s => s.replace(/\bF /g, 'float ');
 /** 沒有橋時河床的深度 0～1。 */
 export const channel = (x, z) => MOAT[0] ? ditch(x, z, MOAT[0]) : 0;
@@ -44,7 +53,7 @@ export function bend(v, dry) { const { x, y, z } = v, [mx, mz] = move(x, z); ret
 export const shift = (x, y, z) => { const [mx, mz] = move(x, z); return [mx, rise(x, z) - sink(x, y, z), mz]; };
 /** 畫面座標換回規則座標，直接改 v。 */
 export function straighten(v) {
-  const { x: X, y: Y, z: Z } = v; let x = X, y = Y, z = Z; for (let i = 0; i < 14; i++) { const [mx, mz] = move(x, z); x += (X - mx - x) * .8; z += (Z - mz - z) * .8; }
+  const { x: X, y: Y, z: Z } = v; let x = X, y = Y, z = Z; for (let i = 0; i < 24; i++) { const [mx, mz] = move(x, z); x += (X - mx - x) * .8; z += (Z - mz - z) * .8; }
   const h = rise(x, z); y = Y - h; for (let i = 0; i < 12; i++) y = Y - h + sink(x, y, z); return v.set(x, y, z);
 }
 /** 把畫面上的射線換成規則座標裡的直線，在 t 附近最準。 */
@@ -109,8 +118,8 @@ export function subdivide(q, max) {
 }
 /** 水面：只鋪有河的地方。 */
 export function water() {
-  const p = [], uv = [], s = 1, on = (x, z) => channel(x, z) > .02;
-  for (let x = -62; x < 62; x += s) for (let z = -58; z < 40; z += s) { if (!on(x, z) && !on(x + s, z) && !on(x, z + s) && !on(x + s, z + s)) continue; for (const [a, b] of [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]) { p.push(x + a * s, WATER, z + b * s); uv.push((x + a * s) / 7, (z + b * s) / 7); } }
+  const p = [], uv = [], on = (x, z) => channel(x, z) > .02, lay = (x0, x1, z0, z1, s, skip) => { for (let x = x0; x < x1; x += s) for (let z = z0; z < z1; z += s) { if (skip && skip(x, z) || !on(x, z) && !on(x + s, z) && !on(x, z + s) && !on(x + s, z + s)) continue; if (skip) { const side = [[[0, 0], [0, 1], x === 64 && z >= -60 && z < 40], [[0, 1], [1, 1], z === -64 && x >= -64 && x < 64], [[1, 1], [1, 0], x === -68 && z >= -60 && z < 40], [[1, 0], [0, 0], z === 40 && x >= -64 && x < 64]]; if (side.some(q => q[2])) { /* 靠著細格子的那一邊也切細，接縫才不會裂開 */ for (const [A, C, fine] of side) for (let i = 0, n = fine ? s : 1; i < n; i++) for (const [a, b] of [[.5, .5], [A[0] + (C[0] - A[0]) * i / n, A[1] + (C[1] - A[1]) * i / n], [A[0] + (C[0] - A[0]) * (i + 1) / n, A[1] + (C[1] - A[1]) * (i + 1) / n]]) { p.push(x + a * s, WATER, z + b * s); uv.push((x + a * s) / 7, (z + b * s) / 7); } continue; } } for (const [a, b] of [[0, 0], [0, 1], [1, 0], [1, 0], [0, 1], [1, 1]]) { p.push(x + a * s, WATER, z + b * s); uv.push((x + a * s) / 7, (z + b * s) / 7); } } };
+  lay(-64, 64, -60, 40, 1); lay(-208, 208, -180, 44, 4, (x, z) => x >= -64 && x < 64 && z >= -60 && z < 40); // 近的切細，湖面切粗
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); if (!p.length) return null;
   const m = new T.Mesh(g, look ||= surface()); m.receiveShadow = true; m.renderOrder = 1; m.raycast = () => { }; return m;
 }
@@ -119,6 +128,6 @@ function surface() {
   const n = 128, D = new Uint8Array(n * n * 4), w = 2 * Math.PI / n, h = (x, y) => Math.sin((3 * x + 2 * y) * w) + .7 * Math.sin((5 * y - 2 * x) * w + 1) + .45 * Math.sin((9 * x + 7 * y) * w + 2) + .35 * Math.sin((11 * x - 8 * y) * w + 4);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = (y * n + x) * 4; D[i] = 128 + (h(x + 1, y) - h(x - 1, y)) * 60; D[i + 1] = 128 + (h(x, y + 1) - h(x, y - 1)) * 60; D[i + 2] = 255; D[i + 3] = 255; }
   const map = new T.DataTexture(D, n, n); map.wrapS = map.wrapT = T.RepeatWrapping; map.magFilter = T.LinearFilter; map.minFilter = T.LinearMipmapLinearFilter; map.generateMipmaps = true; map.needsUpdate = true;
-  const m = new T.MeshPhongMaterial({ color: 0x33483f, specular: 0x4c5c58, shininess: 38, normalMap: map, normalScale: new T.Vector2(.28, .28), transparent: true, opacity: .84, depthWrite: false }); m.defines = { DRY: 1 }; return m;
+  const m = new T.MeshPhongMaterial({ color: 0x587580, specular: 0x8a9aa0, shininess: 30, normalMap: map, normalScale: new T.Vector2(.28, .28), transparent: true, opacity: .84, depthWrite: false }); m.defines = { DRY: 1 }; return m;
 }
 export const flow = t => { if (look) look.normalMap.offset.set(t * .012, t * .008); };

@@ -18,7 +18,7 @@ export function round(x, z, r, y0, y1) {
 }
 /** 砌洞的內壁：兩側、頂、地面，面都朝裡。 */
 export function line(B, v) {
-  if (!v.k) return; const wk = 'r' + v.k, [A, C] = v.C, { L, w, h } = v, mid = A[0].clone().add(A[2]).add(C[0]).add(C[2]).multiplyScalar(.25), q = (k, a, b, c, d, l, m) => B.quad(k, a, b, c, d, mid.clone().sub(a.clone().add(c).multiplyScalar(.5)), [[0, 0], [l, 0], [l, m], [0, m]]);
+  if (!v.k) return; const wk = v.k === 'wood' ? 'wood' : 'r' + v.k, [A, C] = v.C, { L, w, h } = v, mid = A[0].clone().add(A[2]).add(C[0]).add(C[2]).multiplyScalar(.25), q = (k, a, b, c, d, l, m) => B.quad(k, a, b, c, d, mid.clone().sub(a.clone().add(c).multiplyScalar(.5)), [[0, 0], [l, 0], [l, m], [0, m]]);
   q(wk, A[0], C[0], C[3], A[3], L, h); q(wk, A[1], C[1], C[2], A[2], L, h); q(wk, A[3], C[3], C[2], A[2], L, w * 2); if (v.f !== 0) q(v.f || 'flag', A[0], C[0], C[1], A[1], L, w * 2);
   for (const [i, E] of [[1, A], [2, C]]) if ((v.c || 0) & i) q(wk, E[0], E[1], E[2], E[3], w * 2, h);
 }

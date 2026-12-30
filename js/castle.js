@@ -1,5 +1,5 @@
 // 地形與城堡模型。城堡正面朝 +z，敵人從 +z 走過來。單位約為公尺。
-import { setMoat, DEEP, bend, channel, under, water, subdivide, shift, straighten, upright } from './land.js';
+import { setMoat, DEEP, bend, channel, shore, under, water, subdivide, shift, straighten, upright } from './land.js';
 import { miniature, beacon } from './miniature.js';
 import * as T from '../lib/three.module.min.js';
 import { rand, noise } from './tex.js';
@@ -44,7 +44,7 @@ export class Batch {
   /** fn 裡蓋的東西整棟直立：先反算好，著色器扭曲之後剛好是直的。 */
   stand(x, z, fn) {
     if (this.up) return fn(); const was = {}; for (const k in this.m) was[k] = this.m[k].p.length; this.up = 1; const r = fn(); this.up = 0; const o = shift(x, 9, z), v = V(0, 0, 0);
-    for (const k in this.m) { const p = this.m[k].p; for (let i = was[k] || 0; i < p.length; i += 3) { straighten(v.set(p[i] + o[0], p[i + 1] + o[1], p[i + 2] + o[2])); p[i] = v.x; p[i + 1] = v.y; p[i + 2] = v.z; } } return r;
+    for (const k in this.m) { const m = this.m[k], w = was[k] || 0; if (m.p.length > w) { const cut = subdivide({ p: m.p.splice(w), n: m.n.splice(w), u: m.u.splice(w / 3 * 2) }, 1); for (const c of 'pnu') for (const q of cut[c]) m[c].push(q); } const p = m.p; /* 先切細再扶正，長屋頂才不會中間下垂 */ for (let i = w; i < p.length; i += 3) { straighten(v.set(p[i] + o[0], p[i + 1] + o[1], p[i + 2] + o[2])); p[i] = v.x; p[i + 1] = v.y; p[i + 2] = v.z; } } return r;
   }
   build(mats) {
     const G = new T.Group();
@@ -238,6 +238,7 @@ export function buildCastle(mats, up) {
   }
   if (st === 0) { house(B, LAY.keep.x, LAY.keep.z, 5.5, 8, 2.9, 0, 'wood', 'straw', 1); lodge(In); tent(B, -16.5, -16, 1.5, -.3); B.cyl('rubble', -6, 0, -17, .9, .8, .25, 9); B.cyl('glow', -6, .2, -17, .35, .05, .8, 6); }
   const Kp = new Batch(); buildKeep(Kp, st, up.rooms, up);
+  if (lv0(st)) loft(B, -LAY.wallOut, LAY.back, CORNERH * .92);
   if (up.barracks) { const bx = LAY.barrX; house(B, bx, -11.3, 4.6, 6, 3.3, 1.55); B.box('dark', bx + 3.9, 0, -13.5, .12, 1.3, 2.4); for (let i = 0; i < 5; i++) B.box('dark', bx + 4.1, 0, -14.4 + i * .45, .05, 2.4, .05, 0, 0, .12); }
   ring(B, 'rubble', 'rubble', 7.5, -14, .8, 1.15, 0, () => .95, 0, Math.PI * 2, 20); disc(B, 'black', 7.5, -14, .85, .5, .1); for (const s of [-1, 1]) B.box('dark', 7.5 + s, .9, -14, .16, 1.6, .16); B.beam('log', V(6.3, 2.4, -14), V(8.7, 2.4, -14), .12);
   for (const [x, z, r] of [[10.5, -17, 1], [11.6, -16.3, .75]]) B.cyl('straw', x, 0, z, r, r * .55, r * 1.3, 10);
@@ -245,6 +246,17 @@ export function buildCastle(mats, up) {
   hollow({ O, Q, Co, Kp, Fr, Up, In }, up);
   const g = B.build(mats), shell = Q.build(mats).children.slice(); const front = Fr.build(mats).children.slice(); const extra = (q, k) => { const L = q.build(mats).children.slice(); if (L.length) g.add(...L); g[k] = L; }; extra(Up, 'high'); extra(In, 'in'); for (const m of g.in) m.userData.whole = 1; extra(Co, 'corner'); extra(Kp, 'keep'); if (shell.length) g.add(...shell); if (front.length) g.add(...front); g.shell = shell; g.front = front; for (const s of [-1, 1]) if (up.live) g.add(g[s] = buildCrest(mats, s, up.scars, up.hoard)); else g.add(...buildCrest(mats, s, [], up.hoard).children); return g;
 }
+
+const lv0 = st => st > 2;
+/** 主堡西北角：圓塔上再加一層抹灰的方樓和高高的木瓦尖頂，全城的輪廓才有高低。 */
+function loft(B, x, z, y) {
+  const w = 2.75, h = 5.4, t = y + h; B.box('plaster', x, y - .4, z, w * 2, h + .4, w * 2); B.box('flag', x, y - .5, z, w * 2 + .5, .3, w * 2 + .5);
+  for (const a of [-1, 1]) for (const b of [-1, 1]) B.box('dark', x + a * w, y - .2, z + b * w, .3, h + .2, .3); for (const q of [-1, 1]) { B.box('dark', x, y + 2.7, z + q * w, w * 2, .22, .16); B.box('dark', x + q * w, y + 2.7, z, .16, .22, w * 2); }
+  for (const [a, u, v] of [[0, 0, 1], [Math.PI, 0, -1], [Math.PI / 2, 1, 0], [-Math.PI / 2, -1, 0]]) for (const q of [-1.1, 1.1]) { const X = x + u * (w + .04) + (v ? q : 0), Z = z + v * (w + .04) + (u ? q : 0); B.box('dark', X, y + 3.2, Z, .8, 1.25, .12, a); B.box('black', X + u * .05, y + 3.32, Z + v * .05, .5, 1, .1, a); }
+  hood(B, x, t, z, w + .55, 5.6);
+}
+/** 四坡尖頂，底下出簷。 */
+export function hood(B, x, y, z, w, h, k = 'shingle') { const P = [V(x - w, y, z - w), V(x + w, y, z - w), V(x + w, y, z + w), V(x - w, y, z + w)], t = V(x, y + h, z), l = Math.hypot(w, h); for (let i = 0; i < 4; i++) { const a = P[i], b = P[(i + 1) % 4], o = a.clone().add(b).multiplyScalar(.5).sub(V(x, y, z)), n = o.clone().setY(w * w / h * .9); B.quad(k, a, b, t, t, n, [[0, 0], [w * 2, 0], [w, l], [w, l]]); } B.quad('dark', ...P.map(p => p.clone().add(V(0, .02, 0))), V(0, -1, 0), [[0, 0], [w * 2, 0], [w * 2, w * 2], [0, w * 2]]); B.beam('dark', V(x, y + h - .3, z), V(x, y + h + .7, z), .06, 5); }
 
 /** 領主木屋裡的東西：兩張床、火塘、桌椅。 */
 function lodge(B) {
@@ -322,7 +334,7 @@ const home = (x, z) => 1 - smooth(0, 16, Math.hypot(Math.max(24 - x, x - 76, 0),
 const town = (x, z, e = 0) => LAY.city ? 1 - smooth(e - 1, e + 5, Math.max(Math.abs(x) - CITY.x, z - CITY.z, CITY.back - z)) : 0;
 export function ground(x, z) {
   const d = sd(x, z); let h = 0;
-  const far = smooth(34, 90, Math.max(Math.abs(x) * 1.05, z < 0 ? -z - 8 : z - 42)); h += far * (noise(x * .028 + 5, z * .028 + 9) * 15 - 4.5) + smooth(11, 26, d) * (noise(x * .16, z * .16) - .5) * .5; return h * (1 - Math.max(home(x, z), town(x, z, 9)));
+  const far = smooth(34, 90, Math.max(Math.abs(x) * 1.05, z < 0 ? -z - 8 : z - 42)); h += far * (noise(x * .028 + 5, z * .028 + 9) * 15 - 4.5) + smooth(11, 26, d) * (noise(x * .16, z * .16) - .5) * .5; return h * (1 - Math.max(home(x, z), town(x, z, 9), smooth(-18, 2, shore(x, z)) * (1 - smooth(66, 90, shore(x, z)))));
 }
 /** 過河的橋：木寨是木橋，石門以後換成石拱橋。 */
 function buildBridge(B, st) {
@@ -337,8 +349,8 @@ export function buildTerrain(mats) {
   setMoat(LAY.city, LAY.barb); const G = new T.Group(), n = 230, geo = new T.PlaneGeometry(2, 2, n, n), p = geo.attributes.position, uv = geo.attributes.uv, col = new Float32Array(p.count * 3), c = new T.Color(), m = v => Math.sign(v) * (Math.abs(v) * 78 + Math.abs(v) ** 5 * 130);
   for (let i = 0; i < p.count; i++) {
     const x = m(p.getX(i)), z = m(p.getY(i)) + 6, y = ground(x, z) - under(x, z) * DEEP, d = sd(x, z), a = noise(x * .11, z * .11), b = noise(x * .5 + 7, z * .5); p.setXYZ(i, x, y, z); uv.setXY(i, x, z);
-    const road = 1 - smooth(1.9, 3.8, Math.abs(x - Math.sin(Math.max(0, z - 20) * .06) * 2.4) + (b - .5) * 1.6), yard = 1 - smooth(-2, 1.4, d + b * 1.2), worn = (1 - smooth(1, 7, d + a * 3)) * .75; // 牆腳被踩禿的泥地
-    c.setRGB(.2 + a * .13, .29 + a * .1, .085 + b * .04); const mud = new T.Color(.33 + b * .07, .25 + b * .05, .15); c.lerp(mud, worn); if (z > -2) c.lerp(mud, road * .9); c.lerp(mud, (1 - smooth(1, 2.6, toRoad(x, z) + (b - .5) * 1.4)) * .85); if (LAY.city) { const q = Math.min(z < 8 ? Math.abs(Math.abs(x) - CITY.street) - 1 : 9, Math.hypot(x + 31, z - 11) - 5.6, z < CITY.z && z > 0 ? Math.abs(x) - 4 : 9); c.lerp(mud, Math.max(.45 * town(x, z, -4), (1 - smooth(0, 1.8, q + (b - .5) * 1.6)) * .95)); } c.lerp(new T.Color(.37 + b * .08, .31 + b * .06, .21), yard); if (miniature) {
+    const road = 1 - smooth(1.9, 3.8, Math.abs(x - Math.sin(Math.max(0, z - 20) * .06) * 2.4) + (b - .5) * 1.6), yard = 1 - smooth(-2, 1.4, d + b * 1.2), worn = (1 - smooth(1, LAY.city ? 4 : 7, d + a * 3)) * (LAY.city ? .55 : .75); // 牆腳被踩禿的泥地
+    c.setRGB(.2 + a * .13, .29 + a * .1, .085 + b * .04); const mud = new T.Color(.33 + b * .07, .25 + b * .05, .15); c.lerp(mud, worn); if (z > -2) c.lerp(mud, road * .9); c.lerp(mud, (1 - smooth(1, 2.6, toRoad(x, z) + (b - .5) * 1.4)) * .85); if (LAY.city) { const q = Math.min(z < 8 ? Math.abs(Math.abs(x) - CITY.street) - .1 : 9, Math.hypot(x + 31, z - 11) - 4.4, z < CITY.z && z > 0 ? Math.abs(x) - 4 : 9); c.lerp(mud, Math.max(.1 * town(x, z, -4), (1 - smooth(0, 1.8, q + (b - .5) * 1.6)) * .95)); } c.lerp(new T.Color(.37 + b * .08, .31 + b * .06, .21), yard); if (miniature) {
       // 院子裡留一條通往主塔的路，兩側磨出的支路連到工坊。
       const lane = Math.min(Math.abs(x)-1.2, Math.abs(z+10), Math.abs(z+21), Math.abs(d+3));
       const lawn = smooth(.65,2.2,lane+.8*b) * smooth(1,4,-d);
