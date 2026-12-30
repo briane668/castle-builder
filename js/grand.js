@@ -2,7 +2,7 @@
 // 模型在規則座標裡蓋，經過 land.js 的新地勢轉成斜的主堡和橢圓外圈；地形、河和樹直接用畫面座標（grandland.js）。站位、門和房間沿用 layout.js、inside.js。
 import * as T from '../lib/three.module.min.js';
 import { Batch, disc, ladder, barrel, drum, wall, flat, buildCrest, buildWalk, tent } from './castle.js';
-import { LAY, CITY, SIDES, KEEPF, KEEPH, TOWERH, CORNERH, wallTop, spurY, MED } from './layout.js';
+import { LAY, CITY, SIDES, KEEPF, KEEPH, TOWERH, CORNERH, wallTop, MED } from './layout.js';
 import { buildKeep } from './donjon.js';
 import { hollow } from './hollow.js';
 import { buildInside, buildCorner } from './gatehouse.js';
@@ -10,7 +10,7 @@ import { noise, rand } from './tex.js';
 import { buildHoard } from './hoarding.js';
 /** 城門兩座方塔的正面比拱門突出多少。 */
 import { FRONT } from './mode.js';
-const V = (x, y, z) => new T.Vector3(x, y, z), { h, x: X, z: Z, back: ZB } = CITY, PI = Math.PI, SPURZ = 8.2;
+const V = (x, y, z) => new T.Vector3(x, y, z), { h, x: X, z: Z, back: ZB } = CITY, PI = Math.PI;
 
 // ---- 小零件 ----
 /** 四個角點圍出的斜頂，往下彎一截的簷口。w、d 是半寬半深，r 是屋脊半長（沿 x）。 */
@@ -89,9 +89,9 @@ function outer(B, up) {
     if (gate > 1) { B.box('board', 0, h - .2, z1 + .75, 4.2, .14, 1.4); for (let i = 0; i < 10; i++) plank(-1.9 + i * .42, h - .2, z1 + 1.42, .44, i % 4 < 2 ? 1.3 : .9, .13); for (const s of [-1, 1]) B.beam('beam', V(s * 1.9, 3.2, z1), V(s * 1.9, h - .2, z1 + 1.3), .1, 5); }
     if (gate > 2) for (const s of [-1, 1]) { B.box('cloth', s * 4.5, 1.9, Z + 2.92, 1.1, 2.4, .05); B.box('straw', s * 4.5, 2.9, Z + 2.96, .4, .4, .04); }
   }
-  for (const s of [-1, 1]) { ladder(B, V(s * CITY.x0, 0, Z - 2.3), V(s * CITY.x0, h + .7, Z - .85), .34); const z = SIDES[1].dz[s < 0 ? 0 : 1]; ladder(B, V(s * (SIDES[1].foot - .4), 0, z), V(s * (X - .85), h + .7, z), .34); gangway(B, s); }
+  for (const s of [-1, 1]) { ladder(B, V(s * CITY.x0, 0, Z - 2.3), V(s * CITY.x0, h + .7, Z - .85), .34); const z = SIDES[1].dz[s < 0 ? 0 : 1]; ladder(B, V(s * (SIDES[1].foot - .4), 0, z), V(s * (X - .85), h + .7, z), .34); }
   // 外牆升級：牆腳堆土石、掛盾牌、加一道上斜的遮棚
-  if (lv) for (const s of [-1, 1]) for (let x = 8; x < X - 2; x += 1.15) if (Math.abs(x - CITY.spur) > .2) B.geo('rubble', new T.DodecahedronGeometry(.55 + noise(x, s + 9) * .3, 0), new T.Matrix4().setPosition(s * x, .15, Z + 1.35));
+  if (lv) for (const s of [-1, 1]) for (let x = 8; x < X - 2; x += 1.15) B.geo('rubble', new T.DodecahedronGeometry(.55 + noise(x, s + 9) * .3, 0), new T.Matrix4().setPosition(s * x, .15, Z + 1.35));
   if (lv > 1) for (const s of [-1, 1]) for (let x = 9; x < X - 2; x += 2.3) { B.geo(((x * 10 | 0) % 3) ? 'cloth' : 'red', new T.CylinderGeometry(.46, .46, .09, 14).rotateX(PI / 2), new T.Matrix4().setPosition(s * x, h + .1, Z + 1.12)); B.geo('iron', new T.SphereGeometry(.13, 8, 6), new T.Matrix4().setPosition(s * x, h + .1, Z + 1.18)); }
   if (lv > 2) for (const s of [-1, 1]) { const { x: nx, y, z } = CITY.nest, x = s * nx, w = 1.25; for (const a of [-w, w]) for (const b of [-w, w]) B.beam('log', V(x + a * 1.15, 0, z + b * 1.05), V(x + a, y + 1.1, z + b), .13, 6); B.box('board', x, y - .18, z, 2.9, .18, 2.9); for (const q of [-1, 1]) { B.box('board', x, y + .1, z + q * 1.38, 2.9, .8, .1); B.box('board', x + q * 1.38, y + .1, z, .1, .8, 2.7); } ladder(B, V(x + s * .5, 0, z - 2.2), V(x + s * .5, y + .5, z - 1.45), .32); }
   if ((up.ctown || 0) > 0) longhouse(B, -31.5, 9.5, 4.8, 7.6, 2.2, .5, {}); if (up.ctown > 1) longhouse(B, 33, -30, 4.6, 7, 2.2, .15, { lean: 'board' }); if (up.ctown > 2) longhouse(B, -33, -14, 5, 7, 3, .2, { k: 'plaster', steep: .75 });
@@ -99,14 +99,6 @@ function outer(B, up) {
   for (const [x, z] of [[-6.4, 13.6], [28, 7.6], [30, -8.8], [-30.6, -22.6]]) { barrel(B, x, 0, z); B.box('wood', x + .9, 0, z + .2, .8, .65, .7, .4); }
   for (const [x, z, a] of [[-14.8, 13.4, .4], [35, -12.6, 1.2]]) for (let i = 0; i < 9; i++) { const q = i % 5 - (i > 4 ? 1.5 : 2), y = i > 4 ? .3 : 0; B.cyl('log', 0, 0, 0, .16, .16, 1.7, 6, new T.Matrix4().makeRotationX(PI / 2).premultiply(new T.Matrix4().makeRotationY(a)).setPosition(x + Math.cos(a) * q * .34, y + .17, z - Math.sin(a) * q * .34)); }
 }
-/** 從角塔走下來的木棧道。下面用木板圍起來，中間留一個門（規則裡開戰會關上）。 */
-function gangway(B, s) {
-  const x = s * CITY.spur, z0 = -.9, z1 = Z - .8, n = Math.round((z1 - z0) / .55), d = (z1 - z0) / n;
-  for (let i = 0; i < n; i++) { const z = z0 + (i + .5) * d, y = spurY(z); B.box('board', x, y - .14, z, 1.75, .13, d - .03); const gap = Math.abs(z - SPURZ) < 1.8; for (const e of [-.25, .25]) { const q = noise(z * 3 + e, s + 20); if (!gap) B.box('board', x + s * .7, -1, z + e * d, .12, 1 + Math.min(y - .3, 2.5 + (i % 5 < 3 ? .35 : 0) + q * .2), d / 2 + .02); } }
-  for (let z = z0 + .5; z < z1; z += 3) { const y = spurY(z); for (const q of [-1, 1]) { B.cyl('log', x + q * .78, -.6, z, .14, .12, y + 1.6, 7); } B.beam('log', V(x - .78, .6, z), V(x + .78, y - .4, z), .06, 5); }
-  for (const q of [-1, 1]) { for (const t of [-.3, .5, .95]) for (let i = 0; i < 6; i++) { const a = z0 + i * (z1 - z0) / 6, b = a + (z1 - z0) / 6; B.beam(t < 0 ? 'beam' : 'log', V(x + q * .78, spurY(a) + t, a), V(x + q * .78, spurY(b) + t, b), t < 0 ? .1 : .05, 5); } B.cyl('log', x + s * .7, -.8, SPURZ + q * 1.85, .17, .15, 4.1, 7); } B.box('beam', x + s * .7, 3.15, SPURZ, .2, .22, 3.9);
-}
-
 // ---- 內堡 ----
 /** 方形石塔：外面是方的，裡面照舊是圓房間。q = [x0, x1, z0, z1]，gap 是女兒牆的缺口 [哪一面, 位置, 半寬]。 */
 function square(B, k, [x0, x1, z0, z1], top, room, gaps = [], cap = 'flag') {

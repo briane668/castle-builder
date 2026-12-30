@@ -4,6 +4,7 @@ import { can, BOWS } from './range.js';
 import { S, G, hooks, openPosts, postOf, aimFrom, shoot } from './game.js';
 import { stoneK } from './estate.js';
 import { LAY, CITY } from './layout.js';
+import { GRAND } from './mode.js';
 import { rungs } from './outer.js';
 import { usable } from './ladder.js';
 import { sideOf, watch, isSide } from './flank.js';
@@ -41,7 +42,7 @@ export function approach(f, sp, dt, h) {
 export function hold(f) {
   if (!LAY.city) return; const a = abs(f.x), z = f.z - CITY.z; f.ward = f.z < CITY.z ? 1 : 0;
   if (S.up.cwall > 1 && z > 0 && z < 2.7 && a > 7 && a < 36 && f.zone === 'field') f.z = CITY.z + 2.75; // 斜腳占住的地方
-  if (abs(z) < 1.15 && !(G.cityHp <= 0 && a < 1.55)) { if (G.cityHp <= 0 && a < 2.2) f.x = sign(f.x) * 1.5; else f.z = CITY.z + (z > -.6 ? 1.2 : -1.2); } else if (z < 0 && f.z > .6 && a > CITY.spur - 1.5) f.x = sign(f.x) * (CITY.spur - 1.5);
+  if (abs(z) < 1.15 && !(G.cityHp <= 0 && a < 1.55)) { if (G.cityHp <= 0 && a < 2.2) f.x = sign(f.x) * 1.5; else f.z = CITY.z + (z > -.6 ? 1.2 : -1.2); } else if (!GRAND && z < 0 && f.z > .6 && a > CITY.spur - 1.5) f.x = sign(f.x) * (CITY.spur - 1.5);
 }
 /** 潰逃的人從外城門出去；門還沒破就沒有路，只好繼續打。 */
 export function flee(f) { if (!LAY.city || f.z > CITY.z + 1.2) return null; if (G.cityHp > 0) { f.goal = 'gate'; return null; } return abs(f.x) > 1.2 ? { x: max(-1.1, min(1.1, f.lane)), z: min(f.z + 3, CITY.z - 2.2) } : { x: f.x, z: CITY.z + 3 }; }
@@ -65,7 +66,7 @@ export function fallBack(shift) {
   if (!LAY.city) return; const all = G.cityHp <= 0; if (!all && G.foes.filter(f => live(f) && (f.zone === 'C' || f.zone === 'cdn')).length < 4) return; const used = [];
   for (const m of S.men) if ((postOf(m).zone === 'C' || all && sideOf(m.at.g)) && (all || m.kind !== 'sword')) {
     const p = openPosts(m.kind === 'sword').filter(p => p.zone !== 'C' && !isSide(p.zone) && p.zone !== 'B' && p.y < 15 && !used.some(u => hypot(u.x - p.x, u.z - p.z) < .8) && !S.men.some(o => o.spot && hypot(o.spot.x - p.x, o.spot.z - p.z) < .8)).sort((a, b) => hypot(a.x - m.x, a.z - m.z) - hypot(b.x - m.x, b.z - m.z))[0] || { x: used.length % 7 * .9 - 2.7, y: 0, z: -11.6 - (used.length / 7 | 0), face: 0, yard: 1, zone: 'yard' };
-    used.push(p); shift(m, p, used.length === 1 ? '退回內牆！' : '快，走階梯牆！');
+    used.push(p); shift(m, p, used.length === 1 ? '退回內牆！' : GRAND ? '快，從小門進去！' : '快，走階梯牆！');
   }
 }
 

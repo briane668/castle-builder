@@ -51,7 +51,7 @@ export function hollow(P, up) {
   }
   for (const d of IN.doors) { // 石框、門檻、打開靠在牆邊的木門
     const o = at(home(d.x - sin(d.a) * .3, 0, d.z - cos(d.a) * .3), d, d.a); if (!d.bare) { o('flag', 0, -.02, .02, d.w * 2 + .5, d.h + .32, .34); o('flag', 0, -.05, .5, d.w * 2 + .7, .1, .7); }
-    if (!d.main) for (const q of d.two ? [-1, 1] : [1]) { const u = q * (d.w + .02), g = d.a + (q > 0 ? -.62 : PI + .62), w = d.two ? d.w : d.w * 2 - .06; leaf(In, d.x + u * cos(d.a) + .2 * sin(d.a), d.y, d.z - u * sin(d.a) + .2 * cos(d.a), g, w, d.h - .05); }
+    if (!d.main && !d.post) for (const q of d.two ? [-1, 1] : [1]) { const u = q * (d.w + .02), g = d.a + (q > 0 ? -.62 : PI + .62), w = d.two ? d.w : d.w * 2 - .06; leaf(In, d.x + u * cos(d.a) + .2 * sin(d.a), d.y, d.z - u * sin(d.a) + .2 * cos(d.a), g, w, d.h - .05); }
   }
   for (const f of IN.flats) if (f.slab && (big || f.g[1] !== 'T' && !(f.g[0] === 'c'))) if (barb || f.g[1] !== 'W') disc(Up, f.slab[0], f.x, f.z, f.slab[1], f.y - .005, .1);
   if (barb && LAY.barb > 2 && up.barb > 2) for (const s of [-1, 1]) { const r = BARB.tr - SHELL, y = st > 1 ? BASE : 0; cuts.push(round(s * BARB.tx, BARB.tz, r, y - .1, BARB.h - .35)); well(W, s * BARB.tx, BARB.tz, r, y - .1, BARB.h - .35, 1); }

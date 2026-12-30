@@ -274,7 +274,7 @@ function rollCall() {
 
 function day() { // 回到白天：整補、修門
   bury(true);   Object.assign(G, { day: true, endT: 0, nextBreachCall: 0, over: false, foes: [], arrows: [], teams: [], ladders: [], stones: [], spawn: [], stuck: G.stuck || [], bodies: [], gibs: [], props: G.props || [], t: G.t || 0, port: 0, portWant: 0, portHp: maxPort(), doorHp: maxDoor(), keepHp: D.maxKeep(), inner: 0, innerWant: 0, innerHp: W.maxInner(), trapped: 0, used: {}, drumT: 0, fell: 0, shake: 0, murderCd: 0, bayCd: {}, slow: 0, rout: 0, lull: 0, shots: [] });
-  LAY.bays = bayList(S.up.hoard, S.stage); LAY.barb = S.stage ? S.up.barb : 0; LAY.inner = S.up.inner; LAY.murder = S.up.murder; G.barbHp = O.maxBarb(); O.porters(); G.cityHp = LAY.city ? C.maxCity() : 0; G.arch = [0, 0]; C.townsfolk(); G.aides = []; D.garrison(); W.warders(); G.deeds = {}; G.risen = 0; G.rung = {}; G.haul = 0; if (S.men.length) arrange(); G.boulders = []; G.crewDid = {}; for (const m of S.men) m.rock = 0; engines();
+  LAY.bays = bayList(S.up.hoard, S.stage); LAY.barb = S.stage ? S.up.barb : 0; LAY.inner = S.up.inner; LAY.murder = S.up.murder; G.barbHp = O.maxBarb(); O.porters(); G.cityHp = LAY.city ? C.maxCity() : 0; G.arch = GRAND ? [1, 1] : [0, 0]; C.townsfolk(); G.aides = []; D.garrison(); W.warders(); G.deeds = {}; G.risen = 0; G.rung = {}; G.haul = 0; if (S.men.length) arrange(); G.boulders = []; G.crewDid = {}; for (const m of S.men) m.rock = 0; engines();
   for (const m of S.men) { m.cheer = 0; m.job = null; m.away = 0; m.med = null; m.knee = 0; m.door = null; m.hp = m.max = manHp(m); if (m.tier !== S.stage) { m.tier = S.stage; m.look = null; } m.st = 'look'; m.target = null; m.crouch = 0; m.blind = 0; place(m); pose(m); }
   G.assemble(); A.pitch(); R.settle(); G.loot = [];
 }
@@ -347,7 +347,7 @@ const WIDE = 25, RUNGS = [16.5, 19.6, 14, 18.1, 15.2]; // 敵人散開的寬度�
 /** 找一個沒有人在用的架梯位置，這面牆滿了就換另一面。 */
 function rung(side) { for (const s of [side, side === 'L' ? 'R' : 'L']) for (const a of LAY.bays.length ? GAPS : RUNGS) { const x = s === 'L' ? -a : a; if (!G.ladders.some(l => !l.gone && l.x === x) && !G.teams.some(t => t.wx === x)) return { side: s, wx: a }; } return null; }
 export function startWave() {
-  if (!G.day || S.wave >= lastWave()) return; finish(); save(); hireMercs(); E.muster(); D.garrison(); G.innerHp = W.maxInner(); G.barbHp = O.maxBarb(); G.cityHp = LAY.city ? C.maxCity() : 0; G.arch = [0, 0]; G.towned = 0; G.trapped = 0; { const at = G.warders; W.warders(); G.warders.forEach((o, i) => at[i] && Object.assign(o, { x: at[i].x, z: at[i].z, yaw: at[i].yaw })); } for (const m of S.men) { if (m.arrive || m.onDuty) { place(m); pose(m); } m.band = 0; m.beforeRank = rank(m); m.beforeKills = m.kills; m.beforeDowns = m.downs || 0; m.swing = 0; } G.day = false; const w = waveOf(S.wave), q = G.spawn, rush = w.tactic === 'rush', flank = w.tactic === 'flank'; G.t0 = G.t; G.waveKills = 0; G.rain = null; G.rainAt = G.t + 4; setMoat(LAY.city, LAY.barb);
+  if (!G.day || S.wave >= lastWave()) return; finish(); save(); hireMercs(); E.muster(); D.garrison(); G.innerHp = W.maxInner(); G.barbHp = O.maxBarb(); G.cityHp = LAY.city ? C.maxCity() : 0; G.arch = GRAND ? [1, 1] : [0, 0]; G.towned = 0; G.trapped = 0; { const at = G.warders; W.warders(); G.warders.forEach((o, i) => at[i] && Object.assign(o, { x: at[i].x, z: at[i].z, yaw: at[i].yaw })); } for (const m of S.men) { if (m.arrive || m.onDuty) { place(m); pose(m); } m.band = 0; m.beforeRank = rank(m); m.beforeKills = m.kills; m.beforeDowns = m.downs || 0; m.swing = 0; } G.day = false; const w = waveOf(S.wave), q = G.spawn, rush = w.tactic === 'rush', flank = w.tactic === 'flank'; G.t0 = G.t; G.waveKills = 0; G.rain = null; G.rainAt = G.t + 4; setMoat(LAY.city, LAY.barb);
   const put = (kind, n, t0, gap) => { for (let i = 0; i < n; i++) q.push({ t: max(.5, t0 + (i / 4 + rnd(-.9, .9)) * gap * max(.2, .5 - S.wave * .0275)), kind, x: rnd(-WIDE, WIDE), z: LAY.spawnZ + rnd(-3, 7) }); };
   for (let i = 0; i < w.rabble; i++) q.push({ t: 2 + (i / 8 | 0) * 5 + random() * 1.5, kind: 'militia', rabble: 1, x: ((i / 8 | 0) % 3 - 1) * 13 + rnd(-4, 4), z: LAY.spawnZ + rnd(-3, 4) }); // 炮灰：一群一群密集衝過來，一箭就倒
   put('shield', w.shields, 1, 5); put('militia', w.militia, rush || !w.s ? 1 : 4, rush ? 3 : 5.5); put('bow', w.bows, 3, 5); put('knight', w.knights, 13, 6);
@@ -397,8 +397,8 @@ const PT = { head: 2, torso: 1, arm: 7, leg: 11 };
 export function solid(x, y, z) { // 城堡擋箭的部分
   if (y > 0 && y < SIDE.h - .1 && abs(abs(x) - SIDE.x) < SIDE.t && z < (LAY.city ? CITY.z : LAY.wallZ) && z > (LAY.city ? CITY.back : LAY.back)) return true;
   if (LAY.city && y > 0 && z > -.4) { const a = abs(x); // 外城牆、塔和階梯牆
-    if (y < CITY.h - .1 && (abs(z - CITY.z) < .95 && a < CITY.x + .9 || hypot(a - 4.5, z - CITY.z - .7) < 2 || hypot(a - CITY.spur, z - CITY.z - .7) < 2.1)) return a > 1.75 || y > 3.2 || G.cityHp > 0 && abs(z - CITY.z) < .2;
-    if (abs(a - CITY.spur) < .85 && z < CITY.z && y < spurY(z) - .1) return true; }
+    if (y < CITY.h - .1 && (abs(z - CITY.z) < .95 && a < CITY.x + .9 || hypot(a - 4.5, z - CITY.z - .7) < 2 || !GRAND && hypot(a - CITY.spur, z - CITY.z - .7) < 2.1)) return a > 1.75 || y > 3.2 || G.cityHp > 0 && abs(z - CITY.z) < .2;
+    if (!GRAND && abs(a - CITY.spur) < .85 && z < CITY.z && y < spurY(z) - .1) return true; }
   if (LAY.barb && z > .6 && z < 10.4 && y > 0 && y < BARB.h - .1) { const a = abs(x); if (a > 4.35 && a < 5.6) return true; if (z > 9 && a < 5.6) return a > 1.75 || y > 3.2 || G.barbHp > 0 && abs(z - BARB.gate) < .2; }
   if (z > .6 || y < 0) return false; const g = LAY.gate, r2 = (cx, cz) => hypot(x - cx, z - cz);
   if (LAY.stage >= 2 && y < TOWERH - .1 && (r2(-g.tx, g.tz) < g.r || r2(g.tx, g.tz) < g.r)) return true;
@@ -626,6 +626,7 @@ function foe(f, dt) {
   if (F.isSide(f.zone) || f.zone === 'sdn') return F.onWall(f, sp, dt, ACTS);
   if (f.zone === 'field') {
     if (f.ranked && G.horde && G.horde.held(f)) { f.mv = max(0, (f.mv || 0) - dt * 4); f.vx = f.vz = 0; f.yaw = turn(f.yaw, PI, dt * 4); return; }
+    if (GRAND && !f.huge && !f.beast && f.goal !== 'shoot') { const L = [...S.men, ...G.heroes].filter(m => m.zone === 'bail' && !m.lift && !(m.down > 0)); if (L.length && fightMan(f, L, 2.4, dt)) return; } // 撤退的人從身邊跑過就砍
     if (f.fs) return void F.step(f, sp, dt, ACTS);
     if (LAY.city && C.approach(f, sp, dt, ACTS)) return;
     if (f.goal === 'shoot') { if (f.z > f.stand) { go(f, f.x, f.stand - .1, sp, dt); f.guard = 0; return; } f.mv = 0; f.vx = f.vz = 0; return f.kind === 'drum' ? BT.beat(f, dt) : enemyBow(f, dt); }

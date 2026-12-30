@@ -1,4 +1,5 @@
 // 構造圖鑑：真實用途、常見誤會、現在誰在用。史實參考維基百科 Castle、Murder hole、Portcullis、Arrowslit、Hoarding 等條目。
+import { GRAND } from './mode.js';
 import { S, G, isCaptain } from './game.js';
 import { CITY, BARB, LAY, wallTop, bayOf } from './layout.js';
 const who = (f, none) => { const L = S.men.filter(f); return L.length ? `${L.slice(0, 3).map(m => m.name).join('、')}${L.length > 3 ? ` 等 ${L.length} 人` : ''}` : none; };
@@ -12,7 +13,8 @@ export const CODEX = [
   { k: 'barb', n: '外堡', has: () => S.stage > 0 && S.up.barb > 0, at: () => [0, BARB.h + 1.6, 10], use: '城門前多圍一圈的小院子。敵人攻破外門，只是擠進另一個四面都是守軍的地方。', myth: '外堡朝城門的一側通常不設防，被佔了也不能拿來躲城裡射出的箭。', now: () => who(m => m.zone === 'B', '兩名門衛在站崗，牆頂還沒有人駐守') },
   { k: 'city', n: '雙層城牆', has: () => S.stage > 3, at: () => [-14, CITY.h + 1.4, CITY.z], use: '內牆蓋得比外牆高，兩層守軍能同時射箭，敵人就算攻下外牆，也只是站在內牆的箭下。', myth: '外牆矮不是省錢。蓋得太高反而會擋住內牆的箭，還會變成敵人的掩護。', now: () => who(m => m.zone === 'C', '外城牆上還沒有人駐守') },
   { k: 'talus', n: '斜腳', has: () => S.up.cwall > 1, at: () => [14, 1.6, CITY.z + 2.4], use: '牆腳往外斜出一截。雲梯只能架得更斜，敵人要爬更久；從牆上丟下的石頭還會彈向前面的人。', myth: '斜坡不是給人爬的，史實上它主要用來對付挖牆腳和攻城器具。', now: () => '外城牆的雲梯爬起來慢三分之一' },
-  { k: 'spur', n: '階梯牆', has: () => S.stage > 3, at: () => [CITY.spur, 8.6, 5], use: '外城牆和角塔之間的通道。外城守不住時，守軍不用下到地面就能退回內牆。底下的拱門開戰就放下鐵柵，敵人翻過側牆後會來搶它。', now: () => `${G.watch.length} 名巡牆人日夜繞著外城走，側牆告急時會往梯上丟石頭` },
+  { k: 'spur', n: '階梯牆', has: () => S.stage > 3 && !GRAND, at: () => [CITY.spur, 8.6, 5], use: '外城牆和角塔之間的通道。外城守不住時，守軍不用下到地面就能退回內牆。底下的拱門開戰就放下鐵柵，敵人翻過側牆後會來搶它。', now: () => `${G.watch.length} 名巡牆人日夜繞著外城走，側牆告急時會往梯上丟石頭` },
+  { k: 'postern', n: '小門', has: () => S.stage > 3 && GRAND, at: () => [CITY.spur, 1.8, .4], use: '角塔正面給自己人走的窄門。外牆守不住時，守軍從牆內的梯子下來，跑過草院，從這裡退回主堡。開戰後平常關著，自己人走近才打開。', now: () => `${G.watch.length} 名巡牆人日夜繞著外城走，側牆告急時會往梯上丟石頭` },
   { k: 'crenel', n: '垛口', has: () => true, at: () => [LAY.stage > 2 ? 16 : 15, wallTop() + 1.4, LAY.wallZ + .8], use: '牆頂一高一低的矮牆。躲在高的後面，從低的缺口往外射。', now: () => who(m => m.at.g[0] === 'w', '還沒有人駐守城牆') },
   { k: 'hoard', n: '牆頂木棚', has: () => S.up.hoard === 1, at: () => [-16, wallTop() + 2.6, LAY.wallZ], use: '圍城時臨時搭在牆頂的屋頂，讓守軍有掩護。', now: () => '牆上的人躲在下面，少挨一半的箭' },
   { k: 'gallery', n: '外挑木棚', has: () => S.up.hoard === 2, at: () => [-15.05, wallTop() + 1.2, -1.6], use: '掛在牆外的木造棚子，地板留孔。站在牆頂看不到自己的牆腳，走進棚裡就能直接往下砸。', myth: '多半是圍城時才搭，木料可能事先做好存著。木頭怕火，後來才改用石頭。', now: () => dropping() },

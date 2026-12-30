@@ -308,9 +308,10 @@ export function buildGate(mats, up) {
   const F = LAY.flag; part(B => { B.cyl('rubble', F.x, 0, F.z, 1.5, 1.2, .6, 10); B.beam('log', V(F.x, .4, F.z), V(F.x, 10, F.z), .12); });
   const fg = new T.PlaneGeometry(3.4, 2, 12, 4); fg.translate(1.7, 0, 0); const flag = new T.Mesh(fg, mats.standard); flag.position.set(F.x, 8.9, F.z); flag.castShadow = true; g.add(flag);
   const outer = up.barb && up.stage ? [-1, 1].map(s => part(B => outerLeaf(B, s, up.barb), s * 1.7, 0, BARB.gate)) : [];
-  const city = up.city ? [-1, 1].map(s => part(B => outerLeaf(B, s, up.cgate ? 3 : 1), s * 1.7, 0, CITY.z)) : [], grilles = up.city ? GRILLES.map(([x, z, w]) => part(B => sideGrille(B, w), x, 0, z)) : [];
+  const city = up.city ? [-1, 1].map(s => part(B => outerLeaf(B, s, up.cgate ? 3 : 1), s * 1.7, 0, CITY.z)) : [], grilles = up.city ? GRILLES.slice(0, GRAND ? 1 : 3).map(([x, z, w]) => part(B => sideGrille(B, w), x, 0, z)) : [];
   const kd = IN.doors.find(d => d.main), keep = kd ? [-1, 1].map(s => part(B => leaf(B, 0, 0, 0, s > 0 ? Math.PI : 0, kd.w - .01, kd.h - .06, up.kwall ? 2 : 1), kd.x + s * kd.w, up.stage ? .16 : .06, kd.z + (up.stage ? .1 : .2))) : []; // 主塔的門
-  return { g, port, inner, doors, flag, setDoor, outer, city, grilles, keep, kd };
+  const posts = IN.doors.filter(d => d.post).map(d => ({ d, o: part(B => leaf(B, 0, 0, 0, 0, d.w * 2 - .06, d.h - .06, 1), d.x - d.w, d.y + .04, d.z + .12), shut: 0 })); // 角塔的小門
+  return { g, port, inner, doors, flag, setDoor, outer, city, grilles, keep, kd, posts };
 }
 /** 一扇門板。lv 是破損 0～4：裂痕、斷板、破洞；boards 是釘上去的補丁。 */
 function doorLeaf(B, s, up, dh, lv, boards) {
@@ -321,11 +322,12 @@ function doorLeaf(B, s, up, dh, lv, boards) {
   B.box('iron', -s * 1.7, 1.7, .16, .12, .4, .1);
   for (let i = 0; i < boards; i++) if (i % 2 === (s > 0 ? 0 : 1)) { const y = [1.5, 1.8, .7, 2.8, 2.5][i], r = [.2, -.25, -.1, .3, .12][i]; for (const f of [.17, -.15]) { B.box('pale', -s * .95, y, f, 1.75, .26, .07, 0, 0, r); for (const k of [-.7, .7]) B.box('iron', -s * .95 + k, y + .1 + k * r, f + Math.sign(f) * .04, .07, .07, .03); } }
 }
-export function updateGate(P, S, t) {
+export function updateGate(P, S, t, men = []) {
   P.port.visible = LAY.stage > 0 && S.portHp > 0; P.port.position.y = (1 - S.port) * 4.1; if (P.inner) { P.inner.visible = !(S.innerHp <= 0); P.inner.position.y = (1 - (S.inner || 0)) * 3.4; }
   P.doors.forEach((d, i) => { d.rotation.y = S.day ? (i ? 1 : -1) * 1.75 : S.shake > 0 ? Math.sin(t * 60) * .02 : 0; d.rotation.x = S.doorHp <= 0 ? -Math.PI / 2 * .97 : 0; if (S.doorHp <= 0) d.rotation.y = 0; });
   const open = S.day ? 1 : Math.max(0, 1 - Math.max(0, S.t - (S.t0 || 0) - 1.2)); P.outer.forEach((d, i) => { const out = S.barbHp <= 0; d.rotation.set(out ? -Math.PI / 2 * .97 : 0, out ? 0 : (i ? -1 : 1) * 1.6 * open, 0); });
   P.city.forEach((d, i) => { const out = S.cityHp <= 0; d.rotation.set(out ? -Math.PI / 2 * .97 : 0, out ? 0 : (i ? -1 : 1) * 1.6 * open, 0); }); P.grilles.forEach((o, i) => o.position.y = Math.max(open, i && S.arch ? S.arch[i === 1 ? 1 : 0] : 0) * 3.05);
+  for (const p of P.posts) { const by = m => !(m.down > 0) && Math.abs(m.y - p.d.y) < 1.5 && Math.hypot(m.x - p.d.x, m.z - p.d.z) < 2.6, open = S.day || men.some(by) || (S.heroes || []).some(by); p.shut += ((open ? 0 : 1) - p.shut) * .15; p.o.rotation.y = -1.75 * (1 - p.shut); } // 自己人走近才打開
   if (P.kd) { const near = S.heroes && S.heroes.some(h => Math.hypot(h.x - P.kd.x, h.z - P.kd.z) < 3.2), shut = !S.day && !near && S.foes.some(f => !f.dead && f.zone === 'yard'); P.shut = (P.shut || 0) + ((shut ? 1 : 0) - (P.shut || 0)) * .12; P.keep.forEach((d, i) => { d.rotation.y = (i ? 1 : -1) * 1.75 * (1 - P.shut); }); } // 敵人進了內院就關上，英雄走近時打開
   const p = P.flag.geometry.attributes.position, k = Math.max(0, S.flag / 100); for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, Math.sin(x * 2.4 - t * 5) * .16 * x); } p.needsUpdate = true; P.flag.position.y = 2 + 6.9 * k;
 }

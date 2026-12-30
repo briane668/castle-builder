@@ -1,4 +1,5 @@
 // 城堡尺寸與站位。模型、遊戲規則都從這裡取數字。
+import { GRAND } from './mode.js';
 import { clamp } from './util.js';
 import { IN, LEVEL, furnish, rooms, indoor, loopAt } from './inside.js';
 /** 內院地塊 [x, z, 朝向]。房子靠著城牆，各自轉向通往主塔的路，不排成行列。最後一格只安置舊檔的第七種建築。 */
@@ -119,8 +120,8 @@ export function floors(x, z) {
   }
   if (st > 2) { const c = hypot(a - LAY.wallOut, z - LAY.wallZ) < 2.95; if (c && !(wide && a > CH[0] && a < CH[1])) o.push([CORNERH, 'top', 'k' + s]); if (wide && a > 19.5 && a < CH[1] + .1) o.push([W + (CORNERH - W) * clamp((a - 19.6) / 2.1, 0, 1), 'top', `i${s}>j${s}`]); }
   if (LAY.city && z > -1.2) { // 外城牆和階梯牆
-    if (a < CITY.x - .9 && z > CITY.z - .8 && z < CITY.z + .55 || hypot(a - 4.5, z - CITY.z - .7) < 1.6 || hypot(a - CITY.spur, z - CITY.z - .7) < 1.7) o.push([CITY.h, 'C', 'cF']);
-    else if (abs(a - CITY.spur) < .6 && z > -1.1 && z <= CITY.z - .8) o.push([spurY(z), z > 9 ? 'C' : 'top', `pp${s}>oo${s}`]);
+    if (a < CITY.x - .9 && z > CITY.z - .8 && z < CITY.z + .55 || hypot(a - 4.5, z - CITY.z - .7) < 1.6 || !GRAND && hypot(a - CITY.spur, z - CITY.z - .7) < 1.7) o.push([CITY.h, 'C', 'cF']);
+    else if (!GRAND && abs(a - CITY.spur) < .6 && z > -1.1 && z <= CITY.z - .8) o.push([spurY(z), z > 9 ? 'C' : 'top', `pp${s}>oo${s}`]);
   }
   rooms(x, z, o); if (st > 2 && a > 20.7 && a < 22.1 && z <= -19 && z > -28.65) o.push([0, 'yard', 'yard']); // 沿著側牆走到後方角塔
   const yz = st === 0 ? (a < 2.9 ? -6.1 : -6.4) : a < (st === 1 ? 6 : 11.7) ? -9.3 : a < 11.5 ? -7.4 : -6.4;
@@ -133,7 +134,7 @@ export function floors(x, z) {
 const KEEP = ['roof', 'tL', 'tR'];
 export function stands(x, z) {
   const o = [], st = LAY.stage, s = x < 0 ? 'L' : 'R', a = abs(x), F = floors(x, z); for (const l of IN.loops) if (hypot(l.x - x, l.z - z) < .45) o.push([l.y, l.g]); if (a < .8 && z < -20.3) return o;
-  for (const [y, , r] of F) { if (F.some(f => f[0] > y && f[0] - y < .8)) continue; /* 樓梯腳疊著的地方，站了會被墊高 */ if (r.includes('>') || indoor(r) || r[0] === 'k' && abs(a - LAY.wallOut) < 1.6 && abs(z + 4.1) < 1.8 || r === 'hT') continue; o.push([y, KEEP.includes(r) ? 'top' : r]); }
+  for (const [y, , r] of F) { if (F.some(f => f[0] > y && f[0] - y < .8)) continue; /* 樓梯腳疊著的地方，站了會被墊高 */ if (r.includes('>') || r[0] === 'g' || indoor(r) || r[0] === 'k' && abs(a - LAY.wallOut) < 1.6 && abs(z + 4.1) < 1.8 || r === 'hT') continue; o.push([y, KEEP.includes(r) ? 'top' : r]); }
   if (st < 3 && LAY.watch && LAY.watch[s] && abs(a - LAY.wallOut) < 1.15 && abs(z - LAY.wallZ - .2) < .75) o.push([WATCHH, 'k' + s]);
   if (st > 2 && z > -20.5 && z < -19.9 && [-2, 0, 2].some(p => abs(x - p) < .3)) o.push([KEEPH, 'donjon']); return o;
 }
@@ -165,7 +166,7 @@ export function navOf() {
   if (st > 1) both([['r', 1.1, 9.4, -3.6, 'roof'], ['q', 3.5, 11, -3.6, 't'], ['t', 6.9, 11, -3, 't'], ['m', 6.9, 11, -6, 't'], ['u', 8.2, 11, -4.4, 't'], ['b', 11.8, W, -4.4, 'w']], [['roof', 'r'], ['stone', 'r'], ['r', 'q'], ['q', 't'], ['t', 'm'], ['q', 'm'], ['t', 'u'], ['m', 'u'], ['u', 'b'], ['b', 'd']]);
   if (LAY.barb && st) { both([['v', 4.55, st > 1 ? TOWERH : 8, -2.75, st > 1 ? 't' : 'roof'], ['x', 4.6, BARB.h, .95, 'b'], ['y', 4.95, BARB.h, 8.3, 'b']], [['v', 'x'], ['x', 'y'], ['v', st > 1 ? 't' : 'roof'], ['v', st > 1 ? 'q' : 'a']]); for (const [k, s] of [['L', -1], ['R', 1]]) { N['z' + k] = [s * 4.95, BARB.h, 9.3, 'bF']; E.push(['y' + k, 'z' + k]); } E.push(['zL', 'zR']); }
   if (st > 2) { both([['j', 22, CORNERH, -4.4, 'k'], ['k', 23.5, CORNERH, -6.1, 'k'], ['l', 22.3, CORNERH, -2.6, 'k']], [['i', 'j'], ['j', 'k'], ['j', 'l']]); N.EY = [-9.2, 0, -16.4, 'yard']; N.y2 = [-11.7, 0, -11, 'yard']; N.y3 = [-11.7, 0, -16.4, 'yard']; E.push(['fL', 'y2'], ['eL', 'y2'], ['y2', 'y3'], ['y3', 'EY']); }
-  if (LAY.city) { both([['oo', CITY.spur, CORNERH, -1.45, 'k'], ['ss', 13, CITY.h, CITY.z, 'c'], ['pp', CITY.spur, CITY.h, CITY.z - .6, 'c']], [['oo', 'l'], ['oo', 'pp'], ['pp', 'ss']]); for (const k of ['ssL', 'ssR', 'ppL', 'ppR']) N[k][3] = 'cF'; N.cc = [0, CITY.h, CITY.z, 'cF']; E.push(['ssL', 'cc'], ['cc', 'ssR']); }
+  if (LAY.city) { both([['ss', 13, CITY.h, CITY.z, 'c'], ['pp', CITY.spur, CITY.h, CITY.z - .6, 'c']], [['pp', 'ss']]); if (!GRAND) both([['oo', CITY.spur, CORNERH, -1.45, 'k']], [['oo', 'l'], ['oo', 'pp']]); for (const k of ['ssL', 'ssR', 'ppL', 'ppR']) N[k][3] = 'cF'; N.cc = [0, CITY.h, CITY.z, 'cF']; E.push(['ssL', 'cc'], ['cc', 'ssR']); }
   Object.assign(N, IN.N); E.push(...IN.E); return { N, E };
 }
 applyStage(0);

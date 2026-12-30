@@ -115,12 +115,15 @@ export function furnish(st = LAY.stage) {
     else if (st > 2) { link(c, lift('k' + i, 'h' + i, [x, y, -23.6], 'h3', [x, KEEPH, -23.6], '上頂樓', '下樓・' + name[i]) + 'a'); node('kd', 0, KEEPH, -22, 'h3'); node('kt', 0, KEEPH, -20.25, 'hT'); link(`k${i}b`, 'kd', 'kt'); flat({ g: 'h3', y: KEEPH, x: 0, z: -22, u: 0, v: -20.6, r: .42 }); doors.push({ x: 0, y: KEEPH, z: -20.95, a: 0, t: '進頂樓', p: { x: 0, y: KEEPH, z: -22.5 }, w: .55, h: 2, d: .3, bare: 1, two: 1 }); cut([0, KEEPH, -20.7], [0, KEEPH, -21.2], .55, 2, 'dark', { f: 0 }); cut([0, KEEPH, -30.35], [0, KEEPH, -21.1], 4.5, 2.62, 'plaster', { cut: 0, c: 3, f: 0 }); }
     for (const s of i ? [-1, 1] : [-1]) loop('h' + i, `主塔${name[i]}${s < 0 ? '西' : '東'}側箭孔`, s * 2.1, y, -22.4, 0, s * 2.1, K.front + .2, s * 2.1, K.front, .92);
   }
-  if (LAY.city) outwall({ node, link, lane, disc, lift, cut, round, loop, flatLoop });
+  if (LAY.city) outwall({ node, link, lane, disc, lift, cut, round, loop, flatLoop, door });
 }
 /** 王城的外牆：牆頂繞一圈，牆裡有走廊，每座塔都有上下兩層。 */
-function outwall({ node, link, lane, disc, lift, cut, round, flatLoop }) {
+function outwall({ node, link, lane, disc, lift, cut, round, flatLoop, door }) {
   if (GRAND) { // 新城的外圈是木板牆，只有牆頂走道，沒有牆裡的走廊
-    const X = CITY.x, h = CITY.h, B = CITY.back, WX = X - .15, WZ = B + .15; for (const [k, s] of [['L', -1], ['R', 1]]) { disc('cF', h, s * (X - .3), CITY.z - .3, 1.4, { zone: 'C' }); disc('cBB', h, s * WX, WZ, 1.3, { zone: 'top' }); lane('_S' + k, 'cS' + k, h, [s * WX, CITY.z - 1.9], [s * WX, WZ + 1.6], .5, { zone: 's' + k }); node('_Y' + k, s * (X - .6), h, CITY.z - .2, 'cF'); link('pp' + k, '_Y' + k, `_S${k}0`); link(`_S${k}1`, '_Z' + (s < 0 ? 0 : 1)); }
+    const X = CITY.x, h = CITY.h, B = CITY.back, WX = X - .15, WZ = B + .15; for (const [k, s] of [['L', -1], ['R', 1]]) { disc('cF', h, s * (X - .3), CITY.z - .3, 1.4, { zone: 'C' }); disc('cBB', h, s * WX, WZ, 1.3, { zone: 'top' }); lane('_S' + k, 'cS' + k, h, [s * WX, CITY.z - 1.9], [s * WX, WZ + 1.6], .5, { zone: 's' + k }); node('_Y' + k, s * (X - .6), h, CITY.z - .2, 'cF'); link('pp' + k, '_Y' + k, `_S${k}0`); link(`_S${k}1`, '_Z' + (s < 0 ? 0 : 1));
+      // 外牆回主堡的路：牆內的梯子、草院、角塔正面的小門
+      const Z = CITY.z, bx = s * LAY.wallOut, o = { zone: 'bail' }; lift('_w' + k, 'g' + k, [s * CITY.x0, 0, Z - 2.3], 'cF', [s * CITY.x0, h, Z - .5], '上外牆', '下草院', { yaw: 0, lean: 1 }); lane('_g' + k, 'g' + k, 0, [s * CITY.x0, Z - 2.5], [s * 16.5, 15.5], .9, o); lane('_h' + k, 'g' + k, 0, [s * 16.5, 15.5], [bx, .9], .9, o);
+      door('進小門', bx, LAY.wallZ + LAY.cr, 0, 1.2, 0, BASE, { x: bx, y: BASE, z: LAY.wallZ + 1.6 }, { post: 1 }); lane('_p' + k, 'n2' + k, BASE, [bx, LAY.wallZ + LAY.cr - .1], [bx, LAY.wallZ + 1.6], .42); /* 門檻到房間 */ link(`_w${k}b`, 'ss' + k); link(`_w${k}a`, `_g${k}0`); link(`_g${k}1`, `_h${k}0`); link(`_h${k}1`, `_p${k}0`); link(`_p${k}1`, 'cg' + k); }
     return lane('_Z', 'cBB', h, [-WX, WZ], [WX, WZ], .5, { zone: 'top' });
   }
   const T = {}, X = CITY.x, h = CITY.h, B = CITY.back, WX = X - .15, WZ = B + .15; for (const [id, x, z, r, roof] of ctowers()) {
@@ -175,7 +178,7 @@ export const liftOn = (a, b) => { const l = a && b && a.slice(0, -1) === b.slice
 export function board(o, [l, up]) { o.lift = { l, up, t: 0, len: abs(l.b[1] - l.a[1]) / 3.4 }; }
 /** 爬一格，到了回傳 true。 */
 export function ride(o, dt) {
-  const { l, up } = o.lift, q = o.lift, A = up ? l.a : l.b, B = up ? l.b : l.a; q.t = Math.min(1, q.t + dt / q.len); const e = up ? Math.max(0, (q.t - .85) / .15) : Math.min(1, q.t / .15), h = up ? Math.min(1, q.t / .92) : Math.max(0, (q.t - .08) / .92);
+  const { l, up } = o.lift, q = o.lift, A = up ? l.a : l.b, B = up ? l.b : l.a; q.t = Math.min(1, q.t + dt / q.len); const h = up ? Math.min(1, q.t / .92) : Math.max(0, (q.t - .08) / .92), e = l.lean ? h : up ? Math.max(0, (q.t - .85) / .15) : Math.min(1, q.t / .15);
   o.x = A[0] + (B[0] - A[0]) * e; o.z = A[2] + (B[2] - A[2]) * e; o.y = A[1] + (B[1] - A[1]) * h; o.act = 'climb'; o.phase = (o.phase || 0) + dt * 9; o.mv = 1; o.yaw = l.yaw ?? PI; o.zone = 'in'; if (q.t < 1) return false; o.lift = null; o.act = 'idle'; o.y = B[1]; o.mv = 0; return true;
 }
 /** 人在哪一座：gate 城門樓、keep 主塔、corner 其他塔和牆裡的走廊，不在室內就是 null。 */
